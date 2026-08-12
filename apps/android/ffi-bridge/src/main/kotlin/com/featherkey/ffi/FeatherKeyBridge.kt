@@ -222,6 +222,10 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     /** [target] recased to match [source]'s casing. */
     fun matchCase(source: String, target: String): String = core.matchCase(source, target)
 
+    /** Long-press accent variants for [base] (a single character, as a string;
+     *  UniFFI has no bare-char type), ordered by the active languages. */
+    fun alternatesFor(base: String): List<String> = core.alternatesFor(base)
+
     /** Did the word ending at the caret ([word], already present in [before]'s
      *  tail) begin a new sentence? BR-69's proper-noun capitalization input. */
     fun precedingWordStartsSentence(before: String, word: String): Boolean =

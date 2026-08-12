@@ -47,6 +47,7 @@ members = [
     "crates/gesture",
     "tools/uniffi-bindgen-tool",
     "crates/emoji",
+    "crates/keymap",
 ]
 
 [workspace.package]

@@ -201,7 +201,7 @@ class FeatherKeyImeService : InputMethodService() {
         val view = KeyboardView(this)
         view.keys = renderKeys() // fallback QWERTY until the bridge finishes opening
         view.spaceHint = spaceHint(currentTags)
-        view.accentLangs = currentTags // orders long-press accents for the primary language
+        view.onAccentAlternates = { ch -> bridge?.alternatesFor(ch.toString()) ?: emptyList() }
         view.onKeyTouch = { x, y -> handleTouch(x, y) }
         view.onCharKey = { ch -> handleChar(ch) }
         view.onFunctionKey = { fk -> handleFunction(fk) }
@@ -326,7 +326,7 @@ class FeatherKeyImeService : InputMethodService() {
             // (e.g. Latin → Cyrillic), so re-pull the rendered keys; renderKeys()
             // also refreshes keyCenters for the tap model via its `.also`.
             keyboard?.keys = renderKeys()
-            keyboard?.accentLangs = tags // re-order long-press accents for the new primary
+            // onAccentAlternates reads the bridge live; no accent re-wiring needed here.
         }
         keyboard?.spaceHint = spaceHint(tags)
     }

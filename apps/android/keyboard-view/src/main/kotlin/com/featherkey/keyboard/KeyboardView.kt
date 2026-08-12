@@ -118,8 +118,8 @@ class KeyboardView @JvmOverloads constructor(
     var spaceHint: String = "EN"
         set(value) { field = value; invalidate() }
 
-    /** Active-language tags (primary first), ordering the primary language's long-press accents. */
-    var accentLangs: List<String> = emptyList()
+    /** Long-press accent variants for a base letter (native core; ordered by active languages). */
+    var onAccentAlternates: (Char) -> List<String> = { emptyList() }
 
     /** Recently-used emoji (most-recent-first); shown on the emoji page's recents tab. */
     var recents: List<String> = emptyList()
@@ -802,7 +802,7 @@ class KeyboardView @JvmOverloads constructor(
                     trailLen = 0f
                     trail.clear(); trail.add(PointF(event.x, event.y))
                     pressed = hit; invalidate()
-                    if (Accents.hasVariants(hit.label.firstOrNull() ?: ' ')) {
+                    if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
                         postDelayed(longPressRunnable, longPressTimeoutMs())
                     }
                 } else {
@@ -835,7 +835,7 @@ class KeyboardView @JvmOverloads constructor(
                         gesturing = false; trailLen = 0f
                         trail.clear(); trail.add(PointF(nx, ny))
                         pressed = hit; invalidate()
-                        if (Accents.hasVariants(hit.label.firstOrNull() ?: ' ')) {
+                        if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
                             postDelayed(longPressRunnable, longPressTimeoutMs())
                         }
                     } else {
@@ -945,7 +945,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun startAccentMode() {
         val base = gestureCell ?: return
         val ch = base.label.firstOrNull() ?: return
-        if (!accentSession.open(ch, accentLangs)) return
+        if (!accentSession.open(ch, onAccentAlternates(ch))) return
         gesturing = false                        // long-press wins over swipe
         accentPopup = accentPopupRect(base, accentSession.variants.size)
         pressed = base

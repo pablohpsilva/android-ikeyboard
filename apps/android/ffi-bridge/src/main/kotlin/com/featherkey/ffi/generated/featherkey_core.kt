@@ -826,6 +826,8 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -856,6 +858,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_add_to_dictionary(`ptr`: Pointer,`word`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_alternates_for(`ptr`: Pointer,`base`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_auto_capitalize(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_featherkey_core_fn_method_keyboardcore_choose_correction(`ptr`: Pointer,`text`: RustBuffer.ByValue,`deviceKnown`: RustBuffer.ByValue,`deviceCands`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1062,6 +1066,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_add_to_dictionary(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_alternates_for(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_auto_capitalize(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_choose_correction(
@@ -1169,6 +1175,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_add_to_dictionary() != 64687.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_alternates_for() != 45541.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_auto_capitalize() != 23934.toShort()) {
@@ -1672,6 +1681,12 @@ public interface KeyboardCoreInterface {
     fun `addToDictionary`(`word`: kotlin.String)
     
     /**
+     * Long-press accent variants for `base`, ordered by the core's active
+     * languages; empty for a letter with no accents (or an empty `base`).
+     */
+    fun `alternatesFor`(`base`: kotlin.String): List<kotlin.String>
+    
+    /**
      * Should the next character begin a capitalized word?
      */
     fun `autoCapitalize`(`preceding`: kotlin.String): kotlin.Boolean
@@ -2031,6 +2046,22 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 }
     }
     
+    
+
+    
+    /**
+     * Long-press accent variants for `base`, ordered by the core's active
+     * languages; empty for a letter with no accents (or an empty `base`).
+     */override fun `alternatesFor`(`base`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_alternates_for(
+        it, FfiConverterString.lower(`base`),_status)
+}
+    }
+    )
+    }
     
 
     

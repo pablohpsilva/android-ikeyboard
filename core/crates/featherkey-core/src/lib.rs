@@ -31,6 +31,7 @@ mod editing_api;
 mod emoji_api;
 mod error;
 mod gesture;
+mod keymap_api;
 mod lang_api;
 mod layout_api;
 mod learn;

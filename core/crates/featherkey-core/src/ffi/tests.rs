@@ -468,3 +468,9 @@ mod emoji_parity_tests {
         assert_eq!(core.emoji_recents(), vec!["😀", "🎹"]);
     }
 }
+
+// Split into its own file (rather than inline, like the modules above): this
+// file was already brushing the fitness gate's 500-line cap (ARCH §6:
+// no god-files).
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod keymap_parity_tests;

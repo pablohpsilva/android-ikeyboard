@@ -532,6 +532,12 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func addToDictionary(word: String) 
     
     /**
+     * Long-press accent variants for `base`, ordered by the core's active
+     * languages; empty for a letter with no accents (or an empty `base`).
+     */
+    func alternatesFor(base: String)  -> [String]
+    
+    /**
      * Should the next character begin a capitalized word?
      */
     func autoCapitalize(preceding: String)  -> Bool
@@ -866,6 +872,18 @@ open func addToDictionary(word: String) {try! rustCall() {
         FfiConverterString.lower(word),$0
     )
 }
+}
+    
+    /**
+     * Long-press accent variants for `base`, ordered by the core's active
+     * languages; empty for a letter with no accents (or an empty `base`).
+     */
+open func alternatesFor(base: String) -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_alternates_for(self.uniffiClonePointer(),
+        FfiConverterString.lower(base),$0
+    )
+})
 }
     
     /**
@@ -3379,6 +3397,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_add_to_dictionary() != 64687) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_alternates_for() != 45541) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_auto_capitalize() != 23934) {

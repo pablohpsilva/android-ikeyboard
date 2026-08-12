@@ -411,10 +411,13 @@ dependencies = [
  "featherkey-contracts",
  "featherkey-corrections",
  "featherkey-dictionary",
+ "featherkey-editing",
+ "featherkey-emoji",
  "featherkey-fold",
  "featherkey-gesture",
  "featherkey-input-decoder",
  "featherkey-kernel",
+ "featherkey-keymap",
  "featherkey-language-momentum",
  "featherkey-layout-engine",
  "featherkey-locale-manager",
@@ -426,6 +429,7 @@ dependencies = [
  "featherkey-propercase",
  "featherkey-secure-store",
  "featherkey-sensitive-context",
+ "featherkey-smart-typing",
  "featherkey-tap-sequence",
  "featherkey-touch-model",
  "proptest",
@@ -469,6 +473,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "featherkey-emoji"
+version = "0.0.0"
+dependencies = [
+ "featherkey-contracts",
+]
+
+[[package]]
 name = "featherkey-fold"
 version = "0.0.0"
 dependencies = [
@@ -494,6 +505,10 @@ dependencies = [
 
 [[package]]
 name = "featherkey-kernel"
+version = "0.0.0"
+
+[[package]]
+name = "featherkey-keymap"
 version = "0.0.0"
 
 [[package]]

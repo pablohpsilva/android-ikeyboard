@@ -24,6 +24,7 @@ mod decode;
 mod editing;
 mod emoji;
 mod ffi_types;
+mod keymap;
 mod layout;
 mod learn;
 mod lifecycle;
