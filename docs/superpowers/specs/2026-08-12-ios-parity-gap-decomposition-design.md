@@ -256,11 +256,11 @@ Each workstream owns, exclusively:
 
 | Shared file | Conflict | Mitigation |
 |---|---|---|
-| `core/Cargo.toml` (workspace members) | One added line per new crate | Append-only, alphabetical. Trivial merge. |
+| `core/Cargo.toml` (workspace members) | One added line per new crate | Append at the **end** — the list is in implementation order, not alphabetical ("crates are added to this workspace as they are implemented (TDD-first)", per the file's own header). Trivial merge; do not re-sort. |
 | `core/crates/featherkey-core/Cargo.toml` | One added dependency line | Same. |
 | `core/crates/featherkey-core/src/lib.rs` | One `mod` line and one facade delegation per workstream | P0-A1 reduces `lib.rs` to a facade that delegates; each workstream adds one line. |
 | `core/crates/contracts/src/lib.rs` — `Namespace` | New persistence namespaces | **P0-A2 pre-allocates** `TextExpansion` and `EmojiRecents`. `Clipboard` already exists. No Phase 1 task edits `contracts` except W13, which is the only one adding port traits. |
-| `CODEMAP.md` | Generated, changes on every crate | Never hand-edited. Regenerate after each merge; `--check` is the gate. |
+| `CODEMAP.md` | Generated, changes on every crate — **conflicts on every merge after the first** | Never hand-edited and never hand-merged. Discard both sides, regenerate with `codemap.py`, commit that; `--check` is the gate that proves the result. |
 | `BUSINESS_REQUIREMENTS.md` | Traceability rows | P0-A2 adds BR-71/BR-72 up front. Per-workstream traceability rows are appended at merge, not during. |
 | `FeatherKeyImeService.kt`, `KeyboardView.kt` | Every shell task would edit both | **P0-A1 splits both** into delegated handlers; P0-A2 extends the fitness check to Kotlin so they stay split. |
 | `SettingsActivity.kt` (641 lines, one file, one `SettingsScreen` composable) | **Eight of thirteen** workstreams add a settings surface: W1 inline toggle, W2 text-replacement CRUD, W3 smart-punctuation toggle, W6 clipboard controls, W7 ergonomic mode, W10 sound/lowercase/typing toggles, W11 contrast and key size, W12 key repeat and slow keys. All eight would edit the same composable. | **P0-A1 splits it** into one file per section under a `settings/sections/` package, with a registry list that `SettingsScreen` renders. Each workstream adds one section file and one registry line. |
@@ -537,6 +537,31 @@ rejected alternatives, gated per `CLAUDE.md` §1 before its plan is written.
 ---
 
 ## Audit log
+
+### Pass 6 — 🚧 Incomplete (found while gating the Phase 0 plan)
+
+Writing the implementation plan against this design exposed two claims in §7.2
+that reading the design alone could not have caught, because both are about
+files the design named but never opened.
+
+**Gaps found:**
+1. §7.2 said the `core/Cargo.toml` members list is appended to "alphabetically".
+   It is not: the file's own header states that "crates are added to this
+   workspace as they are implemented (TDD-first)", and the 31 entries are in
+   implementation order. Following the design's instruction would have
+   re-sorted a deliberately ordered list.
+2. §7.2 treated `CODEMAP.md` as a minor merge concern. It is generated from the
+   crate set, so it conflicts on **every** merge after the first — five times in
+   Phase 0 alone. The design gave no resolution rule, and the correct one is
+   counter-intuitive: discard both sides and regenerate, never merge.
+
+**Changed:** both §7.2 rows corrected. The Phase 0 plan carries the full
+conflict table with the resolution for each of the five shared files.
+
+**Also noted for the implementer** (recorded in the plan, not here):
+`core/Cargo.toml`'s header comment is stale — "the 17 crates below" when there
+are 31, and `gesture` listed as unbuilt when it shipped.
+
 
 ### Pass 1 — 🚧 Incomplete
 
