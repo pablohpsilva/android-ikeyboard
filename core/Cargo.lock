@@ -410,6 +410,7 @@ dependencies = [
  "featherkey-context",
  "featherkey-contracts",
  "featherkey-corrections",
+ "featherkey-diagnostics",
  "featherkey-dictionary",
  "featherkey-editing",
  "featherkey-emoji",
