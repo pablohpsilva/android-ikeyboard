@@ -594,6 +594,16 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func doubleSpacePeriod(preceding: String, typed: String)  -> String?
     
     /**
+     * The bundled emoji catalog, in display order.
+     */
+    func emojiCategories()  -> [FfiEmojiCategory]
+    
+    /**
+     * The user's recently-used emoji, most-recent-first.
+     */
+    func emojiRecents()  -> [String]
+    
+    /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
      *
@@ -602,6 +612,12 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * FFI (spec §0.1 is a boundary rule, not a whole-program one).
      */
     func importContext(transitions: [FfiTransition]) 
+    
+    /**
+     * Migrate legacy recents (already most-recent-first) from the Kotlin
+     * SharedPreferences store (set-semantics; idempotent).
+     */
+    func importEmojiRecents(recents: [String]) 
     
     /**
      * Migrate legacy `(word, count)` learned frequencies into the encrypted
@@ -707,6 +723,11 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * guarantee. The shell renders the returned words in order.
      */
     func rankSuggestions(preceding: String, prefix: String, device: [FfiRankCandidate])  -> [FfiRanked]
+    
+    /**
+     * Record `emoji` as the most recently used.
+     */
+    func recordEmojiUse(emoji: String) 
     
     /**
      * The word at `idx`, as a UTF-16 code-unit `[start, end)` selection.
@@ -986,6 +1007,26 @@ open func doubleSpacePeriod(preceding: String, typed: String) -> String? {
 }
     
     /**
+     * The bundled emoji catalog, in display order.
+     */
+open func emojiCategories() -> [FfiEmojiCategory] {
+    return try!  FfiConverterSequenceTypeFfiEmojiCategory.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_emoji_categories(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * The user's recently-used emoji, most-recent-first.
+     */
+open func emojiRecents() -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_emoji_recents(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
      *
@@ -996,6 +1037,17 @@ open func doubleSpacePeriod(preceding: String, typed: String) -> String? {
 open func importContext(transitions: [FfiTransition]) {try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_import_context(self.uniffiClonePointer(),
         FfiConverterSequenceTypeFfiTransition.lower(transitions),$0
+    )
+}
+}
+    
+    /**
+     * Migrate legacy recents (already most-recent-first) from the Kotlin
+     * SharedPreferences store (set-semantics; idempotent).
+     */
+open func importEmojiRecents(recents: [String]) {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_import_emoji_recents(self.uniffiClonePointer(),
+        FfiConverterSequenceString.lower(recents),$0
     )
 }
 }
@@ -1204,6 +1256,16 @@ open func rankSuggestions(preceding: String, prefix: String, device: [FfiRankCan
         FfiConverterSequenceTypeFfiRankCandidate.lower(device),$0
     )
 })
+}
+    
+    /**
+     * Record `emoji` as the most recently used.
+     */
+open func recordEmojiUse(emoji: String) {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_record_emoji_use(self.uniffiClonePointer(),
+        FfiConverterString.lower(emoji),$0
+    )
+}
 }
     
     /**
@@ -1771,6 +1833,76 @@ public func FfiConverterTypeFfiDecode_lift(_ buf: RustBuffer) throws -> FfiDecod
 #endif
 public func FfiConverterTypeFfiDecode_lower(_ value: FfiDecode) -> RustBuffer {
     return FfiConverterTypeFfiDecode.lower(value)
+}
+
+
+/**
+ * One category on the emoji page: a tab glyph plus its emoji, in display
+ * order. Mirrors [`featherkey_emoji::EmojiCategory`].
+ */
+public struct FfiEmojiCategory {
+    public var tabGlyph: String
+    public var emojis: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(tabGlyph: String, emojis: [String]) {
+        self.tabGlyph = tabGlyph
+        self.emojis = emojis
+    }
+}
+
+
+
+extension FfiEmojiCategory: Equatable, Hashable {
+    public static func ==(lhs: FfiEmojiCategory, rhs: FfiEmojiCategory) -> Bool {
+        if lhs.tabGlyph != rhs.tabGlyph {
+            return false
+        }
+        if lhs.emojis != rhs.emojis {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(tabGlyph)
+        hasher.combine(emojis)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiEmojiCategory: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiEmojiCategory {
+        return
+            try FfiEmojiCategory(
+                tabGlyph: FfiConverterString.read(from: &buf), 
+                emojis: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiEmojiCategory, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.tabGlyph, into: &buf)
+        FfiConverterSequenceString.write(value.emojis, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiEmojiCategory_lift(_ buf: RustBuffer) throws -> FfiEmojiCategory {
+    return try FfiConverterTypeFfiEmojiCategory.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiEmojiCategory_lower(_ value: FfiEmojiCategory) -> RustBuffer {
+    return FfiConverterTypeFfiEmojiCategory.lower(value)
 }
 
 
@@ -2981,6 +3113,31 @@ fileprivate struct FfiConverterSequenceTypeFfiCandidate: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFfiEmojiCategory: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiEmojiCategory]
+
+    public static func write(_ value: [FfiEmojiCategory], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiEmojiCategory.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiEmojiCategory] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiEmojiCategory]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiEmojiCategory.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFfiKey: FfiConverterRustBuffer {
     typealias SwiftType = [FfiKey]
 
@@ -3257,7 +3414,16 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_emoji_categories() != 27696) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_emoji_recents() != 12563) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 16531) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_import_emoji_recents() != 15526) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies() != 37997) {
@@ -3306,6 +3472,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions() != 41327) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_record_emoji_use() != 59322) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at() != 10843) {

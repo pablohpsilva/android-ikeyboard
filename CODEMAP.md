@@ -40,7 +40,7 @@ silence about something real is the one answer this index must never give.
 
 ## 1. Rust core — crate map
 
-31 crates in the `core/` Cargo workspace. Layers run inward:
+32 crates in the `core/` Cargo workspace. Layers run inward:
 `foundation` → `port` → `domain` → `adapter` → `composition`; a crate may
 only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 
@@ -48,7 +48,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 |---|---|---|---|
 | `featherkey-crash-guard` | adapter | Isolate panics at the FFI seam and provide safe-mode fallback. | — |
 | `featherkey-secure-store` | adapter | Encrypt and persist all personal data — implements the `SecureStore` port; redb + AES-256-GCM. | contracts |
-| `featherkey-core` | composition | Be the composition root — wire the domain crates behind the `contracts` ports and present one narrow, UniFFI-ready use-case API to the shell. | autocorrect, autocorrect-gate, candidate-ranker, context, contracts, corrections, dictionary, editing, fold, gesture, input-decoder, kernel, language-momentum, layout-engine, locale-manager, neural-lm, neural-ranker, neural-tap, personalization, prediction, propercase, secure-store, sensitive-context, smart-typing, tap-sequence, touch-model |
+| `featherkey-core` | composition | Be the composition root — wire the domain crates behind the `contracts` ports and present one narrow, UniFFI-ready use-case API to the shell. | autocorrect, autocorrect-gate, candidate-ranker, context, contracts, corrections, dictionary, editing, emoji, fold, gesture, input-decoder, kernel, language-momentum, layout-engine, locale-manager, neural-lm, neural-ranker, neural-tap, personalization, prediction, propercase, secure-store, sensitive-context, smart-typing, tap-sequence, touch-model |
 | `featherkey-autocorrect` | domain | Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12). | candidate-ranker, contracts, dictionary, language-momentum, locale-manager, personalization |
 | `featherkey-autocorrect-gate` | domain | Decide whether to trust an autocorrect — a tiny per-user neural gate over the structural features of one correction decision (`GateFeatures`). | contracts, nn |
 | `featherkey-candidate-ranker` | domain | Merge and rank candidates from all sources using language momentum. | contracts, language-momentum |
@@ -57,6 +57,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-diagnostics` | domain | Maintain the opt-in, content-free local diagnostics ring buffer — recording *what happened, never what was typed*. | contracts |
 | `featherkey-dictionary` | domain | Look words up in compact per-language lexicons — exact, prefix, and one-edit fuzzy. | fold |
 | `featherkey-editing` | domain | Model grapheme- and word-aware cursor movement and text-selection operations as pure functions. | — |
+| `featherkey-emoji` | domain | The bundled emoji catalog and the recently-used model, persisted encrypted under EmojiRecents. | contracts |
 | `featherkey-fold` | domain | Match-folding (lowercase, strip diacritics + apostrophes): the Rust twin of the Kotlin Diacritics object. | — |
 | `featherkey-gesture` | domain | Decode a swipe/glide path into ranked words — SHARK²-style location+shape scoring over a prebuilt vocabulary index. | fold |
 | `featherkey-input-decoder` | domain | Map touch coordinates + key geometry + touch-model into the intended key and a ranked candidate set — the accuracy engine. | kernel, layout-engine, touch-model |
@@ -88,10 +89,10 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:accessibility-adapter` | `com.featherkey.a11y` | 1 | 0 |
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 0 |
-| `:ime-service` | `com.featherkey.ime` | 8 | 7 |
+| `:ime-service` | `com.featherkey.ime` | 9 | 8 |
 | `:keyboard-view` | `com.featherkey.keyboard` | 8 | 6 |
 | `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
-| `:platform-services` | `com.featherkey.platform` | 12 | 6 |
+| `:platform-services` | `com.featherkey.platform` | 11 | 6 |
 | `:settings-ui` | `com.featherkey.settings` | 2 | 0 |
 
 ## 3. Rust crates — public surface
@@ -151,13 +152,13 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 
 - **Path:** `core/crates/featherkey-core` — **Layer:** composition
 - **One job:** Be the composition root — wire the domain crates behind the `contracts` ports and present one narrow, UniFFI-ready use-case API to the shell.
-- **Depends on:** `featherkey-autocorrect`, `featherkey-autocorrect-gate`, `featherkey-candidate-ranker`, `featherkey-context`, `featherkey-contracts`, `featherkey-corrections`, `featherkey-dictionary`, `featherkey-editing`, `featherkey-fold`, `featherkey-gesture`, `featherkey-input-decoder`, `featherkey-kernel`, `featherkey-language-momentum`, `featherkey-layout-engine`, `featherkey-locale-manager`, `featherkey-neural-lm`, `featherkey-neural-ranker`, `featherkey-neural-tap`, `featherkey-personalization`, `featherkey-prediction`, `featherkey-propercase`, `featherkey-secure-store`, `featherkey-sensitive-context`, `featherkey-smart-typing`, `featherkey-tap-sequence`, `featherkey-touch-model` — **external:** `thiserror`, `uniffi`
+- **Depends on:** `featherkey-autocorrect`, `featherkey-autocorrect-gate`, `featherkey-candidate-ranker`, `featherkey-context`, `featherkey-contracts`, `featherkey-corrections`, `featherkey-dictionary`, `featherkey-editing`, `featherkey-emoji`, `featherkey-fold`, `featherkey-gesture`, `featherkey-input-decoder`, `featherkey-kernel`, `featherkey-language-momentum`, `featherkey-layout-engine`, `featherkey-locale-manager`, `featherkey-neural-lm`, `featherkey-neural-ranker`, `featherkey-neural-tap`, `featherkey-personalization`, `featherkey-prediction`, `featherkey-propercase`, `featherkey-secure-store`, `featherkey-sensitive-context`, `featherkey-smart-typing`, `featherkey-tap-sequence`, `featherkey-touch-model` — **external:** `thiserror`, `uniffi`
 - **Serves:** BR-5, BR-7, BR-8, BR-10, BR-12, BR-16, BR-26
 - **Traits (ports):** `SensitiveField` *(internal)*
-- **Structs:** `DecodeResult`, `FeatherKeyCore`, `FfiCandidate` *(internal)*, `FfiCorrection` *(internal)*, `FfiDecode` *(internal)*, `FfiKey` *(internal)*, `FfiPoint` *(internal)*, `FfiRankCandidate` *(internal)*, `FfiRanked` *(internal)*, `FfiSelection` *(internal)*, `FfiSuggestion` *(internal)*, `FfiTapOffset` *(internal)*, `FfiTransition` *(internal)*, `FfiWordFreq` *(internal)*, `KeyCandidate`, `KeyboardCore` *(internal)*, `LanguagePack` *(internal)*, `LayoutKey`, `RecentWords` *(internal)*
+- **Structs:** `DecodeResult`, `FeatherKeyCore`, `FfiCandidate` *(internal)*, `FfiCorrection` *(internal)*, `FfiDecode` *(internal)*, `FfiEmojiCategory` *(internal)*, `FfiKey` *(internal)*, `FfiPoint` *(internal)*, `FfiRankCandidate` *(internal)*, `FfiRanked` *(internal)*, `FfiSelection` *(internal)*, `FfiSuggestion` *(internal)*, `FfiTapOffset` *(internal)*, `FfiTransition` *(internal)*, `FfiWordFreq` *(internal)*, `KeyCandidate`, `KeyboardCore` *(internal)*, `LanguagePack` *(internal)*, `LayoutKey`, `RecentWords` *(internal)*
 - **Enums:** `AutocorrectOutcome`, `FeatherKeyError`, `FfiAutocorrectOutcome` *(internal)*, `FfiError` *(internal)*, `FfiLatinLayout` *(internal)*, `FfiSource` *(internal)*
 - **Free functions:** `map_latin` *(internal)*
-- **Methods:** `FeatherKeyCore::active_languages`, `FeatherKeyCore::add_to_dictionary`, `FeatherKeyCore::auto_capitalize`, `FeatherKeyCore::buffered_taps`, `FeatherKeyCore::choose_correction`, `FeatherKeyCore::collapses_preceding_space`, `FeatherKeyCore::context_next_words`, `FeatherKeyCore::correction_pref_count`, `FeatherKeyCore::correction_unwanted_count`, `FeatherKeyCore::cursor_left`, `FeatherKeyCore::cursor_right`, `FeatherKeyCore::cursor_word_left`, `FeatherKeyCore::cursor_word_right`, `FeatherKeyCore::decode`, `FeatherKeyCore::decode_gesture`, `FeatherKeyCore::double_space_period`, `FeatherKeyCore::import_context`, `FeatherKeyCore::import_frequencies`, `FeatherKeyCore::knows_word`, `FeatherKeyCore::language_weight`, `FeatherKeyCore::layout_keys`, `FeatherKeyCore::learn_word`, `FeatherKeyCore::learned_frequencies`, `FeatherKeyCore::match_case`, `FeatherKeyCore::new`, `FeatherKeyCore::observe_autocorrect_outcome`, `FeatherKeyCore::observe_delete_retype`, `FeatherKeyCore::observe_language`, `FeatherKeyCore::observe_strip_pick`, `FeatherKeyCore::observe_tap`, `FeatherKeyCore::persist`, `FeatherKeyCore::preceding_word_starts_sentence`, `FeatherKeyCore::rank_candidates`, `FeatherKeyCore::rank_suggestions`, `FeatherKeyCore::restore`, `FeatherKeyCore::select_word_at`, `FeatherKeyCore::set_active_languages`, `FeatherKeyCore::set_latin_layout`, `FeatherKeyCore::set_layout`, `FeatherKeyCore::smart_quote`, `FeatherKeyCore::suggest`, `FeatherKeyCore::tap_offsets`, `FeatherKeyCore::use_alpha_layout`, `FeatherKeyCore::use_numeric_layout`, `FeatherKeyCore::use_symbols_layout`, `FeatherKeyCore::word_frequency`, `KeyboardCore::active_languages` *(internal)*, `KeyboardCore::add_to_dictionary` *(internal)*, `KeyboardCore::auto_capitalize` *(internal)*, `KeyboardCore::choose_correction` *(internal)*, `KeyboardCore::collapses_preceding_space` *(internal)*, `KeyboardCore::correct` *(internal)*, `KeyboardCore::cursor_left` *(internal)*, `KeyboardCore::cursor_right` *(internal)*, `KeyboardCore::cursor_word_left` *(internal)*, `KeyboardCore::cursor_word_right` *(internal)*, `KeyboardCore::decode` *(internal)*, `KeyboardCore::decode_gesture` *(internal)*, `KeyboardCore::double_space_period` *(internal)*, `KeyboardCore::import_context` *(internal)*, `KeyboardCore::import_frequencies` *(internal)*, `KeyboardCore::layout_keys` *(internal)*, `KeyboardCore::learn_word` *(internal)*, `KeyboardCore::learned_frequencies` *(internal)*, `KeyboardCore::match_case` *(internal)*, `KeyboardCore::observe_autocorrect_outcome` *(internal)*, `KeyboardCore::observe_delete_retype` *(internal)*, `KeyboardCore::observe_language` *(internal)*, `KeyboardCore::observe_proper_noun` *(internal)*, `KeyboardCore::observe_strip_pick` *(internal)*, `KeyboardCore::observe_tap` *(internal)*, `KeyboardCore::open` *(internal)*, `KeyboardCore::persist` *(internal)*, `KeyboardCore::preceding_word_starts_sentence` *(internal)*, `KeyboardCore::proper_case` *(internal)*, `KeyboardCore::rank` *(internal)*, `KeyboardCore::rank_suggestions` *(internal)*, `KeyboardCore::select_word_at` *(internal)*, `KeyboardCore::set_active_languages` *(internal)*, `KeyboardCore::set_latin_layout` *(internal)*, `KeyboardCore::smart_quote` *(internal)*, `KeyboardCore::suggest` *(internal)*, `KeyboardCore::tap_offsets` *(internal)*, `KeyboardCore::use_alpha_layout` *(internal)*, `KeyboardCore::use_numeric_layout` *(internal)*, `KeyboardCore::use_symbols_layout` *(internal)*, `RecentWords::new` *(internal)*, `RecentWords::push` *(internal)*, `RecentWords::two_word_context` *(internal)*, `SensitiveField::is_sensitive` *(internal)*, `crate::observe_proper_noun` *(internal)*, `crate::proper_case` *(internal)*
+- **Methods:** `FeatherKeyCore::active_languages`, `FeatherKeyCore::add_to_dictionary`, `FeatherKeyCore::auto_capitalize`, `FeatherKeyCore::buffered_taps`, `FeatherKeyCore::choose_correction`, `FeatherKeyCore::collapses_preceding_space`, `FeatherKeyCore::context_next_words`, `FeatherKeyCore::correction_pref_count`, `FeatherKeyCore::correction_unwanted_count`, `FeatherKeyCore::cursor_left`, `FeatherKeyCore::cursor_right`, `FeatherKeyCore::cursor_word_left`, `FeatherKeyCore::cursor_word_right`, `FeatherKeyCore::decode`, `FeatherKeyCore::decode_gesture`, `FeatherKeyCore::double_space_period`, `FeatherKeyCore::emoji_categories`, `FeatherKeyCore::emoji_recents`, `FeatherKeyCore::import_context`, `FeatherKeyCore::import_emoji_recents`, `FeatherKeyCore::import_frequencies`, `FeatherKeyCore::knows_word`, `FeatherKeyCore::language_weight`, `FeatherKeyCore::layout_keys`, `FeatherKeyCore::learn_word`, `FeatherKeyCore::learned_frequencies`, `FeatherKeyCore::match_case`, `FeatherKeyCore::new`, `FeatherKeyCore::observe_autocorrect_outcome`, `FeatherKeyCore::observe_delete_retype`, `FeatherKeyCore::observe_language`, `FeatherKeyCore::observe_strip_pick`, `FeatherKeyCore::observe_tap`, `FeatherKeyCore::persist`, `FeatherKeyCore::preceding_word_starts_sentence`, `FeatherKeyCore::rank_candidates`, `FeatherKeyCore::rank_suggestions`, `FeatherKeyCore::record_emoji_use`, `FeatherKeyCore::restore`, `FeatherKeyCore::select_word_at`, `FeatherKeyCore::set_active_languages`, `FeatherKeyCore::set_latin_layout`, `FeatherKeyCore::set_layout`, `FeatherKeyCore::smart_quote`, `FeatherKeyCore::suggest`, `FeatherKeyCore::tap_offsets`, `FeatherKeyCore::use_alpha_layout`, `FeatherKeyCore::use_numeric_layout`, `FeatherKeyCore::use_symbols_layout`, `FeatherKeyCore::word_frequency`, `KeyboardCore::active_languages` *(internal)*, `KeyboardCore::add_to_dictionary` *(internal)*, `KeyboardCore::auto_capitalize` *(internal)*, `KeyboardCore::choose_correction` *(internal)*, `KeyboardCore::collapses_preceding_space` *(internal)*, `KeyboardCore::correct` *(internal)*, `KeyboardCore::cursor_left` *(internal)*, `KeyboardCore::cursor_right` *(internal)*, `KeyboardCore::cursor_word_left` *(internal)*, `KeyboardCore::cursor_word_right` *(internal)*, `KeyboardCore::decode` *(internal)*, `KeyboardCore::decode_gesture` *(internal)*, `KeyboardCore::double_space_period` *(internal)*, `KeyboardCore::emoji_categories` *(internal)*, `KeyboardCore::emoji_recents` *(internal)*, `KeyboardCore::import_context` *(internal)*, `KeyboardCore::import_emoji_recents` *(internal)*, `KeyboardCore::import_frequencies` *(internal)*, `KeyboardCore::layout_keys` *(internal)*, `KeyboardCore::learn_word` *(internal)*, `KeyboardCore::learned_frequencies` *(internal)*, `KeyboardCore::match_case` *(internal)*, `KeyboardCore::observe_autocorrect_outcome` *(internal)*, `KeyboardCore::observe_delete_retype` *(internal)*, `KeyboardCore::observe_language` *(internal)*, `KeyboardCore::observe_proper_noun` *(internal)*, `KeyboardCore::observe_strip_pick` *(internal)*, `KeyboardCore::observe_tap` *(internal)*, `KeyboardCore::open` *(internal)*, `KeyboardCore::persist` *(internal)*, `KeyboardCore::preceding_word_starts_sentence` *(internal)*, `KeyboardCore::proper_case` *(internal)*, `KeyboardCore::rank` *(internal)*, `KeyboardCore::rank_suggestions` *(internal)*, `KeyboardCore::record_emoji_use` *(internal)*, `KeyboardCore::select_word_at` *(internal)*, `KeyboardCore::set_active_languages` *(internal)*, `KeyboardCore::set_latin_layout` *(internal)*, `KeyboardCore::smart_quote` *(internal)*, `KeyboardCore::suggest` *(internal)*, `KeyboardCore::tap_offsets` *(internal)*, `KeyboardCore::use_alpha_layout` *(internal)*, `KeyboardCore::use_numeric_layout` *(internal)*, `KeyboardCore::use_symbols_layout` *(internal)*, `RecentWords::new` *(internal)*, `RecentWords::push` *(internal)*, `RecentWords::two_word_context` *(internal)*, `SensitiveField::is_sensitive` *(internal)*, `crate::observe_proper_noun` *(internal)*, `crate::proper_case` *(internal)*
 - **Integration tests:** `tests/autocorrect_gate.rs`, `tests/composition.rs`, `tests/e2_sensitive_ordering.rs`, `tests/neural_learning.rs`, `tests/neural_persistence.rs`, `tests/w6b_ranking_reflects_learning.rs`
 
 ### featherkey-corrections
@@ -209,6 +210,16 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Enums:** `EditError`
 - **Free functions:** `move_left`, `move_right`, `select_word`, `word_left`, `word_right`
 - **Integration tests:** `tests/cursor_editing.rs`
+
+### featherkey-emoji
+
+- **Path:** `core/crates/emoji` — **Layer:** domain
+- **One job:** The bundled emoji catalog and the recently-used model, persisted encrypted under EmojiRecents.
+- **Depends on:** `featherkey-contracts`
+- **Serves:** BR-44
+- **Structs:** `EmojiCategory`, `Recents`
+- **Free functions:** `categories`
+- **Methods:** `Recents::import`, `Recents::list`, `Recents::load`, `Recents::new`, `Recents::persist`, `Recents::record`
 
 ### featherkey-fold
 
@@ -424,20 +435,21 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 ### :ffi-bridge
 
 - **Path:** `apps/android/ffi-bridge`
-- `FeatherKeyBridge.kt` — `class Language`; `class LayoutKeyDto`; `enum class LayoutPage`; `enum class LatinLayout`; `enum class AutocorrectOutcome`; `fun interface FieldSensitivity`; `class FeatherKeyBridge` — fun `FeatherKeyBridge.activeLanguages`, `FeatherKeyBridge.addToDictionary`, `FeatherKeyBridge.autoCapitalize`, `FeatherKeyBridge.chooseCorrection`, `FeatherKeyBridge.close`, `FeatherKeyBridge.collapsesPrecedingSpace`, `FeatherKeyBridge.decode`, `FeatherKeyBridge.doubleSpacePeriod`, `FeatherKeyBridge.importContext`, `FeatherKeyBridge.importFrequencies`, `FeatherKeyBridge.layoutKeys`, `FeatherKeyBridge.learnWord`, `FeatherKeyBridge.learnedFrequencies`, `FeatherKeyBridge.matchCase`, `FeatherKeyBridge.observeAutocorrectOutcome`, `FeatherKeyBridge.observeDeleteRetype`, `FeatherKeyBridge.observeLanguage`, `FeatherKeyBridge.observeProperNoun`, `FeatherKeyBridge.observeStripPick`, `FeatherKeyBridge.observeTap`, `FeatherKeyBridge.open`, `FeatherKeyBridge.persist`, `FeatherKeyBridge.precedingWordStartsSentence`, `FeatherKeyBridge.properCase`, `FeatherKeyBridge.rank`, `FeatherKeyBridge.rankSuggestions`, `FeatherKeyBridge.setActiveLanguages`, `FeatherKeyBridge.setLatinLayout`, `FeatherKeyBridge.setPage`, `FeatherKeyBridge.smartQuote`, `FeatherKeyBridge.suggest`, `FeatherKeyBridge.tapOffsets`, `FieldSensitivity.isSensitive` — val/var `LayoutKeyDto.height`, `LayoutKeyDto.label`, `LayoutKeyDto.width`, `LayoutKeyDto.x`, `LayoutKeyDto.y`
+- `FeatherKeyBridge.kt` — `class Language`; `class LayoutKeyDto`; `enum class LayoutPage`; `enum class LatinLayout`; `enum class AutocorrectOutcome`; `fun interface FieldSensitivity`; `class FeatherKeyBridge` — fun `FeatherKeyBridge.activeLanguages`, `FeatherKeyBridge.addToDictionary`, `FeatherKeyBridge.autoCapitalize`, `FeatherKeyBridge.chooseCorrection`, `FeatherKeyBridge.close`, `FeatherKeyBridge.collapsesPrecedingSpace`, `FeatherKeyBridge.decode`, `FeatherKeyBridge.doubleSpacePeriod`, `FeatherKeyBridge.emojiCategories`, `FeatherKeyBridge.emojiRecents`, `FeatherKeyBridge.importContext`, `FeatherKeyBridge.importEmojiRecents`, `FeatherKeyBridge.importFrequencies`, `FeatherKeyBridge.layoutKeys`, `FeatherKeyBridge.learnWord`, `FeatherKeyBridge.learnedFrequencies`, `FeatherKeyBridge.matchCase`, `FeatherKeyBridge.observeAutocorrectOutcome`, `FeatherKeyBridge.observeDeleteRetype`, `FeatherKeyBridge.observeLanguage`, `FeatherKeyBridge.observeProperNoun`, `FeatherKeyBridge.observeStripPick`, `FeatherKeyBridge.observeTap`, `FeatherKeyBridge.open`, `FeatherKeyBridge.persist`, `FeatherKeyBridge.precedingWordStartsSentence`, `FeatherKeyBridge.properCase`, `FeatherKeyBridge.rank`, `FeatherKeyBridge.rankSuggestions`, `FeatherKeyBridge.recordEmojiUse`, `FeatherKeyBridge.setActiveLanguages`, `FeatherKeyBridge.setLatinLayout`, `FeatherKeyBridge.setPage`, `FeatherKeyBridge.smartQuote`, `FeatherKeyBridge.suggest`, `FeatherKeyBridge.tapOffsets`, `FieldSensitivity.isSensitive` — val/var `LayoutKeyDto.height`, `LayoutKeyDto.label`, `LayoutKeyDto.width`, `LayoutKeyDto.x`, `LayoutKeyDto.y`
 
 ### :ime-service
 
 - **Path:** `apps/android/ime-service`
 - `CorrectionDetector.kt` — `enum class Outcome`; `class CorrectionSignal`; `class CorrectionDetector` — fun `CorrectionDetector.clear`, `CorrectionDetector.expireWithheld`, `CorrectionDetector.noteWithheld`, `CorrectionDetector.onAutocorrect`, `CorrectionDetector.onBackspaceUndo`, `CorrectionDetector.onDeleteRetype`, `CorrectionDetector.onManualWord`, `CorrectionDetector.onSuggestionPicked`, `CorrectionDetector.reset`
 - `Diacritics.kt` — `object Diacritics` — fun `Diacritics.fold`, `Diacritics.foldChar`
+- `EmojiRecentsMigration.kt` — `object EmojiRecentsMigration` — fun `EmojiRecentsMigration.isPending`, `EmojiRecentsMigration.migrate`, `EmojiRecentsMigration.parseRecents`
 - `FeatherKeyImeService.kt` — `class FeatherKeyImeService`; `object Lexicons` — fun `FeatherKeyImeService.onCreate`, `FeatherKeyImeService.onCreateInputView`, `FeatherKeyImeService.onDestroy`, `FeatherKeyImeService.onFinishInput`, `FeatherKeyImeService.onStartInput`, `FeatherKeyImeService.onStartInputView`, `Lexicons.load`
 - `GestureDecoder.kt` — `object GestureDecoder` — fun `GestureDecoder.decode`, `GestureDecoder.keyPath`
 - `GestureGeometry.kt` — `object GestureGeometry` — fun `GestureGeometry.shiftCenters`
 - `LegacyMigration.kt` — `object LegacyMigration` — fun `LegacyMigration.isPending`, `LegacyMigration.migrate`, `LegacyMigration.parseContext`, `LegacyMigration.parseUsage`
 - `TypingRules.kt` — `object AutoCaps`; `object FieldLayout`; `object EnterKey`; `object TapDisambiguator`; `object SuggestionStrip`; `object GraphemeDeletion` — fun `AutoCaps.isCapitalizableTextField`, `EnterKey.insertsNewline`, `FieldLayout.affixKeys`, `FieldLayout.initialPage`, `GraphemeDeletion.lastClusterLength`, `SuggestionStrip.withGuaranteedVariant`, `TapDisambiguator.choose`
 - `Vocabulary.kt` — `class Vocabulary` — fun `Vocabulary.accentVariantsOf`, `Vocabulary.accentedCanonical`, `Vocabulary.empty`, `Vocabulary.forTest`, `Vocabulary.hasWordPrefix`, `Vocabulary.languagesOf`, `Vocabulary.load`, `Vocabulary.rankOf` — val/var `Vocabulary.words`
-- **Tests:** 7 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
+- **Tests:** 8 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `EmojiRecentsMigrationTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
 
 ### :keyboard-view
 
@@ -445,10 +457,10 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `AccentSession.kt` — `class AccentSession` — fun `AccentSession.moveTo`, `AccentSession.open`, `AccentSession.release`, `AccentSession.reset` — val/var `AccentSession.active`, `AccentSession.base`, `AccentSession.index`, `AccentSession.variants`
 - `Accents.kt` — `object Accents` — fun `Accents.hasVariants`, `Accents.variantIndexAt`, `Accents.variantsFor`
 - `Dialpad.kt` — `class DialKey`; `object Dialpad` — val/var `Dialpad.ROWS`
-- `EmojiData.kt` — `class EmojiCategory`; `object EmojiData` — val/var `EmojiData.categories`
+- `EmojiCategory.kt` — `class EmojiCategory`
 - `KeyRepeat.kt` — `object KeyRepeat` — fun `KeyRepeat.next` — val/var `KeyRepeat.INITIAL_MS`, `KeyRepeat.MIN_MS`, `KeyRepeat.START_MS`, `KeyRepeat.STEP_MS`
 - `KeyboardGeometry.kt` — `object KeyboardGeometry`; `class Rect4`; `class StripRects`; `class CellLayoutKey` — fun `KeyboardGeometry.contentTopPx`, `KeyboardGeometry.stripSubRects`, `KeyboardGeometry.totalHeightPx` — val/var `CellLayoutKey.affixKeys`, `CellLayoutKey.height`, `CellLayoutKey.keysVersion`, `CellLayoutKey.pageOrdinal`, `CellLayoutKey.width`
-- `KeyboardView.kt` — `class RenderKey`; `enum class FunctionKey`; `enum class InitialPage`; `class KeyboardView` — fun `KeyboardView.applyAppearance`, `KeyboardView.armShift`, `KeyboardView.consumeShift`, `KeyboardView.onAttachedToWindow`, `KeyboardView.onDetachedFromWindow`, `KeyboardView.onDraw`, `KeyboardView.onMeasure`, `KeyboardView.onTouchEvent`, `KeyboardView.resetPage` — val/var `KeyboardView.accentLangs`, `KeyboardView.affixKeys`, `KeyboardView.capsLocked`, `KeyboardView.hapticsEnabled`, `KeyboardView.heightScale`, `KeyboardView.keyOutlines`, `KeyboardView.keys`, `KeyboardView.onAccentKey`, `KeyboardView.onCharKey`, `KeyboardView.onEmoji`, `KeyboardView.onFunctionKey`, `KeyboardView.onGesture`, `KeyboardView.onKeyTouch`, `KeyboardView.onSuggestion`, `KeyboardView.recents`, `KeyboardView.shiftMode`, `KeyboardView.shifted`, `KeyboardView.spaceHint`, `KeyboardView.suggestions`
+- `KeyboardView.kt` — `class RenderKey`; `enum class FunctionKey`; `enum class InitialPage`; `class KeyboardView` — fun `KeyboardView.applyAppearance`, `KeyboardView.armShift`, `KeyboardView.consumeShift`, `KeyboardView.onAttachedToWindow`, `KeyboardView.onDetachedFromWindow`, `KeyboardView.onDraw`, `KeyboardView.onMeasure`, `KeyboardView.onTouchEvent`, `KeyboardView.resetPage` — val/var `KeyboardView.accentLangs`, `KeyboardView.affixKeys`, `KeyboardView.capsLocked`, `KeyboardView.emojiCategories`, `KeyboardView.hapticsEnabled`, `KeyboardView.heightScale`, `KeyboardView.keyOutlines`, `KeyboardView.keys`, `KeyboardView.onAccentKey`, `KeyboardView.onCharKey`, `KeyboardView.onEmoji`, `KeyboardView.onFunctionKey`, `KeyboardView.onGesture`, `KeyboardView.onKeyTouch`, `KeyboardView.onSuggestion`, `KeyboardView.recents`, `KeyboardView.shiftMode`, `KeyboardView.shifted`, `KeyboardView.spaceHint`, `KeyboardView.suggestions`
 - `ShiftKey.kt` — `enum class ShiftMode`; `object ShiftKey` — fun `ShiftKey.afterAutoCaps`, `ShiftKey.afterLetter`, `ShiftKey.onTap` — val/var `ShiftKey.DOUBLE_TAP_MS`
 - **Tests:** 6 file(s) — `AccentSessionTest.kt`, `AccentsTest.kt`, `DialpadTest.kt`, `KeyRepeatTest.kt`, `KeyboardGeometryTest.kt`, `ShiftKeyTest.kt`
 
@@ -464,7 +476,6 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `DefaultImeStatus.kt` — `object DefaultImeStatus` — fun `DefaultImeStatus.isDefault`
 - `DeviceDictionary.kt` — `class DeviceDictionary` — fun `DeviceDictionary.candidatesByLanguage`, `DeviceDictionary.close`, `DeviceDictionary.knownLanguages`, `DeviceDictionary.refresh`, `DeviceDictionary.setLanguages`
 - `EditorInfoSensitivity.kt` — `object EditorInfoSensitivity` — fun `EditorInfoSensitivity.isSensitive`
-- `EmojiRecents.kt` — `class EmojiRecents` — fun `EmojiRecents.list`, `EmojiRecents.record`
 - `KeyboardAppearancePrefs.kt` — `enum class KeyboardHeight`; `class KeyboardAppearance`; `class KeyboardAppearancePrefs` — fun `KeyboardAppearancePrefs.haptics`, `KeyboardAppearancePrefs.height`, `KeyboardAppearancePrefs.keyOutlines`, `KeyboardAppearancePrefs.setHaptics`, `KeyboardAppearancePrefs.setHeight`, `KeyboardAppearancePrefs.setKeyOutlines`, `KeyboardAppearancePrefs.snapshot`, `KeyboardHeight.fromTag` — val/var `KeyboardAppearance.haptics`, `KeyboardAppearance.height`, `KeyboardAppearance.keyOutlines`
 - `KeyboardLayoutPrefs.kt` — `enum class KeyboardLayoutChoice`; `class KeyboardLayoutPrefs` — fun `KeyboardLayoutChoice.fromTag`, `KeyboardLayoutPrefs.choice`, `KeyboardLayoutPrefs.setChoice`
 - `KeystoreKeyProvider.kt` — `class KeystoreKeyProvider` — fun `KeystoreKeyProvider.provisionDataKey`
@@ -494,6 +505,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `diagnostics.feature` | Content-free diagnostics ring buffer | 2 | BR-60 |
 | `dictionary.feature` | Per-language lexicon lookup | 4 | BR-10, BR-12 |
 | `editing.feature` | Cursor movement and text selection | 7 | BR-49 |
+| `emoji.feature` | Emoji catalog and recently-used emoji | 6 | BR-44 |
 | `featherkey-core.feature` | The composed keyboard core | 7 | BR-5, BR-7, BR-8, BR-10, BR-12, BR-16, BR-26 |
 | `gesture.feature` | FeatherKey decodes swipe gestures in the shared core | 3 | BR-41, BR-70 |
 | `input-decoder.feature` | Model-biased keystroke decoding | 3 | BR-6, BR-7, BR-46 |
@@ -558,6 +570,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `C::record` | method — `featherkey-diagnostics` |
 | `C::snapshot` | method — `featherkey-diagnostics` |
 | `Candidate` | struct — `featherkey-contracts` |
+| `categories` | fn — `featherkey-emoji::catalog` |
 | `CellLayoutKey` | kotlin class — `:keyboard-view` |
 | `CellLayoutKey.affixKeys` | kotlin val/var — `:keyboard-view` |
 | `CellLayoutKey.height` | kotlin val/var — `:keyboard-view` |
@@ -651,12 +664,11 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `EditError` | enum — `featherkey-editing::error` |
 | `EditorInfoSensitivity` | kotlin object — `:platform-services` |
 | `EditorInfoSensitivity.isSensitive` | kotlin fun — `:platform-services` |
-| `EmojiCategory` | kotlin class — `:keyboard-view` |
-| `EmojiData` | kotlin object — `:keyboard-view` |
-| `EmojiData.categories` | kotlin val/var — `:keyboard-view` |
-| `EmojiRecents` | kotlin class — `:platform-services` |
-| `EmojiRecents.list` | kotlin fun — `:platform-services` |
-| `EmojiRecents.record` | kotlin fun — `:platform-services` |
+| `EmojiCategory` | kotlin class — `:keyboard-view`; struct — `featherkey-emoji::catalog` |
+| `EmojiRecentsMigration` | kotlin object — `:ime-service` |
+| `EmojiRecentsMigration.isPending` | kotlin fun — `:ime-service` |
+| `EmojiRecentsMigration.migrate` | kotlin fun — `:ime-service` |
+| `EmojiRecentsMigration.parseRecents` | kotlin fun — `:ime-service` |
 | `EnterKey` | kotlin object — `:ime-service` |
 | `EnterKey.insertsNewline` | kotlin fun — `:ime-service` |
 | `FeatherKeyApplication` | kotlin class — `:app` |
@@ -669,7 +681,10 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FeatherKeyBridge.collapsesPrecedingSpace` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.decode` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.doubleSpacePeriod` | kotlin fun — `:ffi-bridge` |
+| `FeatherKeyBridge.emojiCategories` | kotlin fun — `:ffi-bridge` |
+| `FeatherKeyBridge.emojiRecents` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.importContext` | kotlin fun — `:ffi-bridge` |
+| `FeatherKeyBridge.importEmojiRecents` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.importFrequencies` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.layoutKeys` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.learnedFrequencies` | kotlin fun — `:ffi-bridge` |
@@ -687,6 +702,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FeatherKeyBridge.properCase` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.rank` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.rankSuggestions` | kotlin fun — `:ffi-bridge` |
+| `FeatherKeyBridge.recordEmojiUse` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.setActiveLanguages` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.setLatinLayout` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.setPage` | kotlin fun — `:ffi-bridge` |
@@ -710,7 +726,10 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FeatherKeyCore::decode` | method — `featherkey-core` |
 | `FeatherKeyCore::decode_gesture` | method — `featherkey-core` |
 | `FeatherKeyCore::double_space_period` | method — `featherkey-core` |
+| `FeatherKeyCore::emoji_categories` | method — `featherkey-core` |
+| `FeatherKeyCore::emoji_recents` | method — `featherkey-core` |
 | `FeatherKeyCore::import_context` | method — `featherkey-core` |
+| `FeatherKeyCore::import_emoji_recents` | method — `featherkey-core` |
 | `FeatherKeyCore::import_frequencies` | method — `featherkey-core` |
 | `FeatherKeyCore::knows_word` | method — `featherkey-core` |
 | `FeatherKeyCore::language_weight` | method — `featherkey-core` |
@@ -728,6 +747,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FeatherKeyCore::preceding_word_starts_sentence` | method — `featherkey-core` |
 | `FeatherKeyCore::rank_candidates` | method — `featherkey-core` |
 | `FeatherKeyCore::rank_suggestions` | method — `featherkey-core` |
+| `FeatherKeyCore::record_emoji_use` | method — `featherkey-core` |
 | `FeatherKeyCore::restore` | method — `featherkey-core` |
 | `FeatherKeyCore::select_word_at` | method — `featherkey-core` |
 | `FeatherKeyCore::set_active_languages` | method — `featherkey-core` |
@@ -754,6 +774,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FfiCandidate` | struct — `featherkey-core::ffi::ffi_types` *(internal)* |
 | `FfiCorrection` | struct — `featherkey-core::ffi::ffi_types` *(internal)* |
 | `FfiDecode` | struct — `featherkey-core::ffi::ffi_types` *(internal)* |
+| `FfiEmojiCategory` | struct — `featherkey-core::ffi::emoji` *(internal)* |
 | `FfiError` | enum — `featherkey-core::ffi::ffi_types` *(internal)* |
 | `FfiKey` | struct — `featherkey-core::ffi::ffi_types` *(internal)* |
 | `FfiLatinLayout` | enum — `featherkey-core::ffi::ffi_types` *(internal)* |
@@ -834,7 +855,10 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `KeyboardCore::decode` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::decode_gesture` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::double_space_period` | method — `featherkey-core` *(internal)* |
+| `KeyboardCore::emoji_categories` | method — `featherkey-core` *(internal)* |
+| `KeyboardCore::emoji_recents` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::import_context` | method — `featherkey-core` *(internal)* |
+| `KeyboardCore::import_emoji_recents` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::import_frequencies` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::layout_keys` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::learn_word` | method — `featherkey-core` *(internal)* |
@@ -852,6 +876,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `KeyboardCore::proper_case` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::rank` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::rank_suggestions` | method — `featherkey-core` *(internal)* |
+| `KeyboardCore::record_emoji_use` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::select_word_at` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::set_active_languages` | method — `featherkey-core` *(internal)* |
 | `KeyboardCore::set_latin_layout` | method — `featherkey-core` *(internal)* |
@@ -880,6 +905,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `KeyboardView.armShift` | kotlin fun — `:keyboard-view` |
 | `KeyboardView.capsLocked` | kotlin val/var — `:keyboard-view` |
 | `KeyboardView.consumeShift` | kotlin fun — `:keyboard-view` |
+| `KeyboardView.emojiCategories` | kotlin val/var — `:keyboard-view` |
 | `KeyboardView.hapticsEnabled` | kotlin val/var — `:keyboard-view` |
 | `KeyboardView.heightScale` | kotlin val/var — `:keyboard-view` |
 | `KeyboardView.keyOutlines` | kotlin val/var — `:keyboard-view` |
@@ -1069,6 +1095,13 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `RankedCandidate` | struct — `featherkey-contracts` |
 | `RankFeatures` | struct — `featherkey-neural-ranker` |
 | `RankFeatures::to_array` | method — `featherkey-neural-ranker` |
+| `Recents` | struct — `featherkey-emoji::recents` |
+| `Recents::import` | method — `featherkey-emoji` |
+| `Recents::list` | method — `featherkey-emoji` |
+| `Recents::load` | method — `featherkey-emoji` |
+| `Recents::new` | method — `featherkey-emoji` |
+| `Recents::persist` | method — `featherkey-emoji` |
+| `Recents::record` | method — `featherkey-emoji` |
 | `RecentWords` | struct — `featherkey-core::recent` *(internal)* |
 | `RecentWords::new` | method — `featherkey-core` *(internal)* |
 | `RecentWords::push` | method — `featherkey-core` *(internal)* |

@@ -278,6 +278,7 @@ impl FeatherKeyCore {
         self.autocorrect_gate.persist(store)?;
         self.tap_warp.persist(store)?;
         self.lm.persist(store)?;
+        self.emoji.persist(store)?;
         Ok(())
     }
 
@@ -296,6 +297,7 @@ impl FeatherKeyCore {
         self.autocorrect_gate = AutocorrectGate::load(store)?;
         self.tap_warp = TapWarp::load(store)?;
         self.lm = NextWordLm::load(store)?;
+        self.emoji = featherkey_emoji::Recents::load(store)?;
         self.recent = RecentWords::new();
         Ok(())
     }

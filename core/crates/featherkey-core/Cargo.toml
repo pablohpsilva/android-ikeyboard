@@ -45,6 +45,7 @@ featherkey-neural-tap = { path = "../neural-tap" }
 featherkey-neural-lm = { path = "../neural-lm" }
 featherkey-smart-typing = { path = "../smart-typing" }
 featherkey-editing = { path = "../editing" }
+featherkey-emoji = { path = "../emoji" }
 
 [lints.rust]
 unsafe_code = "deny"

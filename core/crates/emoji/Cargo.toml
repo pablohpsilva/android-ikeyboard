@@ -1,0 +1,17 @@
+[package]
+name = "featherkey-emoji"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The bundled emoji catalog and the recently-used model, persisted encrypted under EmojiRecents."
+
+[package.metadata.featherkey]
+layer = "domain"
+
+[dependencies]
+featherkey-contracts = { path = "../contracts" }
+
+[lints]
+workspace = true

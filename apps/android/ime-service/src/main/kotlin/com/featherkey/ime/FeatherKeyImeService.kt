@@ -35,13 +35,13 @@ import com.featherkey.ffi.Language
 import com.featherkey.ffi.LatinLayout
 import com.featherkey.ffi.generated.FfiRankCandidate
 import com.featherkey.ffi.generated.FfiSource
+import com.featherkey.keyboard.EmojiCategory
 import com.featherkey.keyboard.FunctionKey
 import com.featherkey.keyboard.KeyboardView
 import com.featherkey.keyboard.RenderKey
 import com.featherkey.onboarding.ConsentStore
 import com.featherkey.platform.DeviceDictionary
 import com.featherkey.platform.EditorInfoSensitivity
-import com.featherkey.platform.EmojiRecents
 import com.featherkey.platform.KeyboardAppearancePrefs
 import com.featherkey.platform.KeyboardLayoutChoice
 import com.featherkey.platform.KeyboardLayoutPrefs
@@ -83,8 +83,6 @@ class FeatherKeyImeService : InputMethodService() {
     private lateinit var appearancePrefs: KeyboardAppearancePrefs
     /** The user's chosen Latin key arrangement (BR-68), re-read per field. */
     private lateinit var layoutPrefs: KeyboardLayoutPrefs
-    /** Persisted most-recently-used emoji for the emoji page's recents tab. */
-    private lateinit var emojiRecents: EmojiRecents
     /** The active languages currently loaded into the core (order = preference). */
     private var currentTags: List<String> = emptyList()
     /** Frequency-ranked vocabulary for suggestions + swipe (loaded off the input path). */
@@ -138,7 +136,6 @@ class FeatherKeyImeService : InputMethodService() {
         langPrefs = LanguagePrefs(this)
         appearancePrefs = KeyboardAppearancePrefs(this)
         layoutPrefs = KeyboardLayoutPrefs(this)
-        emojiRecents = EmojiRecents(this)
         currentTags = langPrefs.activeTags()
         // The device dictionary's async lookups refresh the strip on completion.
         deviceDict = DeviceDictionary(this) {
@@ -180,7 +177,8 @@ class FeatherKeyImeService : InputMethodService() {
             // Off the main thread, after open; failure leaves the files for a retry
             // on the next launch (set-semantics makes that idempotent). BR-13/BR-62.
             bridge?.let { b -> runCatching { LegacyMigration.migrate(filesDir, b) } }
-            withContext(Dispatchers.Main) { keyboard?.let { it.keys = renderKeys() } }
+            bridge?.let { b -> runCatching { EmojiRecentsMigration.migrate(this@FeatherKeyImeService, filesDir, b) } } // BR-44
+            withContext(Dispatchers.Main) { keyboard?.keys = renderKeys(); refreshEmojiState(keyboard) }
         }
         // Ease the whole keyboard up when it shows and down when it hides.
         window?.window?.setWindowAnimations(R.style.ImeWindowAnimation)
@@ -211,7 +209,7 @@ class FeatherKeyImeService : InputMethodService() {
         view.onGesture = { pathPts, centers -> handleGesture(pathPts, centers) }
         view.onEmoji = { emoji -> handleEmoji(emoji) }
         view.onAccentKey = { ch -> handleAccent(ch) }
-        view.recents = emojiRecents.list()
+        refreshEmojiState(view) // already-open bridge case; the bridgeJob callback covers the rest
         keyboard = view
         applyAppearance()
         return view
@@ -674,7 +672,13 @@ class FeatherKeyImeService : InputMethodService() {
         // note itself, also bounds its reach.
         clearCorrectionLookback(boundWithheld = true)
         keyboard?.suggestions = emptyList()
-        keyboard?.recents = emojiRecents.record(emoji)
+        bridge?.recordEmojiUse(emoji); refreshEmojiState(keyboard)
+    }
+
+    /** Push the bridge's emoji catalog + recents into [view] (BR-44); a no-op pre-bridge. */
+    private fun refreshEmojiState(view: KeyboardView?) = bridge?.let { b ->
+        view?.emojiCategories = b.emojiCategories().map { EmojiCategory(it.tabGlyph, it.emojis) }
+        view?.recents = b.emojiRecents()
     }
 
     /**

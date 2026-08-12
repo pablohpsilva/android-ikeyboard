@@ -76,8 +76,7 @@ class KeyboardView @JvmOverloads constructor(
     var keys: List<RenderKey> = emptyList()
         set(value) { field = value; keysVersion++; requestLayout(); invalidate() }
 
-    /** Punctuation keys to flank the space bar on the letter page (email/URL
-     *  fields). Set per field by the IME; empty for ordinary fields. */
+    /** Punctuation keys flanking the space bar (email/URL fields); empty otherwise. */
     var affixKeys: List<String> = emptyList()
         set(value) { if (field != value) { field = value; requestLayout(); invalidate() } }
 
@@ -119,13 +118,14 @@ class KeyboardView @JvmOverloads constructor(
     var spaceHint: String = "EN"
         set(value) { field = value; invalidate() }
 
-    /** Active-language tags (preference order, primary first) that order the
-     *  long-press accent variants for the primary accented language. */
+    /** Active-language tags (primary first), ordering the primary language's long-press accents. */
     var accentLangs: List<String> = emptyList()
 
     /** Recently-used emoji (most-recent-first); shown on the emoji page's recents tab. */
     var recents: List<String> = emptyList()
         set(value) { field = value; if (page == Page.EMOJI) invalidate() }
+    // Bundled catalog (BR-44); no custom setter — always assigned with [recents], which invalidates.
+    var emojiCategories: List<EmojiCategory> = emptyList()
 
     // --- Appearance (driven by KeyboardAppearancePrefs via the IME; see
     // FeatherKeyImeService.applyAppearance). Defaults reproduce the original look,
@@ -180,7 +180,7 @@ class KeyboardView @JvmOverloads constructor(
     private val showsFunctionRow: Boolean get() = page != Page.PHONE
 
     // --- Emoji-page state (own draw + scroll path, independent of the cell grid). ---
-    /** Active emoji tab: 0 = recents, 1..N = [EmojiData.categories] in order. */
+    /** Active emoji tab: 0 = recents, 1..N = [emojiCategories] in order. */
     private var emojiTab = 0
     /** Vertical scroll of the active tab's grid, in px; clamped to its content. */
     private var emojiScrollY = 0f
@@ -1055,15 +1055,15 @@ class KeyboardView @JvmOverloads constructor(
 
     /** The active tab's emoji: recents for tab 0, else the category's list. */
     private fun emojiList(): List<String> =
-        if (emojiTab == 0) recents else EmojiData.categories[emojiTab - 1].emojis
+        if (emojiTab == 0) recents else emojiCategories[emojiTab - 1].emojis
 
     /** The glyph for tab [i] — a clock for recents (0), else the category's tab glyph. */
     private fun emojiTabGlyph(i: Int): String =
-        if (i == 0) RECENTS_GLYPH else EmojiData.categories[i - 1].tabGlyph
+        if (i == 0) RECENTS_GLYPH else emojiCategories[i - 1].tabGlyph
 
     private fun emojiLayout(): EmojiLayout {
         val w = width.toFloat(); val h = height.toFloat()
-        val tabCount = 1 + EmojiData.categories.size
+        val tabCount = 1 + emojiCategories.size
         val tabBottom = emojiTabHeight
         // A single control bar sits at the bottom (over the nav inset); the grid
         // fills everything between it and the tab band.

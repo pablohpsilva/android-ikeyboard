@@ -28,6 +28,7 @@
 mod correct;
 mod decode_api;
 mod editing_api;
+mod emoji_api;
 mod error;
 mod gesture;
 mod lang_api;
@@ -147,6 +148,8 @@ pub struct FeatherKeyCore {
     context: Context,
     /// On-device correction-signal model, persisted under `Corrections`.
     corrections: Corrections,
+    /// The user's recently-used emoji, persisted under `EmojiRecents`.
+    emoji: featherkey_emoji::Recents,
     /// The tiny neural re-ranker, initialised to the cold-start prior
     /// ([`PRIOR_COEFFS`]) and persisted under `RankerModel`. Held here so it
     /// survives language switches; scores the suggestion strip in
@@ -235,6 +238,7 @@ impl FeatherKeyCore {
             personalization: Personalization::new(),
             context: Context::new(),
             corrections: Corrections::new(),
+            emoji: featherkey_emoji::Recents::new(),
             neural_ranker: NeuralRanker::from_prior(&PRIOR_COEFFS),
             autocorrect_gate: AutocorrectGate::from_prior(),
             last_ranked: None,

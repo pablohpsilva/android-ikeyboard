@@ -15,6 +15,7 @@ package com.featherkey.ffi
 import com.featherkey.ffi.generated.FfiAutocorrectOutcome
 import com.featherkey.ffi.generated.FfiCorrection
 import com.featherkey.ffi.generated.FfiDecode
+import com.featherkey.ffi.generated.FfiEmojiCategory
 import com.featherkey.ffi.generated.FfiLatinLayout
 import com.featherkey.ffi.generated.FfiRankCandidate
 import com.featherkey.ffi.generated.FfiRanked
@@ -190,6 +191,22 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     // ---- Smart typing (BR-48): auto-caps, double-space-period, smart quotes,
     // case matching, and the two BR-69/punctuation helpers that used to live in
     // Kotlin's TypingRules. One rule, one place — see featherkey-smart-typing. ----
+
+    // ---- Emoji catalog and recently-used (BR-44) --------------------------
+
+    /** The bundled emoji catalog, in display order. */
+    fun emojiCategories(): List<FfiEmojiCategory> = core.emojiCategories()
+
+    /** The user's recently-used emoji, most-recent-first. */
+    fun emojiRecents(): List<String> = core.emojiRecents()
+
+    /** Record [emoji] as the most recently used. */
+    fun recordEmojiUse(emoji: String) = core.recordEmojiUse(emoji)
+
+    /** Migrate legacy recents (already most-recent-first) from the retired
+     *  Kotlin `EmojiRecents` SharedPreferences store into the core
+     *  (set-semantics; idempotent — safe to call again on a retry). */
+    fun importEmojiRecents(recents: List<String>) = core.importEmojiRecents(recents)
 
     /** Should the next character begin a capitalized word? */
     fun autoCapitalize(preceding: String): Boolean = core.autoCapitalize(preceding)

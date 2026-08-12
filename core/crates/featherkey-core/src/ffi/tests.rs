@@ -396,3 +396,75 @@ mod editing_parity_tests {
         ));
     }
 }
+
+/// Task 5 (P0-D): parity tests for the emoji catalog/recents FFI surface
+/// (BR-44), exercised through a real `KeyboardCore`. The `EmojiTests.swift`
+/// smoke test proves the surface is callable from another language, but does
+/// not run under `cargo llvm-cov`; the migration's idempotence in particular
+/// is the acceptance criterion for this task (see the crate README), so it
+/// is proven here at the actual FFI boundary, not just in `featherkey-emoji`.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod emoji_parity_tests {
+    use super::super::*;
+
+    fn minimal_core() -> std::sync::Arc<KeyboardCore> {
+        let dir = tempfile::tempdir().expect("tempdir");
+        KeyboardCore::open(
+            dir.path().join("emoji.redb").to_string_lossy().into_owned(),
+            vec![7u8; 32],
+            vec![LanguagePack {
+                tag: "en".into(),
+                words: vec!["hello".into()],
+                proper: vec![],
+            }],
+        )
+        .expect("open")
+    }
+
+    #[test]
+    fn ffi_emoji_categories_matches_the_domain_catalog() {
+        let core = minimal_core();
+        let cats = core.emoji_categories();
+        let expected = featherkey_emoji::categories();
+        assert_eq!(cats.len(), expected.len());
+        for (got, want) in cats.iter().zip(expected.iter()) {
+            assert_eq!(got.tab_glyph, want.tab_glyph);
+            assert_eq!(got.emojis, want.emojis);
+        }
+    }
+
+    #[test]
+    fn ffi_a_new_core_has_no_emoji_recents() {
+        let core = minimal_core();
+        assert!(core.emoji_recents().is_empty());
+    }
+
+    #[test]
+    fn ffi_record_emoji_use_updates_recents_most_recent_first() {
+        let core = minimal_core();
+        core.record_emoji_use("😀".into());
+        core.record_emoji_use("🎹".into());
+        assert_eq!(core.emoji_recents(), vec!["🎹", "😀"]);
+    }
+
+    #[test]
+    fn ffi_import_emoji_recents_carries_the_legacy_list_across() {
+        // The migration acceptance criterion: a legacy SharedPreferences
+        // list, most-recent-first, lands on the Rust side in the same order.
+        let core = minimal_core();
+        core.import_emoji_recents(vec!["😀".into(), "🎹".into()]);
+        assert_eq!(core.emoji_recents(), vec!["😀", "🎹"]);
+    }
+
+    #[test]
+    fn ffi_import_emoji_recents_is_idempotent_across_two_ffi_calls() {
+        // An interrupted upgrade retries the migration; the second call must
+        // not double the list. Exercised at the FFI boundary (not just the
+        // domain crate) because this is the exact call shape
+        // `EmojiRecentsMigration.kt` makes.
+        let core = minimal_core();
+        core.import_emoji_recents(vec!["😀".into(), "🎹".into()]);
+        core.import_emoji_recents(vec!["😀".into(), "🎹".into()]);
+        assert_eq!(core.emoji_recents(), vec!["😀", "🎹"]);
+    }
+}

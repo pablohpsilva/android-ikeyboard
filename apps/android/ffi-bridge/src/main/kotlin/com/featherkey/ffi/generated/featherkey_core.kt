@@ -818,6 +818,14 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -870,7 +878,13 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_emoji_categories(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_emoji_recents(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_import_context(`ptr`: Pointer,`transitions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_import_emoji_recents(`ptr`: Pointer,`recents`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_import_frequencies(`ptr`: Pointer,`frequencies`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -904,6 +918,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_rank_suggestions(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_record_emoji_use(`ptr`: Pointer,`emoji`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_select_word_at(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_active_languages(`ptr`: Pointer,`languages`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1068,7 +1084,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_emoji_categories(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_emoji_recents(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_import_context(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_import_emoji_recents(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies(
     ): Short
@@ -1101,6 +1123,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_rank(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_record_emoji_use(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at(
     ): Short
@@ -1180,7 +1204,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_emoji_categories() != 27696.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_emoji_recents() != 12563.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 16531.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_emoji_recents() != 15526.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies() != 37997.toShort()) {
@@ -1229,6 +1262,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions() != 41327.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_record_emoji_use() != 59322.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at() != 10843.toShort()) {
@@ -1698,6 +1734,16 @@ public interface KeyboardCoreInterface {
     fun `doubleSpacePeriod`(`preceding`: kotlin.String, `typed`: kotlin.String): kotlin.String?
     
     /**
+     * The bundled emoji catalog, in display order.
+     */
+    fun `emojiCategories`(): List<FfiEmojiCategory>
+    
+    /**
+     * The user's recently-used emoji, most-recent-first.
+     */
+    fun `emojiRecents`(): List<kotlin.String>
+    
+    /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
      *
@@ -1706,6 +1752,12 @@ public interface KeyboardCoreInterface {
      * FFI (spec §0.1 is a boundary rule, not a whole-program one).
      */
     fun `importContext`(`transitions`: List<FfiTransition>)
+    
+    /**
+     * Migrate legacy recents (already most-recent-first) from the Kotlin
+     * SharedPreferences store (set-semantics; idempotent).
+     */
+    fun `importEmojiRecents`(`recents`: List<kotlin.String>)
     
     /**
      * Migrate legacy `(word, count)` learned frequencies into the encrypted
@@ -1811,6 +1863,11 @@ public interface KeyboardCoreInterface {
      * guarantee. The shell renders the returned words in order.
      */
     fun `rankSuggestions`(`preceding`: kotlin.String, `prefix`: kotlin.String, `device`: List<FfiRankCandidate>): List<FfiRanked>
+    
+    /**
+     * Record `emoji` as the most recently used.
+     */
+    fun `recordEmojiUse`(`emoji`: kotlin.String)
     
     /**
      * The word at `idx`, as a UTF-16 code-unit `[start, end)` selection.
@@ -2157,6 +2214,36 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 
     
     /**
+     * The bundled emoji catalog, in display order.
+     */override fun `emojiCategories`(): List<FfiEmojiCategory> {
+            return FfiConverterSequenceTypeFfiEmojiCategory.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_emoji_categories(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The user's recently-used emoji, most-recent-first.
+     */override fun `emojiRecents`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_emoji_recents(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
      *
@@ -2169,6 +2256,21 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_import_context(
         it, FfiConverterSequenceTypeFfiTransition.lower(`transitions`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Migrate legacy recents (already most-recent-first) from the Kotlin
+     * SharedPreferences store (set-semantics; idempotent).
+     */override fun `importEmojiRecents`(`recents`: List<kotlin.String>)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_import_emoji_recents(
+        it, FfiConverterSequenceString.lower(`recents`),_status)
 }
     }
     
@@ -2430,6 +2532,20 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     }
     )
     }
+    
+
+    
+    /**
+     * Record `emoji` as the most recently used.
+     */override fun `recordEmojiUse`(`emoji`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_record_emoji_use(
+        it, FfiConverterString.lower(`emoji`),_status)
+}
+    }
+    
     
 
     
@@ -3045,6 +3161,42 @@ public object FfiConverterTypeFfiDecode: FfiConverterRustBuffer<FfiDecode> {
     override fun write(value: FfiDecode, buf: ByteBuffer) {
             FfiConverterOptionalString.write(value.`best`, buf)
             FfiConverterSequenceTypeFfiCandidate.write(value.`candidates`, buf)
+    }
+}
+
+
+
+/**
+ * One category on the emoji page: a tab glyph plus its emoji, in display
+ * order. Mirrors [`featherkey_emoji::EmojiCategory`].
+ */
+data class FfiEmojiCategory (
+    var `tabGlyph`: kotlin.String, 
+    var `emojis`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiEmojiCategory: FfiConverterRustBuffer<FfiEmojiCategory> {
+    override fun read(buf: ByteBuffer): FfiEmojiCategory {
+        return FfiEmojiCategory(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiEmojiCategory) = (
+            FfiConverterString.allocationSize(value.`tabGlyph`) +
+            FfiConverterSequenceString.allocationSize(value.`emojis`)
+    )
+
+    override fun write(value: FfiEmojiCategory, buf: ByteBuffer) {
+            FfiConverterString.write(value.`tabGlyph`, buf)
+            FfiConverterSequenceString.write(value.`emojis`, buf)
     }
 }
 
@@ -3839,6 +3991,34 @@ public object FfiConverterSequenceTypeFfiCandidate: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiEmojiCategory: FfiConverterRustBuffer<List<FfiEmojiCategory>> {
+    override fun read(buf: ByteBuffer): List<FfiEmojiCategory> {
+        val len = buf.getInt()
+        return List<FfiEmojiCategory>(len) {
+            FfiConverterTypeFfiEmojiCategory.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiEmojiCategory>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiEmojiCategory.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiEmojiCategory>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiEmojiCategory.write(it, buf)
         }
     }
 }
