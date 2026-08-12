@@ -309,12 +309,12 @@ fn a_sensitive_field_does_not_train_the_warp() {
         before,
         "sensitive taps must not train"
     );
-    // BR-60/BR-26: each suppression is recorded as a content-free event.
-    let snap = c.diagnostics_snapshot();
-    assert_eq!(snap.len(), 50);
-    assert!(snap
-        .iter()
-        .all(|e| e.code() == featherkey_diagnostics::DiagnosticCode::SensitiveFieldSuppressed));
+    // BR-26: a sensitive tap is dropped silently — no diagnostic is recorded.
+    // Per-keystroke recording would leave a millisecond-resolution timing
+    // trace of password entry in the 64-slot ring, a side channel on
+    // password length/content that BR-26's intent forbids even though the
+    // event itself is content-free.
+    assert_eq!(c.diagnostics_snapshot().len(), 0);
 }
 
 #[test]
@@ -456,10 +456,7 @@ fn a_sensitive_field_trains_no_lm() {
         "a sensitive field must not advance the recent-words buffer either \
          (a real advance would make this a coherent 2-word [\"cat\", \"sat\"] context)"
     );
-    // BR-60/BR-26: each suppressed commit is recorded as a content-free event.
-    let snap = fk.diagnostics_snapshot();
-    assert_eq!(snap.len(), 2);
-    assert!(snap
-        .iter()
-        .all(|e| e.code() == featherkey_diagnostics::DiagnosticCode::SensitiveFieldSuppressed));
+    // BR-26: suppressed commits are dropped silently — no diagnostic is
+    // recorded (see the observe_tap counterpart above for why).
+    assert_eq!(fk.diagnostics_snapshot().len(), 0);
 }

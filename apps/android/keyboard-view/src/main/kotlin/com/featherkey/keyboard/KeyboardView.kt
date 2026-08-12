@@ -124,8 +124,8 @@ class KeyboardView @JvmOverloads constructor(
     /** Recently-used emoji (most-recent-first); shown on the emoji page's recents tab. */
     var recents: List<String> = emptyList()
         set(value) { field = value; if (page == Page.EMOJI) invalidate() }
-    // Bundled catalog (BR-44); no custom setter — always assigned with [recents], which invalidates.
-    var emojiCategories: List<EmojiCategory> = emptyList()
+    var emojiCategories: List<EmojiCategory> = emptyList() // BR-44; setter (below) clamps emojiTab defensively so a shorter/empty catalog can never index out of bounds in emojiList()/emojiTabGlyph()
+        set(value) { field = value; if (emojiTab > value.size) emojiTab = 0; if (page == Page.EMOJI) invalidate() }
 
     // --- Appearance (driven by KeyboardAppearancePrefs via the IME; see
     // FeatherKeyImeService.applyAppearance). Defaults reproduce the original look,

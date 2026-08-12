@@ -201,7 +201,7 @@ class FeatherKeyImeService : InputMethodService() {
         val view = KeyboardView(this)
         view.keys = renderKeys() // fallback QWERTY until the bridge finishes opening
         view.spaceHint = spaceHint(currentTags)
-        view.onAccentAlternates = { ch -> bridge?.alternatesFor(ch.toString()) ?: emptyList() }
+        view.onAccentAlternates = { ch -> runCatching { bridge?.alternatesFor(ch.toString()) }.getOrNull() ?: emptyList() }
         view.onKeyTouch = { x, y -> handleTouch(x, y) }
         view.onCharKey = { ch -> handleChar(ch) }
         view.onFunctionKey = { fk -> handleFunction(fk) }
@@ -672,10 +672,10 @@ class FeatherKeyImeService : InputMethodService() {
         // note itself, also bounds its reach.
         clearCorrectionLookback(boundWithheld = true)
         keyboard?.suggestions = emptyList()
-        runCatching { bridge?.recordEmojiUse(emoji) }; refreshEmojiState(keyboard)
+        runCatching { bridge?.recordEmojiUse(emoji) }; bridge?.let { keyboard?.recents = runCatching { it.emojiRecents() }.getOrNull().orEmpty() }
     }
 
-    /** Push the bridge's emoji catalog + recents into [view] (BR-44); a no-op pre-bridge. */
+    /** Push the bridge's emoji catalog + recents into [view] (BR-44); called once at bridge-ready/view-create — not per tap, which would re-marshal the whole ~690-entry catalog for no reason (see [handleEmoji], which refreshes only recents). */
     private fun refreshEmojiState(view: KeyboardView?) = bridge?.let { b ->
         view?.emojiCategories = runCatching { b.emojiCategories() }.getOrNull().orEmpty().map { EmojiCategory(it.tabGlyph, it.emojis) }
         view?.recents = runCatching { b.emojiRecents() }.getOrNull().orEmpty()
@@ -888,7 +888,7 @@ class FeatherKeyImeService : InputMethodService() {
         // sentence start — still eligible, re-capitalized after lookup so "Tambem"
         // → "Também". ALLCAPS or interior caps are left exactly as deliberately typed.
         val titleCase = !allLower && word[0].isUpperCase() && word.substring(1) == word.substring(1).lowercase()
-        if (!allLower && !titleCase) return null
+        if (!allLower && !titleCase) return null // filters ALL-CAPS first: matchCase below has an all-caps branch matchLeading never had, so this guard is what keeps that call behavior-preserving — relaxing/moving it changes behavior silently
         val canon = vocab.accentedCanonical(lower) ?: return null
         // Skip very short words (e→é, a→à traps) — UNLESS the canonical is a
         // contraction (im→I'm, ive→I've), which is unambiguous even at length 2.

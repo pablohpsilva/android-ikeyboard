@@ -47,7 +47,6 @@ impl FeatherKeyCore {
     /// transitions with a too-short previous token.
     pub fn learn_word(&mut self, preceding: &str, word: &str, field: &dyn SensitiveContextSource) {
         if self.sensitivity.should_suppress(field) {
-            self.record_diagnostic(DiagnosticCode::SensitiveFieldSuppressed);
             return;
         }
         self.personalization.observe(word);
@@ -215,7 +214,6 @@ impl FeatherKeyCore {
         field: &dyn SensitiveContextSource,
     ) -> Result<(), FeatherKeyError> {
         if self.sensitivity.should_suppress(field) {
-            self.record_diagnostic(DiagnosticCode::SensitiveFieldSuppressed);
             return Ok(());
         }
         let (mx, my) = self.touch_model.offset(KeyId(key));
