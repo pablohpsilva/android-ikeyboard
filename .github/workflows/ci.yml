@@ -41,19 +41,26 @@ jobs:
       - name: Clippy — library code (strict, no-panic invariant)
         # Library/bin code must be panic-averse: unwrap/expect/panic are denied
         # here (SEDD §5.5 r3). Runs on lib+bin targets only.
-        run: cargo clippy --workspace --lib --bins --locked -- -D warnings
+        #
+        # --features featherkey-core/uniffi: featherkey-core has no `default`
+        # feature, so its uniffi-gated src/ffi/ module (the whole exported
+        # surface) is invisible to any invocation that omits this — not just
+        # uncounted, entirely uncompiled. Every step below that touches
+        # featherkey-core passes it so a defect confined to src/ffi/ cannot
+        # slip through the way FfiSuggestion::score's u32/i32 mismatch briefly did.
+        run: cargo clippy --workspace --lib --bins --locked --features featherkey-core/uniffi -- -D warnings
 
       - name: Clippy — test code (real lints, but unwrap/expect allowed)
         # Tests legitimately unwrap/expect; still catch every other clippy lint.
         run: |
-          cargo clippy --workspace --tests -- -D warnings \
+          cargo clippy --workspace --tests --features featherkey-core/uniffi -- -D warnings \
             -A clippy::unwrap_used -A clippy::expect_used -A clippy::panic
 
       - name: Tests
         # --locked: build against the committed Cargo.lock exactly; a stale lock
         # (manifest changed without updating the lock) fails the build. This is
         # what makes the pinned, reproducible dependency graph real (BR-65).
-        run: cargo test --workspace --all-targets --locked
+        run: cargo test --workspace --all-targets --locked --features featherkey-core/uniffi
 
       - name: Architectural fitness functions
         # No-god-files, core purity, acyclic DAG, inward dependency rule
@@ -108,8 +115,17 @@ jobs:
       - name: Coverage gate (line >= ${{ env.MIN_COVERAGE }}%)
         # ENFORCED gate: fails the build if line coverage on the core drops
         # below the bar (ARCH §7.3, SEDD §12.5). Runs on stable.
+        #
+        # --features featherkey-core/uniffi: see the clippy step above. As of
+        # the P0-A2 fix that added this flag here, this gate genuinely fails
+        # (97.01% < 98%) because src/ffi/ was never measured before and has
+        # real, pre-existing coverage gaps (decode.rs 0%, layout.rs 0%,
+        # learn.rs 9.91%). That failure is intentional — the alternative was
+        # continuing to certify a number that excluded the entire FFI surface.
+        # Closing the FFI coverage gap itself is out of this task's scope.
         run: |
           cargo llvm-cov --workspace \
+            --features featherkey-core/uniffi \
             --fail-under-lines "${MIN_COVERAGE}" \
             --summary-only
 
@@ -125,7 +141,7 @@ jobs:
         # punishes good tests. We surface the number for review; production-code
         # branches are expected at 100%.
         continue-on-error: true
-        run: cargo +nightly llvm-cov --workspace --branch --summary-only
+        run: cargo +nightly llvm-cov --workspace --features featherkey-core/uniffi --branch --summary-only
 
   supply-chain:
     name: Supply-chain hygiene (cargo-deny + audit, BR-65)

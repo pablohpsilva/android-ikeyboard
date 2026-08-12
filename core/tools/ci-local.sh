@@ -13,15 +13,23 @@ run()  { if "$@"; then echo "   OK"; else echo "   FAIL"; fail=1; fi; }
 step "rustfmt (formatting)"
 run cargo fmt --all --check
 
+# featherkey-core has no `default` feature, so its `uniffi`-gated `src/ffi/`
+# module (the whole exported surface, incl. the type-portability rules in
+# ARCH §10.1) is invisible to any cargo invocation that omits this flag —
+# not just uncounted, entirely uncompiled. Every gate below that touches
+# featherkey-core code passes it so a defect confined to src/ffi/ cannot
+# slip through the way FfiSuggestion::score's u32/i32 mismatch briefly did.
+UNIFFI_FEATURE="--features featherkey-core/uniffi"
+
 step "clippy — library/bins (strict: no-panic invariant)"
-run cargo clippy --workspace --lib --bins -- -D warnings
+run cargo clippy --workspace --lib --bins $UNIFFI_FEATURE -- -D warnings
 
 step "clippy — tests (restriction lints allowed)"
-run cargo clippy --workspace --tests -- -D warnings \
+run cargo clippy --workspace --tests $UNIFFI_FEATURE -- -D warnings \
     -A clippy::unwrap_used -A clippy::expect_used -A clippy::panic
 
 step "tests"
-run cargo test --workspace
+run cargo test --workspace $UNIFFI_FEATURE
 
 step "Kotlin shell tests (apps/android)"
 gradle_test() {
@@ -57,7 +65,7 @@ run python3 tools/bindings_check.py --check
 
 step "coverage gate (line >= 98%)"
 if cargo llvm-cov --version >/dev/null 2>&1; then
-    run cargo llvm-cov --workspace --fail-under-lines 98 --summary-only
+    run cargo llvm-cov --workspace $UNIFFI_FEATURE --fail-under-lines 98 --summary-only
 else
     echo "   SKIPPED (cargo-llvm-cov not installed) — CI installs it"
 fi
