@@ -29,7 +29,12 @@ run cargo clippy --workspace --tests $UNIFFI_FEATURE -- -D warnings \
     -A clippy::unwrap_used -A clippy::expect_used -A clippy::panic
 
 step "tests"
-run cargo test --workspace $UNIFFI_FEATURE
+# --locked mirrors ci.yml (`cargo test --workspace --all-targets --locked`): it
+# fails when the committed Cargo.lock is stale against the manifests. Without it
+# a task can add a dependency, pass every local gate, and still fail on the first
+# CI run — which is exactly what happened when featherkey-diagnostics was wired
+# in P0-F and the regenerated lock was never committed.
+run cargo test --workspace $UNIFFI_FEATURE --locked
 
 step "Kotlin shell tests (apps/android)"
 gradle_test() {
