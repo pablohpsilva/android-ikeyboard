@@ -412,6 +412,7 @@ dependencies = [
  "featherkey-corrections",
  "featherkey-dictionary",
  "featherkey-fold",
+ "featherkey-gesture",
  "featherkey-input-decoder",
  "featherkey-kernel",
  "featherkey-language-momentum",
@@ -473,6 +474,13 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "unicode-normalization",
+]
+
+[[package]]
+name = "featherkey-gesture"
+version = "0.0.0"
+dependencies = [
+ "featherkey-fold",
 ]
 
 [[package]]
