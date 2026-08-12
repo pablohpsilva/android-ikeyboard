@@ -70,12 +70,27 @@ run python3 tools/bindings_check.py --check
 # not the Lines column `--fail-under-lines` actually gates on; corrected
 # here) against a denominator that silently excluded all of src/ffi/.
 # Measured honestly, against the whole surface, LINE coverage is 96.52% today
-# (2026-08-12) — real, pre-existing gaps in ffi/decode.rs (0%), ffi/layout.rs
-# (0%), and ffi/learn.rs (9.91%), never exercised by a pure-Rust unit test.
-# 96 is that measurement rounded down, not a relaxed target. Writing FFI
-# tests to close the gap and raise this back toward 98 is tracked separately,
-# out of this task's scope. This number may only move UP — never lower it to
-# make a future drop green.
+# (2026-08-12). 96 is that measurement rounded down, not a relaxed target.
+# This number may only move UP — never lower it to make a future drop green.
+#
+# The specific debt that buys the point(s) back, all in src/ffi/, all
+# pre-existing (not introduced by this task) and all real (`cargo llvm-cov
+# --workspace --features featherkey-core/uniffi --summary-only`, per-file
+# rows): decode.rs 0%, layout.rs 0%, learn.rs 9.91%, ffi_types.rs 45.83%,
+# correct.rs 41.67%. Root cause: most exported methods have no pure-Rust unit
+# test at all — only the on-device Kotlin/Swift integration and the 5 tests
+# in ffi/tests.rs exercise them, and those 5 only reach `KeyboardCore::open`,
+# `choose_correction`, `observe_language`, `observe_autocorrect_outcome`, and
+# `map_latin`. Specifically untested: every method in decode.rs (decode,
+# suggest, decode_gesture, rank_suggestions, rank) and layout.rs (layout_keys,
+# use_alpha_layout, use_numeric_layout, use_symbols_layout, set_latin_layout,
+# active_languages, set_active_languages) — both entirely 0%; most of
+# learn.rs (learn_word, observe_proper_noun, learned_frequencies,
+# tap_offsets, observe_strip_pick, observe_delete_retype, import_context,
+# import_frequencies, observe_tap, add_to_dictionary); and correct.rs's
+# `correct`/`proper_case`. Writing FFI tests to close this and raise the
+# floor back toward 98 is tracked separately (task: "Close the FFI coverage
+# gap"), out of this task's scope.
 step "coverage gate (line >= 96%, ratchet toward 98% — see comment above)"
 if cargo llvm-cov --version >/dev/null 2>&1; then
     run cargo llvm-cov --workspace $UNIFFI_FEATURE --fail-under-lines 96 --summary-only
