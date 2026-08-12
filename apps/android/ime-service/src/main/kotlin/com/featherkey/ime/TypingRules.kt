@@ -13,26 +13,16 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.featherkey.keyboard.InitialPage
 
-/** Double-space → ". " (Gboard/iOS convention). */
-object PunctuationRules {
-    /** True when a space press should replace the preceding space with ". " —
-     *  i.e. the two characters before the cursor are "<letter-or-digit><space>".
-     *  [before] is the up-to-two characters immediately before the cursor. */
-    fun doubleSpaceMakesPeriod(before: CharSequence?): Boolean {
-        if (before == null || before.length < 2) return false
-        return before[before.length - 1] == ' ' && before[before.length - 2].isLetterOrDigit()
-    }
-
-    /** Punctuation that should sit tight against the word before it: when one of
-     *  these is typed with a space immediately before the cursor, that space is
-     *  removed first (so "word ," becomes "word,"). Sentence- and clause-level
-     *  marks only — a hyphen, apostrophe or bracket keeps its space. */
-    fun collapsesPrecedingSpace(text: String): Boolean =
-        text.length == 1 && text[0] in ".,!?:;"
-}
-
 /** Auto-capitalization: precise (never in password/email/URL) but flexible
- *  (works even when the editor declares no caps flag). */
+ *  (works even when the editor declares no caps flag).
+ *
+ *  The sentence-start fallback (`shouldCapitalize`'s old text-based branch)
+ *  and BR-69's `precedingWordStartsSentence` now live in
+ *  `featherkey_smart_typing::{auto_capitalize, preceding_word_starts_sentence}`,
+ *  reached via [FeatherKeyBridge][com.featherkey.ffi.FeatherKeyBridge] — see
+ *  `FeatherKeyImeService.applyAutoCaps`/`precedingIsSentenceStart`. Only the
+ *  field-type check stays here: it reads Android's own `InputType` constants,
+ *  genuinely platform data the Rust core has no reason to know about. */
 object AutoCaps {
     /** Ordinary text entry only — never password/email/URL/number fields, where a
      *  leading capital would be wrong. */
@@ -47,42 +37,6 @@ object AutoCaps {
             InputType.TYPE_TEXT_VARIATION_URI,
             InputType.TYPE_TEXT_VARIATION_FILTER -> false
             else -> true
-        }
-    }
-
-    /**
-     * Whether the next letter should be capitalized. Honours the field's own
-     * request first ([declaredCapsMode] = the value of getCursorCapsMode, non-zero
-     * ⇒ cap here); otherwise falls back to detecting a sentence start from [before]
-     * (start of field, after a newline, or after ". "/"! "/"? ") so capitalization
-     * works even in editors that set no caps flag.
-     */
-    fun shouldCapitalize(inputType: Int, declaredCapsMode: Int, before: CharSequence?): Boolean {
-        if (!isCapitalizableTextField(inputType)) return false
-        if (declaredCapsMode != 0) return true
-        if (before.isNullOrEmpty()) return true // start of the field
-        return when (before[before.length - 1]) {
-            '\n' -> true
-            ' ' -> before.length >= 2 && before[before.length - 2].let { it == '.' || it == '!' || it == '?' }
-            else -> false
-        }
-    }
-
-    /**
-     * Whether the word being committed *began* a new sentence, given the text
-     * before the caret ([before], whose tail still holds the word's own
-     * [wordLen] characters). True at field start, or when the text preceding the
-     * word ends a sentence ('.'/'!'/'?', optionally + trailing spaces, or a
-     * newline). Proper-noun capitalization (BR-69) uses this to defer sentence
-     * starts to auto-capitalization rather than fight it.
-     */
-    fun precedingWordStartsSentence(before: CharSequence?, wordLen: Int): Boolean {
-        if (before.isNullOrEmpty()) return true
-        val prefix = before.dropLast(wordLen).trimEnd(' ')
-        if (prefix.isEmpty()) return true
-        return when (prefix.last()) {
-            '\n', '.', '!', '?' -> true
-            else -> false
         }
     }
 }
@@ -213,24 +167,12 @@ object GraphemeDeletion {
     }
 }
 
-/** Case-matching for auto-corrections/accent restorations. */
-object CaseMatch {
-    /** [target] recased to match [source]'s leading case: if [source] starts with
-     *  an uppercase letter, [target] is capitalized; otherwise returned as-is. Used
-     *  so a picked suggestion or accented form keeps the word's sentence-start
-     *  capital ("Hel" → "Hello", "tambem" → "também"). */
-    fun matchLeading(source: String, target: String): String =
-        if (source.isNotEmpty() && source[0].isUpperCase()) target.replaceFirstChar { it.uppercaseChar() }
-        else target
-
-    /** [target] recased to match [source]'s casing as a whole: an all-caps [source]
-     *  (what caps lock produces — "HELL") gives an all-caps result ("HELLO"),
-     *  otherwise this is [matchLeading]. Two cased characters are required before
-     *  all-caps is inferred, so a lone sentence-start "I" still completes to "I'm"
-     *  rather than "I'M". */
-    fun matchCase(source: String, target: String): String {
-        val cased = source.filter { it.isLetter() }
-        val allCaps = cased.length >= 2 && cased.all { it.isUpperCase() }
-        return if (allCaps) target.uppercase() else matchLeading(source, target)
-    }
-}
+// Case-matching (CaseMatch.matchLeading/matchCase) and the punctuation rules
+// (PunctuationRules.doubleSpaceMakesPeriod/collapsesPrecedingSpace) now live
+// in featherkey_smart_typing::{match_case, double_space_period,
+// collapses_preceding_space}, reached via
+// [FeatherKeyBridge][com.featherkey.ffi.FeatherKeyBridge] — see
+// FeatherKeyImeService's commitSuggestion/accentUpgrade (matchCase),
+// maybeDoubleSpacePeriod (doubleSpacePeriod), and handleChar
+// (collapsesPrecedingSpace). Pure string logic with no Android dependency, so
+// nothing here was platform-specific enough to keep.

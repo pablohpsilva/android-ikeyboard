@@ -138,3 +138,139 @@ mod autocorrect_outcome_tests {
         );
     }
 }
+
+/// Task 3 (P0-B): parity tests for the smart-typing FFI surface, exercised
+/// through a real `KeyboardCore` rather than the domain crate directly.
+///
+/// This is the actual deletion-discipline proof for `TypingRules.kt`'s
+/// `AutoCaps`/`PunctuationRules`/`CaseMatch` objects: no JVM unit test in this
+/// repo can reach the real native core (JNA is wired for the Android
+/// dispatcher only; `ffi-bridge` has no host `.dylib` on the test classpath —
+/// see `LegacyMigrationTest.kt` and the coverage-gate comment in
+/// `tools/ci-local.sh`, both of which document "on-device only" as the
+/// deliberate FFI-testing boundary for this codebase). A `SmartTypingParityTest.kt`
+/// that called the bridge would throw `UnsatisfiedLinkError` under plain
+/// `./gradlew test`, so — unlike the domain-crate tests in
+/// `featherkey-smart-typing`, which prove the *rules* against the Kotlin
+/// oracle — these prove the *marshalling* (String/Option round-tripping,
+/// empty-string-means-no-character) that only exists at this boundary.
+///
+/// The Kotlin rewiring in `FeatherKeyImeService.kt`'s call sites is verified
+/// by the Kotlin compiler only; it is not covered here or anywhere else in
+/// this repo's JVM tests. See the task report for how that gap is tracked.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod typing_parity_tests {
+    use super::super::*;
+
+    /// A `KeyboardCore` with no learned state; the typing rules under test
+    /// are pure functions of their arguments and touch no language data.
+    fn minimal_core() -> std::sync::Arc<KeyboardCore> {
+        let dir = tempfile::tempdir().expect("tempdir");
+        KeyboardCore::open(
+            dir.path()
+                .join("typing.redb")
+                .to_string_lossy()
+                .into_owned(),
+            vec![7u8; 32],
+            vec![LanguagePack {
+                tag: "en".into(),
+                words: vec!["hello".into()],
+                proper: vec![],
+            }],
+        )
+        .expect("open")
+    }
+
+    #[test]
+    fn ffi_auto_capitalize_matches_the_oracle_and_the_newline_fix() {
+        let core = minimal_core();
+        assert!(core.auto_capitalize(String::new()));
+        assert!(core.auto_capitalize("Hello. ".into()));
+        // The BR-48 newline fix (Step 3), now proven through the FFI too.
+        assert!(core.auto_capitalize("hello\n".into()));
+        assert!(!core.auto_capitalize("hello wor".into()));
+        assert!(!core.auto_capitalize("hello world ".into()));
+    }
+
+    #[test]
+    fn ffi_double_space_period_matches_the_kotlin_oracle() {
+        // Cases ported from PunctuationRules.doubleSpaceMakesPeriod's oracle
+        // in TypingRulesTest.kt: Kotlin's `before` (the 2 chars already in the
+        // field when the new space is typed) is exactly this crate's
+        // `preceding`, with the incoming space as `typed`.
+        let core = minimal_core();
+        assert_eq!(
+            core.double_space_period("o ".into(), " ".into()),
+            Some(". ".to_string())
+        );
+        assert_eq!(
+            core.double_space_period("5 ".into(), " ".into()),
+            Some(". ".to_string())
+        );
+        assert_eq!(core.double_space_period(". ".into(), " ".into()), None);
+        assert_eq!(core.double_space_period("  ".into(), " ".into()), None);
+        assert_eq!(core.double_space_period("x".into(), " ".into()), None);
+        assert_eq!(core.double_space_period(String::new(), " ".into()), None);
+        // FFI-specific: an empty `typed` means "no character typed" and
+        // returns the identity `None`, rather than panicking.
+        assert_eq!(
+            core.double_space_period("hello ".into(), String::new()),
+            None
+        );
+    }
+
+    #[test]
+    fn ffi_smart_quote_curls_and_never_panics_on_empty_typed() {
+        let core = minimal_core();
+        assert_eq!(core.smart_quote(String::new(), "\"".into()), "\u{201C}");
+        assert_eq!(core.smart_quote("bye".into(), "\"".into()), "\u{201D}");
+        // FFI-specific identity guard, mirrored from double_space_period.
+        assert_eq!(core.smart_quote("bye".into(), String::new()), "");
+    }
+
+    #[test]
+    fn ffi_match_case_matches_the_kotlin_oracle() {
+        // Ported from CaseMatch.matchCase/matchLeading's oracle in
+        // TypingRulesTest.kt; match_case subsumes matchLeading (see typing.rs).
+        let core = minimal_core();
+        assert_eq!(core.match_case("HEL".into(), "hello".into()), "HELLO");
+        assert_eq!(core.match_case("TAMBEM".into(), "também".into()), "TAMBÉM");
+        assert_eq!(core.match_case("Hel".into(), "hello".into()), "Hello");
+        assert_eq!(core.match_case("hel".into(), "hello".into()), "hello");
+        assert_eq!(core.match_case("I".into(), "i'm".into()), "I'm");
+        assert_eq!(core.match_case("H".into(), "hello".into()), "Hello");
+        assert_eq!(core.match_case("Tambem".into(), "também".into()), "Também");
+    }
+
+    #[test]
+    fn ffi_preceding_word_starts_sentence_matches_the_kotlin_oracle() {
+        // Ported from AutoCaps.precedingWordStartsSentence's oracle.
+        let core = minimal_core();
+        assert!(core.preceding_word_starts_sentence(String::new(), String::new()));
+        assert!(core.preceding_word_starts_sentence("paris".into(), "paris".into()));
+        assert!(!core.preceding_word_starts_sentence("hi paris".into(), "paris".into()));
+        assert!(!core.preceding_word_starts_sentence("met paris".into(), "paris".into()));
+        assert!(core.preceding_word_starts_sentence("Hi. paris".into(), "paris".into()));
+        assert!(core.preceding_word_starts_sentence("Hi! paris".into(), "paris".into()));
+        assert!(core.preceding_word_starts_sentence("ok?  paris".into(), "paris".into()));
+        assert!(core.preceding_word_starts_sentence("line\nparis".into(), "paris".into()));
+    }
+
+    #[test]
+    fn ffi_collapses_preceding_space_matches_the_kotlin_oracle() {
+        // Ported from PunctuationRules.collapsesPrecedingSpace's oracle.
+        let core = minimal_core();
+        for p in [".", ",", "!", "?", ":", ";"] {
+            assert!(
+                core.collapses_preceding_space(p.to_string()),
+                "{p:?} should collapse"
+            );
+        }
+        for p in ["a", "1", "-", "'", ")", "(", "\"", "..", ""] {
+            assert!(
+                !core.collapses_preceding_space(p.to_string()),
+                "{p:?} should not collapse"
+            );
+        }
+    }
+}

@@ -49,3 +49,33 @@ Feature: Smart typing assistance
     Given the text before the caret is "bye"
     When I type a straight double quote
     Then the committed character is the closing curly quote "”"
+
+  @BR-48
+  Scenario: A newline starts a new sentence
+    Given the text before the caret is "hello\n"
+    When the keyboard decides the next letter's case
+    Then it capitalizes
+
+  @BR-48
+  Scenario: A picked suggestion keeps the word's leading capital
+    Given the user typed "Hel"
+    When the suggestion "hello" is committed
+    Then the committed text is "Hello"
+
+  @BR-48 @BR-69
+  Scenario: A word right after a sentence terminator is a sentence start
+    Given the text before the caret is "Hi. paris"
+    And the committed word is "paris"
+    Then the word began a new sentence
+
+  @BR-48 @BR-69
+  Scenario: A word after another ordinary word is not a sentence start
+    Given the text before the caret is "hi paris"
+    And the committed word is "paris"
+    Then the word did not begin a new sentence
+
+  @BR-48
+  Scenario: Sentence punctuation pulls tight against the word before it
+    Given the text before the caret is "word "
+    When I type a comma
+    Then the trailing space is removed and the comma is committed

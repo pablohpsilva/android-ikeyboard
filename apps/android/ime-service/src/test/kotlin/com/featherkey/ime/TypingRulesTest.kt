@@ -12,81 +12,22 @@ import org.junit.Test
  *  compile-time literals, so these run under plain JUnit (no Robolectric). */
 class TypingRulesTest {
 
-    // --- Bug: double-space -> period -----------------------------------------
-
-    @Test fun double_space_after_a_word_makes_a_period() {
-        assertTrue(PunctuationRules.doubleSpaceMakesPeriod("o ")) // "...casa " + space
-        assertTrue(PunctuationRules.doubleSpaceMakesPeriod("5 ")) // after a digit too
-    }
-
-    @Test fun double_space_does_not_fire_without_a_word_before_the_space() {
-        assertFalse(PunctuationRules.doubleSpaceMakesPeriod(". ")) // already punctuation
-        assertFalse(PunctuationRules.doubleSpaceMakesPeriod("  ")) // two spaces
-        assertFalse(PunctuationRules.doubleSpaceMakesPeriod("x"))  // no trailing space
-        assertFalse(PunctuationRules.doubleSpaceMakesPeriod(null))
-    }
-
-    // --- Bug: auto-capitalization (sentence start), precise but flexible ------
+    // --- Auto-caps: field-type check (the only part still in Kotlin — the
+    // sentence-start/double-space/collapse-space/case-match logic moved to
+    // featherkey_smart_typing; see the typing_parity_tests module in
+    // featherkey-core's src/ffi/tests.rs and TypingRules.kt's header comment) -
 
     private val text = InputType.TYPE_CLASS_TEXT
     private val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     private val email = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
 
-    @Test fun caps_at_field_start_even_when_the_field_declares_no_flag() {
-        assertTrue(AutoCaps.shouldCapitalize(text, 0, "")) // empty = start of field
-        assertTrue(AutoCaps.shouldCapitalize(text, 0, null))
+    @Test fun ordinary_text_fields_are_capitalizable() {
+        assertTrue(AutoCaps.isCapitalizableTextField(text))
     }
 
-    @Test fun caps_after_a_sentence_terminator_and_space() {
-        assertTrue(AutoCaps.shouldCapitalize(text, 0, ". "))
-        assertTrue(AutoCaps.shouldCapitalize(text, 0, "! "))
-        assertTrue(AutoCaps.shouldCapitalize(text, 0, "\n"))
-    }
-
-    @Test fun no_caps_mid_sentence() {
-        assertFalse(AutoCaps.shouldCapitalize(text, 0, "o ")) // ordinary word gap
-        assertFalse(AutoCaps.shouldCapitalize(text, 0, "lo")) // mid-word
-    }
-
-    @Test fun honors_the_fields_own_caps_request() {
-        assertTrue(AutoCaps.shouldCapitalize(text, InputType.TYPE_TEXT_FLAG_CAP_WORDS, "o "))
-    }
-
-    @Test fun never_capitalizes_password_or_email_fields() {
-        assertFalse(AutoCaps.shouldCapitalize(password, 0, ""))
-        assertFalse(AutoCaps.shouldCapitalize(email, 0, ". "))
-    }
-
-    // --- BR-69: sentence-start detection for proper-noun capitalization ------
-
-    @Test fun word_at_field_start_is_a_sentence_start() {
-        assertTrue(AutoCaps.precedingWordStartsSentence(null, 5))
-        assertTrue(AutoCaps.precedingWordStartsSentence("", 0))
-        assertTrue(AutoCaps.precedingWordStartsSentence("paris", 5)) // only the word
-    }
-
-    @Test fun word_after_another_word_is_not_a_sentence_start() {
-        assertFalse(AutoCaps.precedingWordStartsSentence("hi paris", 5)) // "hi " precedes
-        assertFalse(AutoCaps.precedingWordStartsSentence("met paris", 5))
-    }
-
-    @Test fun word_after_a_terminator_is_a_sentence_start() {
-        assertTrue(AutoCaps.precedingWordStartsSentence("Hi. paris", 5)) // '.' before
-        assertTrue(AutoCaps.precedingWordStartsSentence("Hi! paris", 5))
-        assertTrue(AutoCaps.precedingWordStartsSentence("ok?  paris", 5)) // extra space
-        assertTrue(AutoCaps.precedingWordStartsSentence("line\nparis", 5)) // newline
-    }
-
-    // --- Adjustment: punctuation collapses a preceding space -----------------
-
-    @Test fun sentence_and_clause_punctuation_collapses_a_preceding_space() {
-        for (p in listOf(".", ",", "!", "?", ":", ";"))
-            assertTrue("'$p' should collapse", PunctuationRules.collapsesPrecedingSpace(p))
-    }
-
-    @Test fun other_characters_leave_a_preceding_space_alone() {
-        for (p in listOf("a", "1", "-", "'", ")", "(", "\"", "..", ""))
-            assertFalse("'$p' should not collapse", PunctuationRules.collapsesPrecedingSpace(p))
+    @Test fun password_and_email_fields_are_never_capitalizable() {
+        assertFalse(AutoCaps.isCapitalizableTextField(password))
+        assertFalse(AutoCaps.isCapitalizableTextField(email))
     }
 
     // --- Bug: Enter is a dead key --------------------------------------------
@@ -134,32 +75,6 @@ class TypingRulesTest {
         // 'g' would help but its confidence is far below best -> leave best as typed.
         val cands = listOf("h" to 1.0f, "g" to 0.2f)
         assertEquals("h", TapDisambiguator.choose("h", cands, "brin", 0.5f, ::isLive))
-    }
-
-    // --- Bug: picked suggestion / swipe drops the sentence-start capital ------
-
-    @Test fun case_match_carries_a_leading_capital_to_the_replacement() {
-        assertEquals("Hello", CaseMatch.matchLeading("Hel", "hello"))
-        assertEquals("Também", CaseMatch.matchLeading("Tambem", "também"))
-        assertEquals("hello", CaseMatch.matchLeading("hel", "hello")) // lowercase stays
-    }
-
-    // --- Caps lock: an all-caps prefix completes to an all-caps word ----------
-
-    @Test fun case_match_carries_an_all_caps_prefix_to_the_replacement() {
-        assertEquals("HELLO", CaseMatch.matchCase("HEL", "hello"))
-        assertEquals("TAMBÉM", CaseMatch.matchCase("TAMBEM", "também"))
-    }
-
-    @Test fun case_match_falls_back_to_the_leading_capital_when_not_all_caps() {
-        assertEquals("Hello", CaseMatch.matchCase("Hel", "hello"))
-        assertEquals("hello", CaseMatch.matchCase("hel", "hello"))
-    }
-
-    @Test fun a_single_capital_is_not_read_as_all_caps() {
-        // A lone sentence-start "I" must complete to "I'm", never "I'M".
-        assertEquals("I'm", CaseMatch.matchCase("I", "i'm"))
-        assertEquals("Hello", CaseMatch.matchCase("H", "hello"))
     }
 
     // --- Bug: accented/contracted forms never show in the suggestion strip ----

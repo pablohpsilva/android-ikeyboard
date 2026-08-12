@@ -25,6 +25,7 @@ mod ffi_types;
 mod layout;
 mod learn;
 mod lifecycle;
+mod typing;
 
 // Only `tests` (`use super::*;`) still needs these names in this file's own
 // scope — the exported methods that used them directly now live in the area

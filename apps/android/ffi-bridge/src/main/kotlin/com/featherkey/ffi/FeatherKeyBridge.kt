@@ -187,6 +187,34 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     /** Persist learned vocabulary. Call off the input thread (debounced). */
     fun persist() = core.persist()
 
+    // ---- Smart typing (BR-48): auto-caps, double-space-period, smart quotes,
+    // case matching, and the two BR-69/punctuation helpers that used to live in
+    // Kotlin's TypingRules. One rule, one place — see featherkey-smart-typing. ----
+
+    /** Should the next character begin a capitalized word? */
+    fun autoCapitalize(preceding: String): Boolean = core.autoCapitalize(preceding)
+
+    /** The ". " replacement for the double-space shortcut, or null. [typed] is a
+     *  single character as a string; UniFFI has no bare-char type. */
+    fun doubleSpacePeriod(preceding: String, typed: String): String? =
+        core.doubleSpacePeriod(preceding, typed)
+
+    /** [typed] curled to its typographic quote form, or returned unchanged. */
+    fun smartQuote(preceding: String, typed: String): String = core.smartQuote(preceding, typed)
+
+    /** [target] recased to match [source]'s casing. */
+    fun matchCase(source: String, target: String): String = core.matchCase(source, target)
+
+    /** Did the word ending at the caret ([word], already present in [before]'s
+     *  tail) begin a new sentence? BR-69's proper-noun capitalization input. */
+    fun precedingWordStartsSentence(before: String, word: String): Boolean =
+        core.precedingWordStartsSentence(before, word)
+
+    /** Should [typed] pull tight against a preceding space ("word ," -> "word,")?
+     *  The caller still checks separately whether the caret is actually preceded
+     *  by a space to collapse. */
+    fun collapsesPrecedingSpace(typed: String): Boolean = core.collapsesPrecedingSpace(typed)
+
     override fun close() = core.destroy() // UniFFI object disposal
 
     private fun FieldSensitivity.asForeign(): SensitiveField =

@@ -38,6 +38,7 @@ mod rank;
 mod rank_features;
 mod recent;
 mod spatial;
+mod typing;
 
 #[cfg(feature = "uniffi")]
 mod ffi;

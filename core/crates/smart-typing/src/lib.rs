@@ -12,8 +12,9 @@
 //! the individual functions and are acceptable for the first cut.
 //!
 //! Rule 3 of SEDD §5.5 ("errors are values, not panics") holds throughout:
-//! the total rules ([`auto_capitalize`], [`double_space_period`],
-//! [`smart_quote`]) simply cannot fail, and the one fallible helper
+//! the total rules ([`auto_capitalize`], [`preceding_word_starts_sentence`],
+//! [`double_space_period`], [`collapses_preceding_space`], [`smart_quote`],
+//! [`match_case`]) simply cannot fail, and the one fallible helper
 //! ([`curl_quote`]) returns a [`Result`] rather than panicking on misuse. No
 //! `unwrap`/`expect`/`panic!` appears on any path.
 
@@ -23,6 +24,17 @@ use core::fmt;
 /// the next word. Kept as one list so the two rules that care about sentence
 /// boundaries stay in agreement.
 const SENTENCE_TERMINATORS: [char; 3] = ['.', '!', '?'];
+
+/// Whether `c`, sitting at the end of an (already-trimmed) span, means a
+/// sentence just ended: one of `.`/`!`/`?`, or a newline — a new line always
+/// starts a new sentence, terminator or not. The shared predicate behind
+/// [`auto_capitalize`] and [`preceding_word_starts_sentence`], which ask the
+/// same "did a sentence just end" question from two different anchor points
+/// (the caret, and the start of a word already committed); kept in one place
+/// so the two can never silently disagree on what counts as a boundary.
+fn is_sentence_boundary(c: char) -> bool {
+    c == '\n' || SENTENCE_TERMINATORS.contains(&c)
+}
 
 /// Errors returned by the fallible smart-typing helpers.
 ///
@@ -48,14 +60,17 @@ impl std::error::Error for TypingError {}
 
 /// Should the next character the user types begin a capitalized word?
 ///
-/// Returns `true` at a sentence start — the beginning of the field, or after a
-/// sentence terminator (`.`, `!`, `?`) followed by whitespace. Returns `false`
-/// while the caret is still inside a word or clause.
+/// Returns `true` at a sentence start — the beginning of the field, after a
+/// sentence terminator (`.`, `!`, `?`) followed by whitespace, or after any
+/// newline (a new line always starts a new sentence, terminator or not).
+/// Returns `false` while the caret is still inside a word or clause.
 ///
-/// Because the trigger requires trailing whitespace, tapping immediately after
-/// the terminator (before the space) does **not** capitalize — the user may
-/// still be typing (e.g. a decimal point). Conversely a bare space after a
-/// non-terminator (`"hello world "`) is mid-sentence and stays lowercase.
+/// Because the terminator trigger requires trailing whitespace, tapping
+/// immediately after the terminator (before the space) does **not**
+/// capitalize — the user may still be typing (e.g. a decimal point).
+/// Conversely a bare space after a non-terminator (`"hello world "`) is
+/// mid-sentence and stays lowercase. A newline is exempt from that guard: it
+/// capitalizes even with no terminator before it (`"hello\n"`).
 ///
 /// Known MVP limitation: an abbreviation such as `"etc. "` reads as a sentence
 /// end. This is accepted for BR-48; locale-aware exceptions come later.
@@ -66,6 +81,16 @@ pub fn auto_capitalize(preceding: &str) -> bool {
         // Start of the field, or nothing but whitespace so far.
         return true;
     }
+    // A newline ends a sentence regardless of punctuation: the next line
+    // starts fresh. Checked before the terminator rule because the trimmed
+    // text hides the newline that was trimmed away.
+    if preceding
+        .chars()
+        .skip(trimmed.chars().count())
+        .any(|c| c == '\n')
+    {
+        return true;
+    }
     if trimmed.len() == preceding.len() {
         // No trailing whitespace was trimmed: the caret sits right after a
         // non-space character, so we are still inside a word/sentence.
@@ -73,10 +98,49 @@ pub fn auto_capitalize(preceding: &str) -> bool {
     }
     // There is trailing whitespace and a preceding word: capitalize only if
     // that word ended a sentence.
-    matches!(
-        trimmed.chars().next_back(),
-        Some(c) if SENTENCE_TERMINATORS.contains(&c)
-    )
+    matches!(trimmed.chars().next_back(), Some(c) if is_sentence_boundary(c))
+}
+
+/// Whether the word ending at the caret ([`word`], already present in
+/// `before`'s tail) began a new sentence: true at the start of the field, or
+/// when the text preceding the word ends a sentence (a terminator, optionally
+/// followed by spaces, or a newline). BR-69 (proper-noun capitalization) uses
+/// this to tell a sentence-starting capital from a genuine proper noun, so it
+/// defers to auto-capitalization rather than fighting it.
+///
+/// Trims only spaces (not all whitespace, unlike [`auto_capitalize`]) before
+/// inspecting the last character — a trailing newline survives that trim and
+/// is itself read as [`is_sentence_boundary`], so the two functions agree on
+/// what ends a sentence despite trimming differently on the way there.
+#[must_use]
+pub fn preceding_word_starts_sentence(before: &str, word: &str) -> bool {
+    if before.is_empty() {
+        return true;
+    }
+    let word_len = word.chars().count();
+    let chars: Vec<char> = before.chars().collect();
+    let prefix_len = chars.len().saturating_sub(word_len);
+    let prefix: String = chars[..prefix_len].iter().collect();
+    let trimmed = prefix.trim_end_matches(' ');
+    if trimmed.is_empty() {
+        return true;
+    }
+    matches!(trimmed.chars().next_back(), Some(c) if is_sentence_boundary(c))
+}
+
+/// Whether `typed` is punctuation that should sit tight against the word
+/// before it — sentence- and clause-level marks only (a hyphen, apostrophe or
+/// bracket keeps its space). Only a single character collapses; a
+/// multi-character or empty `typed` never does. The caller is responsible for
+/// checking separately whether the caret is actually preceded by a space to
+/// collapse — this rule only judges the character being typed.
+#[must_use]
+pub fn collapses_preceding_space(typed: &str) -> bool {
+    let mut chars = typed.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => matches!(c, '.' | ',' | '!' | '?' | ':' | ';'),
+        _ => false,
+    }
 }
 
 /// Convert a just-typed *second* space into `". "` (the double-space-period
@@ -136,6 +200,32 @@ pub fn curl_quote(preceding: &str, typed: char) -> Result<char, TypingError> {
         _ => return Err(TypingError::NotAQuote),
     };
     Ok(curled)
+}
+
+/// `target` recased to match `source`'s casing.
+///
+/// An all-caps `source` (what caps lock produces — "HELL") gives an all-caps
+/// result; otherwise only the leading character follows `source`. Two cased
+/// characters are required before all-caps is inferred, so a lone
+/// sentence-start "I" still completes to "I'm" rather than "I'M".
+#[must_use]
+pub fn match_case(source: &str, target: &str) -> String {
+    let cased: Vec<char> = source.chars().filter(|c| c.is_alphabetic()).collect();
+    if cased.len() >= 2 && cased.iter().all(|c| c.is_uppercase()) {
+        return target.to_uppercase();
+    }
+    match source.chars().next() {
+        Some(c) if c.is_uppercase() => {
+            let mut out = String::with_capacity(target.len());
+            let mut chars = target.chars();
+            if let Some(first) = chars.next() {
+                out.extend(first.to_uppercase());
+                out.push_str(chars.as_str());
+            }
+            out
+        }
+        _ => target.to_owned(),
+    }
 }
 
 /// Whether a quote inserted at the caret should be an *opening* quote.
@@ -200,6 +290,66 @@ mod tests {
         // Multi-byte final word char must not confuse byte-length checks.
         assert!(auto_capitalize("café. "));
         assert!(!auto_capitalize("café"));
+    }
+
+    #[test]
+    fn capitalizes_after_a_bare_newline() {
+        // A newline ends a sentence in any editor, terminator or not. The
+        // Kotlin implementation this crate replaces has always done this;
+        // matching it is a precondition for deleting the Kotlin copy.
+        assert!(auto_capitalize("hello\n"));
+        assert!(auto_capitalize("hello\n\n"));
+        assert!(auto_capitalize("hello \n "));
+    }
+
+    #[test]
+    fn a_space_after_a_word_is_still_mid_sentence() {
+        // Guard against over-correcting: only newlines gained this behaviour.
+        assert!(!auto_capitalize("hello world "));
+    }
+
+    // ---- preceding_word_starts_sentence -----------------------------------
+    // Ported from TypingRulesTest.kt's precedingWordStartsSentence cases
+    // (BR-69 sentence-start detection, oracle for the Kotlin `AutoCaps`
+    // deletion). `word` replaces Kotlin's `wordLen` — the length is derived
+    // from it internally so no bare integer crosses the FFI later.
+
+    #[test]
+    fn word_at_field_start_is_a_sentence_start() {
+        assert!(preceding_word_starts_sentence("", ""));
+        assert!(preceding_word_starts_sentence("paris", "paris"));
+    }
+
+    #[test]
+    fn word_after_another_word_is_not_a_sentence_start() {
+        assert!(!preceding_word_starts_sentence("hi paris", "paris"));
+        assert!(!preceding_word_starts_sentence("met paris", "paris"));
+    }
+
+    #[test]
+    fn word_after_a_terminator_is_a_sentence_start() {
+        assert!(preceding_word_starts_sentence("Hi. paris", "paris"));
+        assert!(preceding_word_starts_sentence("Hi! paris", "paris"));
+        assert!(preceding_word_starts_sentence("ok?  paris", "paris"));
+        assert!(preceding_word_starts_sentence("line\nparis", "paris"));
+    }
+
+    // ---- collapses_preceding_space -----------------------------------------
+    // Ported from TypingRulesTest.kt's PunctuationRules.collapsesPrecedingSpace
+    // cases.
+
+    #[test]
+    fn sentence_and_clause_punctuation_collapses_a_preceding_space() {
+        for p in [".", ",", "!", "?", ":", ";"] {
+            assert!(collapses_preceding_space(p), "{p:?} should collapse");
+        }
+    }
+
+    #[test]
+    fn other_characters_leave_a_preceding_space_alone() {
+        for p in ["a", "1", "-", "'", ")", "(", "\"", "..", ""] {
+            assert!(!collapses_preceding_space(p), "{p:?} should not collapse");
+        }
     }
 
     // ---- double_space_period --------------------------------------------
@@ -290,6 +440,34 @@ mod tests {
     #[test]
     fn curl_quote_rejects_non_quotes_as_a_value() {
         assert_eq!(curl_quote("abc", 'x'), Err(TypingError::NotAQuote));
+    }
+
+    // ---- match_case -------------------------------------------------------
+
+    #[test]
+    fn match_case_capitalizes_from_a_leading_capital() {
+        assert_eq!(match_case("Hel", "hello"), "Hello");
+    }
+
+    #[test]
+    fn match_case_uppercases_from_an_all_caps_source() {
+        assert_eq!(match_case("HELL", "hello"), "HELLO");
+    }
+
+    #[test]
+    fn match_case_needs_two_cased_chars_before_inferring_all_caps() {
+        // A lone sentence-start "I" must complete to "I'm", never "I'M".
+        assert_eq!(match_case("I", "i'm"), "I'm");
+    }
+
+    #[test]
+    fn match_case_leaves_a_lowercase_source_alone() {
+        assert_eq!(match_case("hel", "hello"), "hello");
+    }
+
+    #[test]
+    fn match_case_restores_accents_with_the_leading_capital() {
+        assert_eq!(match_case("Tambem", "também"), "Também");
     }
 
     // ---- error type ------------------------------------------------------

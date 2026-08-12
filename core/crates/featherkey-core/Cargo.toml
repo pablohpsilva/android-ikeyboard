@@ -43,6 +43,7 @@ featherkey-neural-ranker = { path = "../neural-ranker" }
 featherkey-autocorrect-gate = { path = "../autocorrect-gate" }
 featherkey-neural-tap = { path = "../neural-tap" }
 featherkey-neural-lm = { path = "../neural-lm" }
+featherkey-smart-typing = { path = "../smart-typing" }
 
 [lints.rust]
 unsafe_code = "deny"

@@ -299,29 +299,22 @@ class FeatherKeyImeService : InputMethodService() {
 
     /**
      * Auto-capitalization (precise but flexible). Arms the shift as a one-shot when
-     * the caret sits where a capital belongs. It first honours the field's own
-     * request via [InputConnection.getCursorCapsMode] (CAP_SENTENCES / CAP_WORDS /
-     * CAP_CHARACTERS); for ordinary text editors that set no such flag — some note
-     * apps among them — it falls back to detecting a sentence start ourselves
-     * (start of field, after a newline, or after ". "/"! "/"? "), so capitalization
-     * "just works". Never fires in password/email/URL/number fields, where a
-     * capital would be wrong. One-shot: the next letter is upper-cased and shift
-     * clears, and tapping shift first always wins, so a deliberate lowercase is
-     * never fought. Called at every context change so caps track the caret.
-     *
-     * Goes through [KeyboardView.armShift], which is inert under caps lock — a
-     * mid-word or post-space call must not cancel a lock the user asked for.
+     * the caret sits where a capital belongs: never in password/email/URL/number
+     * fields; the field's own [InputConnection.getCursorCapsMode] request if it
+     * makes one; otherwise the core's [FeatherKeyBridge.autoCapitalize] sentence-
+     * start fallback (start of field, after a newline, or after ". "/"! "/"? "), so
+     * capitalization "just works" even where the editor sets no caps flag. Goes
+     * through [KeyboardView.armShift], inert under caps lock, so a mid-word or
+     * post-space call never fights a lock the user asked for.
      */
     private fun applyAutoCaps() {
         val kb = keyboard ?: return
         val ic = currentInputConnection ?: return
-        kb.armShift(
-            AutoCaps.shouldCapitalize(
-                editorInputType,
-                ic.getCursorCapsMode(editorInputType),
-                ic.getTextBeforeCursor(2, 0),
-            ),
-        )
+        if (!AutoCaps.isCapitalizableTextField(editorInputType)) return kb.armShift(false)
+        if (ic.getCursorCapsMode(editorInputType) != 0) return kb.armShift(true)
+        // Generous lookbehind so a trailing whitespace/newline run reads correctly.
+        val before = ic.getTextBeforeCursor(GRAPHEME_LOOKBEHIND, 0)?.toString() ?: ""
+        kb.armShift(runCatching { bridge?.autoCapitalize(before) }.getOrNull() ?: false)
     }
 
     /** Push [tags] to the core (if changed) and reflect them on the space bar. */
@@ -423,7 +416,7 @@ class FeatherKeyImeService : InputMethodService() {
         val kb = keyboard
         val out = when {
             kb?.capsLocked == true -> best.uppercase()
-            kb?.shifted == true -> CaseMatch.matchLeading("A", best)
+            kb?.shifted == true -> runCatching { bridge?.matchCase("A", best) }.getOrNull() ?: best
             else -> best
         }
         kb?.consumeShift()
@@ -650,7 +643,7 @@ class FeatherKeyImeService : InputMethodService() {
         val ic = currentInputConnection ?: return
         // "word ," → "word,": a sentence/clause mark typed right after a space
         // pulls tight against the word, dropping the (any) preceding space.
-        if (PunctuationRules.collapsesPrecedingSpace(ch) &&
+        if (runCatching { bridge?.collapsesPrecedingSpace(ch) }.getOrNull() == true &&
             ic.getTextBeforeCursor(1, 0)?.lastOrNull() == ' '
         ) {
             ic.deleteSurroundingText(1, 0)
@@ -768,7 +761,7 @@ class FeatherKeyImeService : InputMethodService() {
         // capitalized (sentence start / auto-caps), the picked suggestion is too,
         // so tapping a completion for "Hel" gives "Hello", not "hello" — and an
         // all-caps prefix from caps lock ("HEL") completes to "HELLO".
-        val out = CaseMatch.matchCase(cur, word)
+        val out = runCatching { bridge?.matchCase(cur, word) }.getOrNull() ?: word
         // A swiped word already carries a trailing space; strip that too so the
         // pick replaces the whole "word " unit, not just the word.
         val extra = if (swipedWordIsSpaced()) 1 else 0
@@ -866,9 +859,10 @@ class FeatherKeyImeService : InputMethodService() {
      * NOT also commit its own space.
      */
     private fun maybeDoubleSpacePeriod(ic: InputConnection): Boolean {
-        if (!PunctuationRules.doubleSpaceMakesPeriod(ic.getTextBeforeCursor(2, 0))) return false
+        val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
+        val replacement = runCatching { bridge?.doubleSpacePeriod(before, " ") }.getOrNull() ?: return false
         ic.deleteSurroundingText(1, 0) // drop the lone trailing space
-        ic.commitText(". ", 1)
+        ic.commitText(replacement, 1)
         atomicSpan = 0
         lastWord = null // "." ends the sentence: no next-word context carries across it
         keyboard?.suggestions = emptyList()
@@ -896,7 +890,7 @@ class FeatherKeyImeService : InputMethodService() {
         // contraction (im→I'm, ive→I've), which is unambiguous even at length 2.
         val isContraction = canon.any { it == '\'' || it == '’' }
         if (word.length < 3 && !isContraction) return null
-        return CaseMatch.matchLeading(word, canon)
+        return runCatching { bridge?.matchCase(word, canon) }.getOrNull() ?: canon
     }
 
     /**
@@ -915,9 +909,11 @@ class FeatherKeyImeService : InputMethodService() {
     /** True if the pending [word] began a new sentence — i.e. the text before it
      *  is empty or ends a sentence ('.'/'!'/'?' optionally + space, or newline).
      *  The word's own characters are already in the field, so they are stripped
-     *  from the tail before inspecting what precedes them. */
-    private fun precedingIsSentenceStart(ic: InputConnection, word: String): Boolean =
-        AutoCaps.precedingWordStartsSentence(ic.getTextBeforeCursor(word.length + 3, 0), word.length)
+     *  from the tail before inspecting what precedes them (BR-69). */
+    private fun precedingIsSentenceStart(ic: InputConnection, word: String): Boolean {
+        val before = ic.getTextBeforeCursor(word.length + 3, 0)?.toString() ?: ""
+        return runCatching { bridge?.precedingWordStartsSentence(before, word) }.getOrNull() ?: true
+    }
 
     /**
      * The word to commit at a boundary, or `null` to keep what was typed.

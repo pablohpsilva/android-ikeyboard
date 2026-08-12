@@ -399,15 +399,15 @@ fileprivate class UniffiHandleMap<T> {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
-    typealias FfiType = UInt32
-    typealias SwiftType = UInt32
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt32 {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
         return try lift(readInt(&buf))
     }
 
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
         writeInt(&buf, lower(value))
     }
 }
@@ -532,9 +532,20 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func addToDictionary(word: String) 
     
     /**
+     * Should the next character begin a capitalized word?
+     */
+    func autoCapitalize(preceding: String)  -> Bool
+    
+    /**
      * Multilingual momentum-aware correction (never clobbers a known word).
      */
     func chooseCorrection(text: String, deviceKnown: [String], deviceCands: [FfiRankCandidate]) throws  -> FfiCorrection
+    
+    /**
+     * Should `typed` pull tight against a preceding space? An empty or
+     * multi-character `typed` never does, rather than panicking.
+     */
+    func collapsesPrecedingSpace(typed: String)  -> Bool
     
     /**
      * Uncalled alias of [`choose_correction`](Self::choose_correction), kept
@@ -558,8 +569,17 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func decodeGesture(points: [FfiPoint])  -> [FfiSuggestion]
     
     /**
+     * The `". "` replacement for the double-space shortcut, or `None`.
+     */
+    func doubleSpacePeriod(preceding: String, typed: String)  -> String?
+    
+    /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
+     *
+     * A negative `count` from a malformed legacy row clamps to 0 rather than
+     * erroring — the core-side model stays `u32` since it never crosses the
+     * FFI (spec §0.1 is a boundary rule, not a whole-program one).
      */
     func importContext(transitions: [FfiTransition]) 
     
@@ -567,6 +587,8 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * Migrate legacy `(word, count)` learned frequencies into the encrypted
      * personalization model (set-semantics; idempotent). A deliberate one-time
      * import, paired with [`import_context`](Self::import_context).
+     *
+     * A negative `freq` clamps to 0 for the same reason as `import_context`.
      */
     func importFrequencies(frequencies: [FfiWordFreq]) 
     
@@ -587,6 +609,11 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * Every learned word paired with its observed frequency (for swipe ranking).
      */
     func learnedFrequencies()  -> [FfiWordFreq]
+    
+    /**
+     * `target` recased to match `source`'s casing.
+     */
+    func matchCase(source: String, target: String)  -> String
     
     /**
      * Train the neural autocorrect gate on the real-world `outcome` of the
@@ -630,6 +657,13 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func persist() throws 
     
     /**
+     * Did the word ending at the caret (`word`, already present in
+     * `before`'s tail) begin a new sentence? BR-69's proper-noun
+     * capitalization input.
+     */
+    func precedingWordStartsSentence(before: String, word: String)  -> Bool
+    
+    /**
      * The canonical proper-noun spelling to apply for `word` at a word boundary,
      * or `None` to leave it as typed (BR-69). `is_sentence_start` hands the
      * position to auto-capitalization.
@@ -638,8 +672,14 @@ public protocol KeyboardCoreProtocol : AnyObject {
     
     /**
      * Rank shell-gathered candidates with current language momentum.
+     *
+     * `k` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call (spec §0.1). A
+     * negative `k` is clamped to zero rather than rejected — asking for a
+     * negative number of results is a caller bug with an obvious harmless
+     * reading, not a condition worth an error path across the FFI.
      */
-    func rank(candidates: [FfiRankCandidate], k: UInt32)  -> [FfiRanked]
+    func rank(candidates: [FfiRankCandidate], k: Int32)  -> [FfiRanked]
     
     /**
      * The whole suggestion-strip blend, core-owned: predictor completions +
@@ -658,6 +698,11 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * a Cyrillic/Greek primary keeps its native block.
      */
     func setLatinLayout(layout: FfiLatinLayout) 
+    
+    /**
+     * `typed` curled to its typographic form, or returned unchanged.
+     */
+    func smartQuote(preceding: String, typed: String)  -> String
     
     /**
      * Ranked completions for `prefix` in `preceding` context.
@@ -778,6 +823,17 @@ open func addToDictionary(word: String) {try! rustCall() {
 }
     
     /**
+     * Should the next character begin a capitalized word?
+     */
+open func autoCapitalize(preceding: String) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_auto_capitalize(self.uniffiClonePointer(),
+        FfiConverterString.lower(preceding),$0
+    )
+})
+}
+    
+    /**
      * Multilingual momentum-aware correction (never clobbers a known word).
      */
 open func chooseCorrection(text: String, deviceKnown: [String], deviceCands: [FfiRankCandidate])throws  -> FfiCorrection {
@@ -786,6 +842,18 @@ open func chooseCorrection(text: String, deviceKnown: [String], deviceCands: [Ff
         FfiConverterString.lower(text),
         FfiConverterSequenceString.lower(deviceKnown),
         FfiConverterSequenceTypeFfiRankCandidate.lower(deviceCands),$0
+    )
+})
+}
+    
+    /**
+     * Should `typed` pull tight against a preceding space? An empty or
+     * multi-character `typed` never does, rather than panicking.
+     */
+open func collapsesPrecedingSpace(typed: String) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_collapses_preceding_space(self.uniffiClonePointer(),
+        FfiConverterString.lower(typed),$0
     )
 })
 }
@@ -833,8 +901,24 @@ open func decodeGesture(points: [FfiPoint]) -> [FfiSuggestion] {
 }
     
     /**
+     * The `". "` replacement for the double-space shortcut, or `None`.
+     */
+open func doubleSpacePeriod(preceding: String, typed: String) -> String? {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(self.uniffiClonePointer(),
+        FfiConverterString.lower(preceding),
+        FfiConverterString.lower(typed),$0
+    )
+})
+}
+    
+    /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
+     *
+     * A negative `count` from a malformed legacy row clamps to 0 rather than
+     * erroring — the core-side model stays `u32` since it never crosses the
+     * FFI (spec §0.1 is a boundary rule, not a whole-program one).
      */
 open func importContext(transitions: [FfiTransition]) {try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_import_context(self.uniffiClonePointer(),
@@ -847,6 +931,8 @@ open func importContext(transitions: [FfiTransition]) {try! rustCall() {
      * Migrate legacy `(word, count)` learned frequencies into the encrypted
      * personalization model (set-semantics; idempotent). A deliberate one-time
      * import, paired with [`import_context`](Self::import_context).
+     *
+     * A negative `freq` clamps to 0 for the same reason as `import_context`.
      */
 open func importFrequencies(frequencies: [FfiWordFreq]) {try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_import_frequencies(self.uniffiClonePointer(),
@@ -886,6 +972,18 @@ open func learnWord(preceding: String, word: String, field: SensitiveField) {try
 open func learnedFrequencies() -> [FfiWordFreq] {
     return try!  FfiConverterSequenceTypeFfiWordFreq.lift(try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_learned_frequencies(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * `target` recased to match `source`'s casing.
+     */
+open func matchCase(source: String, target: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_match_case(self.uniffiClonePointer(),
+        FfiConverterString.lower(source),
+        FfiConverterString.lower(target),$0
     )
 })
 }
@@ -975,6 +1073,20 @@ open func persist()throws  {try rustCallWithError(FfiConverterTypeFfiError.lift)
 }
     
     /**
+     * Did the word ending at the caret (`word`, already present in
+     * `before`'s tail) begin a new sentence? BR-69's proper-noun
+     * capitalization input.
+     */
+open func precedingWordStartsSentence(before: String, word: String) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_preceding_word_starts_sentence(self.uniffiClonePointer(),
+        FfiConverterString.lower(before),
+        FfiConverterString.lower(word),$0
+    )
+})
+}
+    
+    /**
      * The canonical proper-noun spelling to apply for `word` at a word boundary,
      * or `None` to leave it as typed (BR-69). `is_sentence_start` hands the
      * position to auto-capitalization.
@@ -990,12 +1102,18 @@ open func properCase(word: String, isSentenceStart: Bool) -> String? {
     
     /**
      * Rank shell-gathered candidates with current language momentum.
+     *
+     * `k` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call (spec §0.1). A
+     * negative `k` is clamped to zero rather than rejected — asking for a
+     * negative number of results is a caller bug with an obvious harmless
+     * reading, not a condition worth an error path across the FFI.
      */
-open func rank(candidates: [FfiRankCandidate], k: UInt32) -> [FfiRanked] {
+open func rank(candidates: [FfiRankCandidate], k: Int32) -> [FfiRanked] {
     return try!  FfiConverterSequenceTypeFfiRanked.lift(try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_rank(self.uniffiClonePointer(),
         FfiConverterSequenceTypeFfiRankCandidate.lower(candidates),
-        FfiConverterUInt32.lower(k),$0
+        FfiConverterInt32.lower(k),$0
     )
 })
 }
@@ -1034,6 +1152,18 @@ open func setLatinLayout(layout: FfiLatinLayout) {try! rustCall() {
         FfiConverterTypeFfiLatinLayout.lower(layout),$0
     )
 }
+}
+    
+    /**
+     * `typed` curled to its typographic form, or returned unchanged.
+     */
+open func smartQuote(preceding: String, typed: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_smart_quote(self.uniffiClonePointer(),
+        FfiConverterString.lower(preceding),
+        FfiConverterString.lower(typed),$0
+    )
+})
 }
     
     /**
@@ -1727,16 +1857,20 @@ public func FfiConverterTypeFfiPoint_lower(_ value: FfiPoint) -> RustBuffer {
 /**
  * One correction/suggestion candidate the shell gathered (e.g. from the device
  * spell-checker), tagged by language and its rank within its own source.
+ *
+ * `source_rank` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 public struct FfiRankCandidate {
     public var word: String
     public var lang: String
     public var source: FfiSource
-    public var sourceRank: UInt32
+    public var sourceRank: Int32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(word: String, lang: String, source: FfiSource, sourceRank: UInt32) {
+    public init(word: String, lang: String, source: FfiSource, sourceRank: Int32) {
         self.word = word
         self.lang = lang
         self.source = source
@@ -1782,7 +1916,7 @@ public struct FfiConverterTypeFfiRankCandidate: FfiConverterRustBuffer {
                 word: FfiConverterString.read(from: &buf), 
                 lang: FfiConverterString.read(from: &buf), 
                 source: FfiConverterTypeFfiSource.read(from: &buf), 
-                sourceRank: FfiConverterUInt32.read(from: &buf)
+                sourceRank: FfiConverterInt32.read(from: &buf)
         )
     }
 
@@ -1790,7 +1924,7 @@ public struct FfiConverterTypeFfiRankCandidate: FfiConverterRustBuffer {
         FfiConverterString.write(value.word, into: &buf)
         FfiConverterString.write(value.lang, into: &buf)
         FfiConverterTypeFfiSource.write(value.source, into: &buf)
-        FfiConverterUInt32.write(value.sourceRank, into: &buf)
+        FfiConverterInt32.write(value.sourceRank, into: &buf)
     }
 }
 
@@ -1881,14 +2015,18 @@ public func FfiConverterTypeFfiRanked_lower(_ value: FfiRanked) -> RustBuffer {
 
 /**
  * A ranked completion.
+ *
+ * `score` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 public struct FfiSuggestion {
     public var word: String
-    public var score: UInt32
+    public var score: Int32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(word: String, score: UInt32) {
+    public init(word: String, score: Int32) {
         self.word = word
         self.score = score
     }
@@ -1922,13 +2060,13 @@ public struct FfiConverterTypeFfiSuggestion: FfiConverterRustBuffer {
         return
             try FfiSuggestion(
                 word: FfiConverterString.read(from: &buf), 
-                score: FfiConverterUInt32.read(from: &buf)
+                score: FfiConverterInt32.read(from: &buf)
         )
     }
 
     public static func write(_ value: FfiSuggestion, into buf: inout [UInt8]) {
         FfiConverterString.write(value.word, into: &buf)
-        FfiConverterUInt32.write(value.score, into: &buf)
+        FfiConverterInt32.write(value.score, into: &buf)
     }
 }
 
@@ -2029,15 +2167,19 @@ public func FfiConverterTypeFfiTapOffset_lower(_ value: FfiTapOffset) -> RustBuf
 /**
  * One `prev -> next` bigram transition with its count, for migrating the legacy
  * Kotlin `context.tsv` into the encrypted core.
+ *
+ * `count` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 public struct FfiTransition {
     public var prev: String
     public var next: String
-    public var count: UInt32
+    public var count: Int32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(prev: String, next: String, count: UInt32) {
+    public init(prev: String, next: String, count: Int32) {
         self.prev = prev
         self.next = next
         self.count = count
@@ -2077,14 +2219,14 @@ public struct FfiConverterTypeFfiTransition: FfiConverterRustBuffer {
             try FfiTransition(
                 prev: FfiConverterString.read(from: &buf), 
                 next: FfiConverterString.read(from: &buf), 
-                count: FfiConverterUInt32.read(from: &buf)
+                count: FfiConverterInt32.read(from: &buf)
         )
     }
 
     public static func write(_ value: FfiTransition, into buf: inout [UInt8]) {
         FfiConverterString.write(value.prev, into: &buf)
         FfiConverterString.write(value.next, into: &buf)
-        FfiConverterUInt32.write(value.count, into: &buf)
+        FfiConverterInt32.write(value.count, into: &buf)
     }
 }
 
@@ -2107,14 +2249,18 @@ public func FfiConverterTypeFfiTransition_lower(_ value: FfiTransition) -> RustB
 /**
  * One learned word and its observed frequency, handed to the shell's swipe
  * decoder so gesture paths can be ranked by the user's own usage.
+ *
+ * `freq` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 public struct FfiWordFreq {
     public var word: String
-    public var freq: UInt32
+    public var freq: Int32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(word: String, freq: UInt32) {
+    public init(word: String, freq: Int32) {
         self.word = word
         self.freq = freq
     }
@@ -2148,13 +2294,13 @@ public struct FfiConverterTypeFfiWordFreq: FfiConverterRustBuffer {
         return
             try FfiWordFreq(
                 word: FfiConverterString.read(from: &buf), 
-                freq: FfiConverterUInt32.read(from: &buf)
+                freq: FfiConverterInt32.read(from: &buf)
         )
     }
 
     public static func write(_ value: FfiWordFreq, into buf: inout [UInt8]) {
         FfiConverterString.write(value.word, into: &buf)
-        FfiConverterUInt32.write(value.freq, into: &buf)
+        FfiConverterInt32.write(value.freq, into: &buf)
     }
 }
 
@@ -2912,7 +3058,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_add_to_dictionary() != 64687) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_auto_capitalize() != 23934) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_choose_correction() != 52718) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_collapses_preceding_space() != 11061) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_correct() != 24881) {
@@ -2924,10 +3076,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture() != 3285) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 7081) {
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies() != 35800) {
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 16531) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies() != 37997) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_layout_keys() != 3125) {
@@ -2937,6 +3092,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_learned_frequencies() != 45129) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_match_case() != 7982) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_observe_autocorrect_outcome() != 6732) {
@@ -2960,10 +3118,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_persist() != 3164) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_preceding_word_starts_sentence() != 23450) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_proper_case() != 65062) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_featherkey_core_checksum_method_keyboardcore_rank() != 44508) {
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_rank() != 46884) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions() != 41327) {
@@ -2973,6 +3134,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote() != 44888) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_suggest() != 38328) {

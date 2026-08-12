@@ -796,6 +796,18 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -826,13 +838,19 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_add_to_dictionary(`ptr`: Pointer,`word`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_auto_capitalize(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_featherkey_core_fn_method_keyboardcore_choose_correction(`ptr`: Pointer,`text`: RustBuffer.ByValue,`deviceKnown`: RustBuffer.ByValue,`deviceCands`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_collapses_preceding_space(`ptr`: Pointer,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_featherkey_core_fn_method_keyboardcore_correct(`ptr`: Pointer,`text`: RustBuffer.ByValue,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode(`ptr`: Pointer,`x`: Float,`y`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(`ptr`: Pointer,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_import_context(`ptr`: Pointer,`transitions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -843,6 +861,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_fn_method_keyboardcore_learn_word(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`word`: RustBuffer.ByValue,`field`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_learned_frequencies(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_match_case(`ptr`: Pointer,`source`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_observe_autocorrect_outcome(`ptr`: Pointer,`outcome`: RustBuffer.ByValue,`field`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -858,6 +878,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_persist(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_preceding_word_starts_sentence(`ptr`: Pointer,`before`: RustBuffer.ByValue,`word`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_featherkey_core_fn_method_keyboardcore_proper_case(`ptr`: Pointer,`word`: RustBuffer.ByValue,`isSentenceStart`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_rank(`ptr`: Pointer,`candidates`: RustBuffer.ByValue,`k`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -868,6 +890,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_latin_layout(`ptr`: Pointer,`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_smart_quote(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_suggest(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_tap_offsets(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1002,13 +1026,19 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_add_to_dictionary(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_auto_capitalize(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_choose_correction(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_collapses_preceding_space(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_correct(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_import_context(
     ): Short
@@ -1019,6 +1049,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_learn_word(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_learned_frequencies(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_match_case(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_observe_autocorrect_outcome(
     ): Short
@@ -1034,6 +1066,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_persist(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_preceding_word_starts_sentence(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_proper_case(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_rank(
@@ -1043,6 +1077,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_suggest(
     ): Short
@@ -1081,7 +1117,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_add_to_dictionary() != 64687.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_auto_capitalize() != 23934.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_choose_correction() != 52718.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_collapses_preceding_space() != 11061.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correct() != 24881.toShort()) {
@@ -1091,6 +1133,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture() != 3285.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 16531.toShort()) {
@@ -1106,6 +1151,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_learned_frequencies() != 45129.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_match_case() != 7982.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_observe_autocorrect_outcome() != 6732.toShort()) {
@@ -1129,6 +1177,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_persist() != 3164.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_preceding_word_starts_sentence() != 23450.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_proper_case() != 65062.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1142,6 +1193,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote() != 44888.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_suggest() != 38328.toShort()) {
@@ -1537,9 +1591,20 @@ public interface KeyboardCoreInterface {
     fun `addToDictionary`(`word`: kotlin.String)
     
     /**
+     * Should the next character begin a capitalized word?
+     */
+    fun `autoCapitalize`(`preceding`: kotlin.String): kotlin.Boolean
+    
+    /**
      * Multilingual momentum-aware correction (never clobbers a known word).
      */
     fun `chooseCorrection`(`text`: kotlin.String, `deviceKnown`: List<kotlin.String>, `deviceCands`: List<FfiRankCandidate>): FfiCorrection
+    
+    /**
+     * Should `typed` pull tight against a preceding space? An empty or
+     * multi-character `typed` never does, rather than panicking.
+     */
+    fun `collapsesPrecedingSpace`(`typed`: kotlin.String): kotlin.Boolean
     
     /**
      * Uncalled alias of [`choose_correction`](Self::choose_correction), kept
@@ -1561,6 +1626,11 @@ public interface KeyboardCoreInterface {
      * order without re-sorting.
      */
     fun `decodeGesture`(`points`: List<FfiPoint>): List<FfiSuggestion>
+    
+    /**
+     * The `". "` replacement for the double-space shortcut, or `None`.
+     */
+    fun `doubleSpacePeriod`(`preceding`: kotlin.String, `typed`: kotlin.String): kotlin.String?
     
     /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
@@ -1598,6 +1668,11 @@ public interface KeyboardCoreInterface {
      * Every learned word paired with its observed frequency (for swipe ranking).
      */
     fun `learnedFrequencies`(): List<FfiWordFreq>
+    
+    /**
+     * `target` recased to match `source`'s casing.
+     */
+    fun `matchCase`(`source`: kotlin.String, `target`: kotlin.String): kotlin.String
     
     /**
      * Train the neural autocorrect gate on the real-world `outcome` of the
@@ -1641,6 +1716,13 @@ public interface KeyboardCoreInterface {
     fun `persist`()
     
     /**
+     * Did the word ending at the caret (`word`, already present in
+     * `before`'s tail) begin a new sentence? BR-69's proper-noun
+     * capitalization input.
+     */
+    fun `precedingWordStartsSentence`(`before`: kotlin.String, `word`: kotlin.String): kotlin.Boolean
+    
+    /**
      * The canonical proper-noun spelling to apply for `word` at a word boundary,
      * or `None` to leave it as typed (BR-69). `is_sentence_start` hands the
      * position to auto-capitalization.
@@ -1675,6 +1757,11 @@ public interface KeyboardCoreInterface {
      * a Cyrillic/Greek primary keeps its native block.
      */
     fun `setLatinLayout`(`layout`: FfiLatinLayout)
+    
+    /**
+     * `typed` curled to its typographic form, or returned unchanged.
+     */
+    fun `smartQuote`(`preceding`: kotlin.String, `typed`: kotlin.String): kotlin.String
     
     /**
      * Ranked completions for `prefix` in `preceding` context.
@@ -1821,6 +1908,21 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 
     
     /**
+     * Should the next character begin a capitalized word?
+     */override fun `autoCapitalize`(`preceding`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_auto_capitalize(
+        it, FfiConverterString.lower(`preceding`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Multilingual momentum-aware correction (never clobbers a known word).
      */
     @Throws(FfiException::class)override fun `chooseCorrection`(`text`: kotlin.String, `deviceKnown`: List<kotlin.String>, `deviceCands`: List<FfiRankCandidate>): FfiCorrection {
@@ -1829,6 +1931,22 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_choose_correction(
         it, FfiConverterString.lower(`text`),FfiConverterSequenceString.lower(`deviceKnown`),FfiConverterSequenceTypeFfiRankCandidate.lower(`deviceCands`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Should `typed` pull tight against a preceding space? An empty or
+     * multi-character `typed` never does, rather than panicking.
+     */override fun `collapsesPrecedingSpace`(`typed`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_collapses_preceding_space(
+        it, FfiConverterString.lower(`typed`),_status)
 }
     }
     )
@@ -1882,6 +2000,21 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(
         it, FfiConverterSequenceTypeFfiPoint.lower(`points`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The `". "` replacement for the double-space shortcut, or `None`.
+     */override fun `doubleSpacePeriod`(`preceding`: kotlin.String, `typed`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(
+        it, FfiConverterString.lower(`preceding`),FfiConverterString.lower(`typed`),_status)
 }
     }
     )
@@ -1966,6 +2099,21 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_learned_frequencies(
         it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `target` recased to match `source`'s casing.
+     */override fun `matchCase`(`source`: kotlin.String, `target`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_match_case(
+        it, FfiConverterString.lower(`source`),FfiConverterString.lower(`target`),_status)
 }
     }
     )
@@ -2080,6 +2228,23 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 
     
     /**
+     * Did the word ending at the caret (`word`, already present in
+     * `before`'s tail) begin a new sentence? BR-69's proper-noun
+     * capitalization input.
+     */override fun `precedingWordStartsSentence`(`before`: kotlin.String, `word`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_preceding_word_starts_sentence(
+        it, FfiConverterString.lower(`before`),FfiConverterString.lower(`word`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The canonical proper-noun spelling to apply for `word` at a word boundary,
      * or `None` to leave it as typed (BR-69). `is_sentence_start` hands the
      * position to auto-capitalization.
@@ -2161,6 +2326,21 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 }
     }
     
+    
+
+    
+    /**
+     * `typed` curled to its typographic form, or returned unchanged.
+     */override fun `smartQuote`(`preceding`: kotlin.String, `typed`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_smart_quote(
+        it, FfiConverterString.lower(`preceding`),FfiConverterString.lower(`typed`),_status)
+}
+    }
+    )
+    }
     
 
     
