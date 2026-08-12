@@ -538,6 +538,34 @@ rejected alternatives, gated per `CLAUDE.md` §1 before its plan is written.
 
 ## Audit log
 
+### Pass 7 — 🚧 Incomplete (found while gating the Phase 0 plan, second time)
+
+**Gap found — a blocking contradiction between the approved Definition of Done
+and the branch the work was started on.** §1 records the requester's choice:
+every task ships "Rust core + FFI + Android wiring + a Swift binding smoke
+test". The Swift test target (`apps/ios/FeatherKeyKitTests`, 9 files, 27 Swift
+sources) exists **only** on `ios-parity-and-gesture-core`. The
+`ios-parity/integration` branch was cut from `master`, where
+`git ls-files apps/ios` returns **0** — so the Definition of Done was
+unsatisfiable for all nineteen remaining tasks, and every one of them would
+have hit the wall independently.
+
+The `apps/ios/` directory *appearing* in the working tree is what hid this: it
+holds `build-sim/`, `build-device/` and an `.xcframework`, none of which are
+tracked. The presence of the directory implied the presence of the target.
+
+**Changed:** `ios-parity/integration` rebased onto `ios-parity-and-gesture-core`
+(`master` + iOS parity + the 0.3.0 bump). The Phase 0 plan gains a "Branch base"
+section stating why it is not `master`, the two consequences, and the
+cherry-pick alternative if building on unmerged iOS work is unwanted.
+
+**Second-order finding:** the rebase changed the test baseline. `fc60245` moves
+the gesture decoder into the shared core, so `cargo test --workspace` is now
+**676 passed, 0 failed**, not the 657 measured on the `master`-based branch. The
+plan's six references were corrected — a stale baseline is worse than none,
+because the implementer compares against it at every step.
+
+
 ### Pass 6 — 🚧 Incomplete (found while gating the Phase 0 plan)
 
 Writing the implementation plan against this design exposed two claims in §7.2

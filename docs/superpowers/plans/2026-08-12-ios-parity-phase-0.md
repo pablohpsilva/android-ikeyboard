@@ -26,7 +26,19 @@ Every task's requirements implicitly include this section.
 - **Coverage ≥ 98% line** (`cargo llvm-cov --workspace --fail-under-lines 98`).
 - **The gate is one command:** `bash core/tools/ci-local.sh` must exit 0.
 - **No AI attribution** in commits, PRs or comments. **Commit only when asked.**
-- **Branch:** all Phase 0 work lands on `ios-parity/integration`. Phase 1 branches from it.
+
+### Branch base — and why it is not `master`
+
+All Phase 0 work lands on `ios-parity/integration`; Phase 1 branches from it. That branch is based on **`ios-parity-and-gesture-core`** (`d8c2e0a` = `master` + the iOS parity commit + the 0.3.0 version bump), **not** on `master`.
+
+This is not incidental. The approved Definition of Done requires every task to add a Swift test file under `apps/ios/FeatherKeyKitTests/` proving its FFI surface round-trips. That target — 9 test files, 27 Swift sources — exists **only** on `ios-parity-and-gesture-core`. An integration branch cut from `master` has zero tracked files under `apps/ios/`, which makes the Definition of Done unsatisfiable. This plan's first draft made exactly that mistake; the branch was rebased once the contradiction surfaced.
+
+Two consequences to be aware of:
+
+1. **Phase 0 sits on top of unmerged iOS work** that has not had a device pass ("live keyboard-enable-and-type" is still outstanding). Phase 0 does not touch the iOS UI, so the exposure is limited to the shared core changes in `fc60245` — which are already covered by the test suite below.
+2. **The Rust baseline is 676, not 657.** `fc60245` moved the gesture decoder into the shared core, adding 19 tests. The 657 figure measured against a `master`-based branch is stale and appears nowhere in this plan.
+
+If you would rather not build on unmerged iOS work, the alternative is to cherry-pick only `apps/ios/FeatherKeyKitTests/` and the Xcode project onto a `master`-based branch. That keeps the Definition of Done satisfiable at the cost of a messier merge later, and it is a decision for the requester rather than the implementer.
 
 ### Commands
 
@@ -106,13 +118,19 @@ cd apps/android                               # Kotlin tests (sandbox-safe flags
 
 ```
 P0-A1 ──► P0-A2 ──┬──► P0-B  (smart-typing)
-                  ├──► P0-C  (editing)
+ (Rust)   (gates) ├──► P0-C  (editing)
                   ├──► P0-D  (emoji)
                   ├──► P0-E  (keymap)
                   └──► P0-F  (diagnostics)
+
+P0-A3 (Kotlin seams) ──────────────────────► blocks Phase 1, not Phase 0
 ```
 
 P0-A1 and P0-A2 are strictly sequential and each runs alone. P0-B…P0-F run in parallel, one git worktree each, branched from `ios-parity/integration` after P0-A2 lands. They merge back one at a time with `ci-local.sh` green between merges.
+
+**P0-A3 (Task 8) is off the Phase 0 critical path.** The requester chose to land the well-guarded Rust split first and defer the Kotlin one, which has no automated coverage. Nothing in P0-B…P0-F touches `FeatherKeyImeService`, `KeyboardView` or `SettingsActivity`, so the deferral costs Phase 0 nothing. It must land **before any Phase 1 workstream branches**: eight of the thirteen add a settings surface, and W1/W8 need `EditorDecoration`.
+
+The one visible consequence inside Phase 0 is that the Kotlin file-size gate cannot pass clean while those three files remain — P0-A2 handles that with an explicit grandfather list rather than by weakening the limit.
 
 ### The five merge conflicts to expect, and how to resolve each
 
@@ -132,43 +150,29 @@ Because `CODEMAP.md` regenerates on every crate change, it will conflict on **ev
 
 ---
 
-## Task 1 (P0-A1): Partition the seams
+## Task 1 (P0-A1): Partition the Rust seams
 
-**This is a behaviour-preserving refactor. No existing test may change.** That constraint is what makes a change this large safe: if a test needed editing, the refactor altered behaviour and is wrong.
+**Scope decision (requester, 2026-08-12): Rust only.** An earlier draft split the
+Kotlin shell in this same task. It does not any more — the Kotlin half has no
+automated coverage (no test exists for `FeatherKeyImeService`, `KeyboardView` or
+`SettingsActivity`), so it was separated into **Task 8 (P0-A3)**, which blocks
+Phase 1 rather than Phase 0. This task is therefore guarded end to end by 676
+passing tests.
 
-The one exception is `EditorDecoration`, which introduces a seam that does not exist today and therefore carries its own new tests.
-
-### ⚠️ Read this before starting: the Kotlin split is not covered by tests
-
-The Rust split is well guarded — 657 tests pass today and any of them breaking means the move was not verbatim. **The Kotlin split is not.** The 13 existing Kotlin test files are:
-
-- `:ime-service` — `CorrectionDetectorTest`, `DiacriticsTest`, `GestureDecoderTest`, `GestureGeometryTest`, `LegacyMigrationTest`, `TypingRulesTest`, `VocabularyAccentTest`
-- `:keyboard-view` — `AccentSessionTest`, `AccentsTest`, `DialpadTest`, `KeyRepeatTest`, `KeyboardGeometryTest`, `ShiftKeyTest`
-- `:settings-ui` — **no test directory exists at all**
-
-Every one of those covers a small pure helper that was *previously extracted* from the god-files. **None covers `FeatherKeyImeService`, `KeyboardView` or `SettingsActivity` — precisely the three files this task splits.** They cannot be unit-tested as they stand: they extend `InputMethodService`, `View` and `ComponentActivity`, and this project uses neither Robolectric nor instrumented tests.
-
-So "the existing test suite is the safety net" is true for Steps 2–6 and **false for Steps 11–12**. Do not proceed on the assumption it holds. Three consequences:
-
-1. **The compiler is the only automatic check** on the Kotlin move. Treat a successful build as necessary, not sufficient.
-2. **A device smoke test is a required exit criterion** for this task, not a nicety: install the debug APK, type a sentence, swipe a word, switch to the numbers page, long-press an accent, open settings. The existing tests will not catch a broken delegation.
-3. **Prefer extraction that produces testable units.** The 13 tests above exist because someone previously pulled pure logic out of these same files. Do the same: where a handler's logic can be made a pure function of its inputs, make it one and write a test for it in the same step. That turns an unguarded refactor into a net coverage gain rather than pure movement. Where it genuinely cannot — anything touching `InputConnection`, `Canvas` or the `View` lifecycle — move it verbatim and lean on the smoke test.
-
-`EditorDecoration` (Steps 7–10) is the worked example of consequence 3: it is pure by construction, so it ships with six tests.
+**This is a behaviour-preserving refactor. No existing test may change.** That
+constraint is what makes a change this size safe: if a test needed editing, the
+refactor altered behaviour and is wrong.
 
 **Files:**
 - Modify: `core/crates/featherkey-core/src/lib.rs` (469 lines → under 200)
 - Create: `core/crates/featherkey-core/src/layout_api.rs`, `core/crates/featherkey-core/src/lang_api.rs`
 - Modify: `core/crates/featherkey-core/src/ffi.rs` (384 lines)
-- Create: `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/input/` (handlers)
-- Create: `apps/android/keyboard-view/src/main/kotlin/com/featherkey/keyboard/render/` (renderers)
-- Create: `apps/android/settings-ui/src/main/kotlin/com/featherkey/settings/sections/` + `SettingsRegistry.kt`
-- Create: `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/EditorDecoration.kt`
-- Test: `apps/android/ime-service/src/test/kotlin/com/featherkey/ime/EditorDecorationTest.kt`
 
 **Interfaces:**
 - Consumes: nothing (first task).
-- Produces: the file-ownership convention every later task follows — one `impl FeatherKeyCore` block per capability in `src/<area>.rs`, one UniFFI block per capability in `src/ffi/<area>.rs`, one Kotlin handler per capability. Plus `EditorDecoration` with the exact API in Step 7.
+- Produces: the file-ownership convention every later task follows — one
+  `impl FeatherKeyCore` block per capability in `src/<area>.rs`, and one UniFFI
+  block per capability in `src/ffi/<area>.rs`.
 
 - [ ] **Step 1: Establish the baseline**
 
@@ -178,7 +182,7 @@ Record what green looks like before touching anything. Every later step compares
 cd core && cargo test --workspace 2>&1 | grep -oE '[0-9]+ passed' | awk '{s+=$1} END {print s" passed"}'
 ```
 
-**Expected: `657 passed`, 0 failed.** That number was measured on `ios-parity/integration` while writing this plan — it is the baseline every later step compares against, not an estimate. If you see fewer, something is already broken; stop and report rather than refactoring on top of a red suite. If you see more, someone landed work after this plan was written — re-baseline and note it.
+**Expected: `676 passed`, 0 failed.** That number was measured on `ios-parity/integration` while writing this plan — it is the baseline every later step compares against, not an estimate. If you see fewer, something is already broken; stop and report rather than refactoring on top of a red suite. If you see more, someone landed work after this plan was written — re-baseline and note it.
 
 - [ ] **Step 2: Split `lib.rs` — move layout methods to `layout_api.rs`**
 
@@ -301,268 +305,38 @@ use crate::ffi::KeyboardCore;
 
 `lock()` is defined in the plain (non-exported) `impl KeyboardCore` block in `ffi.rs` and is crate-visible, so area files call `self.lock()` without any visibility change.
 
-- [ ] **Step 7: Write the failing test for `EditorDecoration`**
-
-This is the one genuinely new seam. Without it, W1 (inline prediction) and W8 (correction underline) both introduce `setComposingText` independently and fight at runtime — `setComposingText` appears nowhere in `apps/android` today.
-
-Create `apps/android/ime-service/src/test/kotlin/com/featherkey/ime/EditorDecorationTest.kt`:
-
-```kotlin
-package com.featherkey.ime
-
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
-
-class EditorDecorationTest {
-
-    @Test
-    fun `no decoration yields no composing text`() {
-        val d = EditorDecoration()
-        assertNull(d.resolve())
-    }
-
-    @Test
-    fun `an inline prediction composes the completion suffix`() {
-        val d = EditorDecoration()
-        d.setInlinePrediction("hello", "hel")
-        assertEquals(Decoration.Inline("lo"), d.resolve())
-    }
-
-    @Test
-    fun `a correction underline wins over an inline prediction`() {
-        // Precedence is not arbitrary: a correction has already changed the
-        // user's text, so it must stay visible. A prediction is only an offer.
-        val d = EditorDecoration()
-        d.setInlinePrediction("hello", "hel")
-        d.setCorrectionUnderline("teh", "the")
-        assertEquals(Decoration.Underline("the", "teh"), d.resolve())
-    }
-
-    @Test
-    fun `clearing the correction restores the pending prediction`() {
-        val d = EditorDecoration()
-        d.setInlinePrediction("hello", "hel")
-        d.setCorrectionUnderline("teh", "the")
-        d.clearCorrection()
-        assertEquals(Decoration.Inline("lo"), d.resolve())
-    }
-
-    @Test
-    fun `a prediction that does not extend the prefix is rejected`() {
-        val d = EditorDecoration()
-        d.setInlinePrediction("world", "hel")
-        assertNull(d.resolve())
-    }
-
-    @Test
-    fun `an active swipe span suppresses all decoration`() {
-        // A swiped word is already an atomic span; layering a composing region
-        // over it is what produced the double-delete bug the atomic-span
-        // tracking exists to prevent.
-        val d = EditorDecoration()
-        d.setInlinePrediction("hello", "hel")
-        d.setSwipeSpanActive(true)
-        assertNull(d.resolve())
-    }
-}
-```
-
-- [ ] **Step 8: Run the test to verify it fails**
+- [ ] **Step 7: Verify the whole Rust suite**
 
 ```bash
-cd apps/android && ./gradlew :ime-service:test --no-daemon \
-  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false \
-  --tests '*EditorDecorationTest*'
+cd core && cargo test --workspace 2>&1 | grep -oE '[0-9]+ passed' | awk '{s+=$1} END {print s" passed"}'
 ```
 
-Expected: FAIL — `Unresolved reference: EditorDecoration`.
+Expected: `676 passed`, identical to Step 1. A different number means the move
+was not verbatim.
 
-- [ ] **Step 9: Implement `EditorDecoration`**
-
-Create `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/EditorDecoration.kt`:
-
-```kotlin
-package com.featherkey.ime
-
-/*
- * The sole owner of the editor's decoration state — composing region and spans.
- *
- * Two features want to decorate the text at once: an inline prediction (gray
- * completion, W1) and a correction underline (W8). Both are implemented with
- * setComposingText and both would otherwise call it directly, so the last
- * writer would silently win. This class centralises the decision and states
- * the precedence explicitly, so the IME service has exactly one place that
- * touches the composing region.
- *
- * Pure: it decides *what* the decoration should be. Applying it to the live
- * InputConnection is the service's job, so this stays unit-testable off-device.
- */
-
-/** What the editor should currently be showing beyond committed text. */
-sealed interface Decoration {
-    /** A gray completion [suffix] appended after the caret, accepted with Space. */
-    data class Inline(val suffix: String) : Decoration
-
-    /** [corrected] is shown underlined; [original] is what a revert restores. */
-    data class Underline(val corrected: String, val original: String) : Decoration
-}
-
-class EditorDecoration {
-
-    private var inlineWord: String? = null
-    private var inlinePrefix: String = ""
-    private var correction: Decoration.Underline? = null
-    private var swipeSpanActive: Boolean = false
-
-    /** Offer [word] as the completion of the typed [prefix]. */
-    fun setInlinePrediction(word: String, prefix: String) {
-        inlineWord = word
-        inlinePrefix = prefix
-    }
-
-    /** Drop any pending inline prediction (the user typed on, or accepted it). */
-    fun clearInlinePrediction() {
-        inlineWord = null
-        inlinePrefix = ""
-    }
-
-    /** Show [corrected] underlined, remembering [original] for a revert. */
-    fun setCorrectionUnderline(original: String, corrected: String) {
-        correction = Decoration.Underline(corrected = corrected, original = original)
-    }
-
-    /** Drop the correction underline (reverted, or the user moved on). */
-    fun clearCorrection() {
-        correction = null
-    }
-
-    /** Whether a swiped word currently occupies an atomic span. */
-    fun setSwipeSpanActive(active: Boolean) {
-        swipeSpanActive = active
-    }
-
-    /**
-     * The decoration to apply right now, or null for none.
-     *
-     * Precedence, highest first:
-     *  1. A live swipe span suppresses everything — the swiped word is already
-     *     an atomic unit and a composing region over it breaks whole-word delete.
-     *  2. A correction underline — it has already changed the user's text, so it
-     *     must remain visible and revertible.
-     *  3. An inline prediction — only an offer, so it yields to anything real.
-     */
-    fun resolve(): Decoration? {
-        if (swipeSpanActive) return null
-        correction?.let { return it }
-        val word = inlineWord ?: return null
-        if (!word.startsWith(inlinePrefix) || word.length == inlinePrefix.length) return null
-        return Decoration.Inline(word.substring(inlinePrefix.length))
-    }
-}
-```
-
-- [ ] **Step 10: Run the test to verify it passes**
-
-```bash
-cd apps/android && ./gradlew :ime-service:test --no-daemon \
-  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false \
-  --tests '*EditorDecorationTest*'
-```
-
-Expected: PASS, 6 tests.
-
-- [ ] **Step 11: Split `FeatherKeyImeService.kt` (1124 lines)**
-
-Extract into `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/input/`, moving methods verbatim:
-
-- `GestureHandler.kt` — `handleGesture`, `swipedWordIsSpaced`, `shiftedCenters`, `spaceHint`
-- `LearningHandler.kt` — `learnWord`, `observeGate`, `emitOutcome`, `clearCorrectionLookback`
-- `FieldHandler.kt` — `applyFieldLayout`, `applyAutoCaps`, `applyLanguages`, `loadVocab`, `ensureVocabReady`
-- `TouchHandler.kt` — `handleTouch`, `chooseKey`, `renderKeys`
-
-Each becomes a class taking the service's collaborators as constructor parameters. `FeatherKeyImeService` keeps only the `InputMethodService` lifecycle overrides and delegates. **Move code; change none of it.**
-
-- [ ] **Step 12: Split `KeyboardView.kt` (1290 lines) and `SettingsActivity.kt` (641 lines)**
-
-`KeyboardView` → `render/` package: `CellLayout.kt` (`layoutCells`, `buildCells`, `charRow`, `lastRow`, `rowStart`, `rf`), `KeyPainter.kt` (drawing), `TouchDispatch.kt` (pointer handling, `onShiftTap`, backspace repeat, accent session). The `KeyboardView` class keeps the `View` contract and delegates.
-
-`SettingsActivity` → `sections/` package, one file per section (`SetupSection.kt`, `LanguagesSection.kt`, `LearningSection.kt`) plus:
-
-```kotlin
-package com.featherkey.settings.sections
-
-import androidx.compose.runtime.Composable
-
-/**
- * The ordered list of settings sections the screen renders.
- *
- * Eight of the thirteen Phase 1 workstreams add a settings surface. Without
- * this registry all eight would edit one SettingsScreen composable; with it,
- * each adds one file here and one line below.
- */
-object SettingsRegistry {
-    val sections: List<@Composable (SettingsState) -> Unit> = listOf(
-        { state -> SetupSection(state) },
-        { state -> LanguagesSection(state) },
-        { state -> LearningSection(state) },
-    )
-}
-```
-
-`SettingsState` is a data class holding what the sections read (`isDefaultKeyboard`, `learningEnabled`, `languages`) plus the callbacks they invoke. Define it in `sections/SettingsState.kt`.
-
-- [ ] **Step 13: Verify the whole suite, both languages**
-
-```bash
-cd core && cargo test --workspace 2>&1 | tail -5
-cd ../apps/android && ./gradlew test --no-daemon \
-  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false 2>&1 | tail -15
-```
-
-Expected: Rust `657 passed`, identical to Step 1. Kotlin: the 13 pre-existing test files still pass, plus the 6 new `EditorDecorationTest` cases. Gradle was verified to run in this environment while writing this plan (`./gradlew :keyboard-view:test --no-daemon …` → `BUILD SUCCESSFUL in 10s`), so a failure here is a real regression, not a toolchain problem.
-
-**Then the part no test covers.** Build and install the debug APK and manually exercise: type a sentence (auto-caps + suggestions), swipe a word (atomic span + whole-word delete), switch to numbers and symbols and back, long-press an accent key, open settings and change a language. This is the only check on Steps 11–12; treat it as a required step, not an optional one.
-
-- [ ] **Step 14: Regenerate the code index and run the full gate**
+- [ ] **Step 8: Regenerate the code index and run the full gate**
 
 ```bash
 cd core && python3 tools/codemap.py && bash tools/ci-local.sh
 ```
 
-Expected: exit 0. `bindings_check.py` should report no drift — P0-A1 moves code between files but changes no exported signature.
+Expected: exit 0. `bindings_check.py` should report no drift — this task moves
+code between files but changes no exported signature. If it *does* report drift,
+something was renamed rather than moved; find it before continuing.
 
-- [ ] **Step 15: Commit — in two commits, not one**
-
-The Rust split is proven by 657 tests; the Kotlin split is proven by a manual smoke test. Those are very different levels of confidence, so they get separate commits and can be reverted independently. Do not squash them.
+- [ ] **Step 9: Commit**
 
 ```bash
-# Commit 1 — the well-guarded half.
-git add core/ apps/android/ime-service/src/main/kotlin/com/featherkey/ime/EditorDecoration.kt \
-        apps/android/ime-service/src/test/kotlin/com/featherkey/ime/EditorDecorationTest.kt
+git add core/
 git commit -m "refactor(core): split lib.rs and ffi.rs by capability
 
 featherkey-core's lib.rs (469 lines, against a 500-line cap) and ffi.rs (384)
 were single files every one of thirteen planned workstreams would have edited.
-Splits both by capability so each workstream owns its own file.
+Splits both by capability so each workstream owns its own file, establishing
+the src/<area>.rs and src/ffi/<area>.rs convention the rest of the phase uses.
 
-Behaviour-preserving: 657 tests pass before and after, none changed. Adds
-EditorDecoration — the sole owner of the composing region and span state, so
-inline prediction and correction underlines cannot fight at runtime — which
-is new behaviour and ships with its own six tests."
-
-# Commit 2 — the half only a device check covers. Land after the smoke test.
-git add apps/android/
-git commit -m "refactor(shell): split the IME service, keyboard view and settings
-
-FeatherKeyImeService (1124 lines), KeyboardView (1290) and SettingsActivity
-(641) into delegated handlers, renderers and per-section files behind a
-registry, so parallel workstreams no longer share them.
-
-No unit test covers these three classes — they extend InputMethodService,
-View and ComponentActivity, and the project uses neither Robolectric nor
-instrumented tests. Verified by compilation plus a manual device pass:
-typing, swipe, page switching, accent long-press, settings language change."
+Behaviour-preserving: 676 tests pass before and after, none changed. No
+exported signature changed, so the committed UniFFI bindings are untouched."
 ```
 
 ---
@@ -652,7 +426,26 @@ def kotlin_sources() -> list[Path]:
     )
 ```
 
-Then extend `check_file_sizes` to iterate `rust_files() + kotlin_sources()` under the same `MAX_FILE_LINES`. Note `Violations.add` takes **three** arguments — `add(rule, where, detail)` — so the existing call shape is `v.add("file-size", path, f"{n} lines > {MAX_FILE_LINES}")`. Leave `check_function_lengths` on Rust only for now — the Kotlin brace-counting heuristic is a separate problem, and claiming a function gate that does not work is worse than not having one. Note that limitation in the module docstring.
+Then extend `check_file_sizes` to iterate `rust_files() + kotlin_sources()` under the same `MAX_FILE_LINES`. Note `Violations.add` takes **three** arguments — `add(rule, where, detail)` — so the existing call shape is `v.add("file-size", path, f"{n} lines > {MAX_FILE_LINES}")`.
+
+**⚠️ The gate cannot pass clean today, and must not be written as if it can.** Because the Kotlin split was deferred to Task 8, three files are still over the cap: `KeyboardView.kt` (1290), `FeatherKeyImeService.kt` (1124) and `SettingsActivity.kt` (641). Enabling a gate that fails immediately would either block the phase or, worse, invite someone to raise `MAX_FILE_LINES`.
+
+Grandfather exactly those three, by name and with their current size recorded, so **new** code is gated from today while the known debt stays visible and shrinking:
+
+```python
+# Files that predate the Kotlin size gate. Each is split by Task 8 (P0-A3);
+# the recorded size is a ratchet, not a permission — a grandfathered file that
+# GROWS is still a violation, and removing an entry here is the point.
+KOTLIN_GRANDFATHERED = {
+    "apps/android/keyboard-view/src/main/kotlin/com/featherkey/keyboard/KeyboardView.kt": 1290,
+    "apps/android/ime-service/src/main/kotlin/com/featherkey/ime/FeatherKeyImeService.kt": 1124,
+    "apps/android/settings-ui/src/main/kotlin/com/featherkey/settings/SettingsActivity.kt": 641,
+}
+```
+
+In `check_file_sizes`, a Kotlin file over `MAX_FILE_LINES` is a violation *unless* it is in that dict **and** has not grown past its recorded size. Emit a distinct `file-size-debt` violation when a grandfathered file grows, so the message says why it is being rejected. Task 8 deletes entries from this dict as it splits each file; the dict being empty is that task's completion signal.
+
+Leave `check_function_lengths` on Rust only for now — the Kotlin brace-counting heuristic is a separate problem, and claiming a function gate that does not work is worse than not having one. Note that limitation in the module docstring.
 
 - [ ] **Step 4: Run the tests and the gate**
 
@@ -1742,19 +1535,349 @@ merely stopping recording, since BR-22 requires consent to be withdrawable."
 
 ---
 
+---
+
+## Task 8 (P0-A3): Partition the Kotlin seams
+
+**Deferred out of Task 1 by the requester.** This task blocks **Phase 1**, not
+Phase 0 — P0-B…P0-F touch none of these files. Schedule it after Phase 0 merges
+and before any Phase 1 workstream branches, because eight of the thirteen add a
+settings surface and several add input handling.
+
+### ⚠️ Read this before starting: this task is not covered by tests
+
+The Rust split in Task 1 was guarded by 676 tests. **This one is not.** The 13
+existing Kotlin test files are:
+
+- `:ime-service` — `CorrectionDetectorTest`, `DiacriticsTest`, `GestureDecoderTest`, `GestureGeometryTest`, `LegacyMigrationTest`, `TypingRulesTest`, `VocabularyAccentTest`
+- `:keyboard-view` — `AccentSessionTest`, `AccentsTest`, `DialpadTest`, `KeyRepeatTest`, `KeyboardGeometryTest`, `ShiftKeyTest`
+- `:settings-ui` — **no test directory exists at all**
+
+Every one covers a small pure helper *previously extracted* from the god-files.
+**None covers `FeatherKeyImeService`, `KeyboardView` or `SettingsActivity` —
+precisely the three files this task splits.** They cannot be unit-tested as they
+stand: they extend `InputMethodService`, `View` and `ComponentActivity`, and this
+project uses neither Robolectric nor instrumented tests.
+
+Three consequences:
+
+1. **The compiler is the only automatic check.** Treat a successful build as
+   necessary, not sufficient.
+2. **A device smoke test is a required exit criterion**, not a nicety: install
+   the debug APK, type a sentence, swipe a word, switch to the numbers page,
+   long-press an accent, open settings and change a language.
+3. **Prefer extraction that produces testable units.** The 13 tests above exist
+   because someone previously pulled pure logic out of these same files. Do the
+   same: where a handler's logic can be a pure function of its inputs, make it
+   one and write a test in the same step — turning an unguarded refactor into a
+   net coverage gain. Where it genuinely cannot (anything touching
+   `InputConnection`, `Canvas` or the `View` lifecycle), move it verbatim and
+   lean on the smoke test.
+
+`EditorDecoration` (Steps 1–4 below) is the worked example of consequence 3: it
+is pure by construction, so it ships with six tests. It is also the only part of
+this task Phase 1 strictly requires — if you need to land something early, land
+that, since it is additive and fully tested rather than a refactor.
+
+**Files:**
+- Create: `apps/android/ime-service/.../EditorDecoration.kt` + its test
+- Create: `apps/android/ime-service/.../input/` (handlers)
+- Create: `apps/android/keyboard-view/.../render/` (renderers)
+- Create: `apps/android/settings-ui/.../sections/` + `SettingsRegistry.kt`
+
+**Interfaces:**
+- Consumes: nothing from Phase 0 — this task is independent of P0-A1…P0-F.
+- Produces: `EditorDecoration` (API in Step 3), consumed by W1 and W8; the
+  settings registry, consumed by eight Phase 1 workstreams.
+
+- [ ] **Step 1: Write the failing test for `EditorDecoration`**
+
+This is the one genuinely new seam. Without it, W1 (inline prediction) and W8 (correction underline) both introduce `setComposingText` independently and fight at runtime — `setComposingText` appears nowhere in `apps/android` today.
+
+Create `apps/android/ime-service/src/test/kotlin/com/featherkey/ime/EditorDecorationTest.kt`:
+
+```kotlin
+package com.featherkey.ime
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class EditorDecorationTest {
+
+    @Test
+    fun `no decoration yields no composing text`() {
+        val d = EditorDecoration()
+        assertNull(d.resolve())
+    }
+
+    @Test
+    fun `an inline prediction composes the completion suffix`() {
+        val d = EditorDecoration()
+        d.setInlinePrediction("hello", "hel")
+        assertEquals(Decoration.Inline("lo"), d.resolve())
+    }
+
+    @Test
+    fun `a correction underline wins over an inline prediction`() {
+        // Precedence is not arbitrary: a correction has already changed the
+        // user's text, so it must stay visible. A prediction is only an offer.
+        val d = EditorDecoration()
+        d.setInlinePrediction("hello", "hel")
+        d.setCorrectionUnderline("teh", "the")
+        assertEquals(Decoration.Underline("the", "teh"), d.resolve())
+    }
+
+    @Test
+    fun `clearing the correction restores the pending prediction`() {
+        val d = EditorDecoration()
+        d.setInlinePrediction("hello", "hel")
+        d.setCorrectionUnderline("teh", "the")
+        d.clearCorrection()
+        assertEquals(Decoration.Inline("lo"), d.resolve())
+    }
+
+    @Test
+    fun `a prediction that does not extend the prefix is rejected`() {
+        val d = EditorDecoration()
+        d.setInlinePrediction("world", "hel")
+        assertNull(d.resolve())
+    }
+
+    @Test
+    fun `an active swipe span suppresses all decoration`() {
+        // A swiped word is already an atomic span; layering a composing region
+        // over it is what produced the double-delete bug the atomic-span
+        // tracking exists to prevent.
+        val d = EditorDecoration()
+        d.setInlinePrediction("hello", "hel")
+        d.setSwipeSpanActive(true)
+        assertNull(d.resolve())
+    }
+}
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```bash
+cd apps/android && ./gradlew :ime-service:test --no-daemon \
+  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false \
+  --tests '*EditorDecorationTest*'
+```
+
+Expected: FAIL — `Unresolved reference: EditorDecoration`.
+
+- [ ] **Step 3: Implement `EditorDecoration`**
+
+Create `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/EditorDecoration.kt`:
+
+```kotlin
+package com.featherkey.ime
+
+/*
+ * The sole owner of the editor's decoration state — composing region and spans.
+ *
+ * Two features want to decorate the text at once: an inline prediction (gray
+ * completion, W1) and a correction underline (W8). Both are implemented with
+ * setComposingText and both would otherwise call it directly, so the last
+ * writer would silently win. This class centralises the decision and states
+ * the precedence explicitly, so the IME service has exactly one place that
+ * touches the composing region.
+ *
+ * Pure: it decides *what* the decoration should be. Applying it to the live
+ * InputConnection is the service's job, so this stays unit-testable off-device.
+ */
+
+/** What the editor should currently be showing beyond committed text. */
+sealed interface Decoration {
+    /** A gray completion [suffix] appended after the caret, accepted with Space. */
+    data class Inline(val suffix: String) : Decoration
+
+    /** [corrected] is shown underlined; [original] is what a revert restores. */
+    data class Underline(val corrected: String, val original: String) : Decoration
+}
+
+class EditorDecoration {
+
+    private var inlineWord: String? = null
+    private var inlinePrefix: String = ""
+    private var correction: Decoration.Underline? = null
+    private var swipeSpanActive: Boolean = false
+
+    /** Offer [word] as the completion of the typed [prefix]. */
+    fun setInlinePrediction(word: String, prefix: String) {
+        inlineWord = word
+        inlinePrefix = prefix
+    }
+
+    /** Drop any pending inline prediction (the user typed on, or accepted it). */
+    fun clearInlinePrediction() {
+        inlineWord = null
+        inlinePrefix = ""
+    }
+
+    /** Show [corrected] underlined, remembering [original] for a revert. */
+    fun setCorrectionUnderline(original: String, corrected: String) {
+        correction = Decoration.Underline(corrected = corrected, original = original)
+    }
+
+    /** Drop the correction underline (reverted, or the user moved on). */
+    fun clearCorrection() {
+        correction = null
+    }
+
+    /** Whether a swiped word currently occupies an atomic span. */
+    fun setSwipeSpanActive(active: Boolean) {
+        swipeSpanActive = active
+    }
+
+    /**
+     * The decoration to apply right now, or null for none.
+     *
+     * Precedence, highest first:
+     *  1. A live swipe span suppresses everything — the swiped word is already
+     *     an atomic unit and a composing region over it breaks whole-word delete.
+     *  2. A correction underline — it has already changed the user's text, so it
+     *     must remain visible and revertible.
+     *  3. An inline prediction — only an offer, so it yields to anything real.
+     */
+    fun resolve(): Decoration? {
+        if (swipeSpanActive) return null
+        correction?.let { return it }
+        val word = inlineWord ?: return null
+        if (!word.startsWith(inlinePrefix) || word.length == inlinePrefix.length) return null
+        return Decoration.Inline(word.substring(inlinePrefix.length))
+    }
+}
+```
+
+- [ ] **Step 4: Run the test to verify it passes**
+
+```bash
+cd apps/android && ./gradlew :ime-service:test --no-daemon \
+  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false \
+  --tests '*EditorDecorationTest*'
+```
+
+Expected: PASS, 6 tests.
+
+- [ ] **Step 5: Split `FeatherKeyImeService.kt` (1124 lines)**
+
+Extract into `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/input/`, moving methods verbatim:
+
+- `GestureHandler.kt` — `handleGesture`, `swipedWordIsSpaced`, `shiftedCenters`, `spaceHint`
+- `LearningHandler.kt` — `learnWord`, `observeGate`, `emitOutcome`, `clearCorrectionLookback`
+- `FieldHandler.kt` — `applyFieldLayout`, `applyAutoCaps`, `applyLanguages`, `loadVocab`, `ensureVocabReady`
+- `TouchHandler.kt` — `handleTouch`, `chooseKey`, `renderKeys`
+
+Each becomes a class taking the service's collaborators as constructor parameters. `FeatherKeyImeService` keeps only the `InputMethodService` lifecycle overrides and delegates. **Move code; change none of it.**
+
+- [ ] **Step 6: Split `KeyboardView.kt` (1290 lines) and `SettingsActivity.kt` (641 lines)**
+
+`KeyboardView` → `render/` package: `CellLayout.kt` (`layoutCells`, `buildCells`, `charRow`, `lastRow`, `rowStart`, `rf`), `KeyPainter.kt` (drawing), `TouchDispatch.kt` (pointer handling, `onShiftTap`, backspace repeat, accent session). The `KeyboardView` class keeps the `View` contract and delegates.
+
+`SettingsActivity` → `sections/` package, one file per section (`SetupSection.kt`, `LanguagesSection.kt`, `LearningSection.kt`) plus:
+
+```kotlin
+package com.featherkey.settings.sections
+
+import androidx.compose.runtime.Composable
+
+/**
+ * The ordered list of settings sections the screen renders.
+ *
+ * Eight of the thirteen Phase 1 workstreams add a settings surface. Without
+ * this registry all eight would edit one SettingsScreen composable; with it,
+ * each adds one file here and one line below.
+ */
+object SettingsRegistry {
+    val sections: List<@Composable (SettingsState) -> Unit> = listOf(
+        { state -> SetupSection(state) },
+        { state -> LanguagesSection(state) },
+        { state -> LearningSection(state) },
+    )
+}
+```
+
+`SettingsState` is a data class holding what the sections read (`isDefaultKeyboard`, `learningEnabled`, `languages`) plus the callbacks they invoke. Define it in `sections/SettingsState.kt`.
+
+- [ ] **Step 7: Verify the whole suite, both languages**
+
+```bash
+cd core && cargo test --workspace 2>&1 | tail -5
+cd ../apps/android && ./gradlew test --no-daemon \
+  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false 2>&1 | tail -15
+```
+
+Expected: Rust `676 passed`, identical to Step 1. Kotlin: the 13 pre-existing test files still pass, plus the 6 new `EditorDecorationTest` cases. Gradle was verified to run in this environment while writing this plan (`./gradlew :keyboard-view:test --no-daemon …` → `BUILD SUCCESSFUL in 10s`), so a failure here is a real regression, not a toolchain problem.
+
+**Then the part no test covers.** Build and install the debug APK and manually exercise: type a sentence (auto-caps + suggestions), swipe a word (atomic span + whole-word delete), switch to numbers and symbols and back, long-press an accent key, open settings and change a language. This is the only check on Steps 5–6; treat it as a required step, not an optional one.
+
+- [ ] **Step 8: Regenerate the code index and run the full gate**
+
+```bash
+cd core && python3 tools/codemap.py && bash tools/ci-local.sh
+```
+
+Expected: exit 0. `bindings_check.py` should report no drift — P0-A1 moves code between files but changes no exported signature.
+
+- [ ] **Step 9: Commit — in two commits, not one**
+
+`EditorDecoration` is additive and covered by six tests; the three file splits are covered only by a manual smoke test. Those are very different levels of confidence, so they get separate commits and can be reverted independently. Do not squash them.
+
+```bash
+# Commit 1 — additive and fully tested. Safe to land on its own, and the only
+# part of this task Phase 1 strictly requires.
+git add apps/android/ime-service/src/main/kotlin/com/featherkey/ime/EditorDecoration.kt \
+        apps/android/ime-service/src/test/kotlin/com/featherkey/ime/EditorDecorationTest.kt
+git commit -m "feat(ime): add EditorDecoration, sole owner of the composing region
+
+setComposingText appears nowhere in apps/android today, so inline prediction
+(W1) and correction underlines (W8) would each introduce span handling and
+fight at runtime. Centralises the decision behind one explicit precedence
+rule: a live swipe span suppresses everything, a correction outranks a
+prediction. Pure by construction, so it ships with six tests."
+
+# Commit 2 — the refactor only a device check covers. Land after the smoke test.
+git add apps/android/
+git commit -m "refactor(shell): split the IME service, keyboard view and settings
+
+FeatherKeyImeService (1124 lines), KeyboardView (1290) and SettingsActivity
+(641) into delegated handlers, renderers and per-section files behind a
+registry, so parallel workstreams no longer share them.
+
+No unit test covers these three classes — they extend InputMethodService,
+View and ComponentActivity, and the project uses neither Robolectric nor
+instrumented tests. Verified by compilation plus a manual device pass:
+typing, swipe, page switching, accent long-press, settings language change."
+```
+
+---
+
+
+---
+
 ## Phase 0 exit criteria
 
-Before any Phase 1 workstream branches:
+**Phase 0 proper — Tasks 1–7:**
 
 - [ ] All seven tasks merged to `ios-parity/integration`, one at a time, with `ci-local.sh` green between merges.
-- [ ] `bash core/tools/ci-local.sh` exits 0 on the integration branch, including the Kotlin step.
-- [ ] `python3 core/tools/fitness/check.py` exits 0 — every Rust *and* Kotlin file under 500 lines, no unsigned integers on the FFI surface.
+- [ ] `bash core/tools/ci-local.sh` exits 0 on the integration branch, including the Kotlin test step.
+- [ ] `python3 core/tools/fitness/check.py` exits 0 — every **Rust** file under 500 lines, no unsigned integers on the FFI surface, and no grandfathered Kotlin file has grown.
+- [ ] `cargo test --workspace` ≥ 676 passed, 0 failed.
 - [ ] `grep -c 'kotlin\.U\(Byte\|Short\|Int\|Long\)' apps/android/ffi-bridge/.../featherkey_core.kt` returns `0`.
 - [ ] `TypingRules.kt` no longer contains `AutoCaps`, `PunctuationRules` or `CaseMatch`; `EmojiData.kt`, `EmojiRecents.kt` and `Accents.kt` are gone.
 - [ ] `featherkey-core`'s dependency list includes `smart-typing`, `editing`, `diagnostics`, `emoji` and `keymap`.
 - [ ] `apps/ios/FeatherKeyKitTests` contains a test file per new FFI area and the target builds.
 - [ ] An APK size measurement is recorded against BR-4/BR-40, before and after.
 - [ ] A `/r-u-sure` build gate is clean for each task, with its audit log appended.
+
+**Additionally, before any Phase 1 workstream branches — Task 8:**
+
+- [ ] `KOTLIN_GRANDFATHERED` in `check.py` is **empty**, and every Kotlin file is under 500 lines.
+- [ ] `EditorDecoration` exists and is the only caller of `setComposingText` in `apps/android`.
+- [ ] `SettingsRegistry` exists, so eight Phase 1 workstreams can each add one section file.
+- [ ] A device smoke test has passed: typing, swipe, page switching, accent long-press, settings language change.
 
 ---
 
@@ -1779,6 +1902,7 @@ Before any Phase 1 workstream branches:
 | `Clock` is already a port in `featherkey-contracts` | No new dependency needed for diagnostics timestamps. |
 | `bindings_check.py` regenerates from a **host** build | No Android NDK needed to regenerate bindings after a signature change. |
 | `env -C` is a GNU extension | Task 2 Step 9 uses a subshell instead, so `ci-local.sh` keeps working on developer macOS. |
-| The Rust baseline is **657 passed, 0 failed** | `cargo test --workspace` run on `ios-parity/integration`. Not an estimate. |
+| The Rust baseline is **676 passed, 0 failed** | `cargo test --workspace` run on the rebased `ios-parity/integration`. Not an estimate. It was 657 on a `master`-based branch; `fc60245` adds 19. |
+| The Swift test target exists on the branch | `git ls-files apps/ios/FeatherKeyKitTests` → 9 files; 27 Swift sources in the tree. On a `master`-based branch this is **0**, which would make the Definition of Done unsatisfiable. |
 | `./gradlew test` works in this environment | `./gradlew :keyboard-view:test --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false` → `BUILD SUCCESSFUL in 10s`. P0-A2's `ci-local.sh` step is therefore viable. |
 | **No test covers `FeatherKeyImeService`, `KeyboardView` or `SettingsActivity`** | All 13 Kotlin test files cover previously-extracted pure helpers; `:settings-ui` has no test directory. The Kotlin half of P0-A1 is guarded by the compiler and a device smoke test only. |
