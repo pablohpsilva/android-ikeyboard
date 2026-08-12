@@ -44,6 +44,7 @@ featherkey-autocorrect-gate = { path = "../autocorrect-gate" }
 featherkey-neural-tap = { path = "../neural-tap" }
 featherkey-neural-lm = { path = "../neural-lm" }
 featherkey-smart-typing = { path = "../smart-typing" }
+featherkey-editing = { path = "../editing" }
 
 [lints.rust]
 unsafe_code = "deny"

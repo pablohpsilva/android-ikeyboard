@@ -21,6 +21,7 @@ use crate::FeatherKeyCore;
 
 mod correct;
 mod decode;
+mod editing;
 mod ffi_types;
 mod layout;
 mod learn;

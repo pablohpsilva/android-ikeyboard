@@ -274,3 +274,125 @@ mod typing_parity_tests {
         }
     }
 }
+
+/// Task 4 (P0-C): parity tests for the cursor-movement/word-selection FFI
+/// surface (BR-49), exercised through a real `KeyboardCore`. This is the
+/// coverage-gate counterpart to `EditingTests.swift`: the Swift smoke test
+/// proves the surface is callable from another language, but does not run
+/// under `cargo llvm-cov`, so the UTF-16 offset contract's success and error
+/// paths (see `editing_api`'s module doc) need their own proof here.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod editing_parity_tests {
+    use super::super::*;
+
+    fn minimal_core() -> std::sync::Arc<KeyboardCore> {
+        let dir = tempfile::tempdir().expect("tempdir");
+        KeyboardCore::open(
+            dir.path()
+                .join("editing.redb")
+                .to_string_lossy()
+                .into_owned(),
+            vec![7u8; 32],
+            vec![LanguagePack {
+                tag: "en".into(),
+                words: vec!["hello".into()],
+                proper: vec![],
+            }],
+        )
+        .expect("open")
+    }
+
+    #[test]
+    fn ffi_cursor_left_and_right_step_over_a_whole_emoji_cluster() {
+        let core = minimal_core();
+        // "a🎹b": UTF-16 offsets 0="a" | 1..3=piano surrogate pair | 3="b" | 4=end.
+        assert_eq!(core.cursor_left("a🎹b".into(), 3).unwrap(), 1);
+        assert_eq!(core.cursor_right("a🎹b".into(), 1).unwrap(), 3);
+    }
+
+    #[test]
+    fn ffi_cursor_left_and_right_step_over_ascii() {
+        let core = minimal_core();
+        assert_eq!(core.cursor_left("abc".into(), 2).unwrap(), 1);
+        assert_eq!(core.cursor_right("abc".into(), 1).unwrap(), 2);
+    }
+
+    #[test]
+    fn ffi_cursor_word_left_and_right_land_on_word_boundaries() {
+        let core = minimal_core();
+        assert_eq!(core.cursor_word_right("hello world".into(), 0).unwrap(), 5);
+        assert_eq!(core.cursor_word_left("hello world".into(), 11).unwrap(), 6);
+    }
+
+    #[test]
+    fn ffi_select_word_at_returns_utf16_bounds() {
+        let core = minimal_core();
+        let sel = core.select_word_at("hello world".into(), 8).unwrap();
+        assert_eq!(sel.start, 6);
+        assert_eq!(sel.end, 11);
+    }
+
+    #[test]
+    fn ffi_a_negative_offset_is_rejected_not_a_panic() {
+        let core = minimal_core();
+        assert!(matches!(
+            core.cursor_left("hello".into(), -1),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.cursor_right("hello".into(), -1),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.cursor_word_left("hello".into(), -1),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.cursor_word_right("hello".into(), -1),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.select_word_at("hello".into(), -1),
+            Err(FfiError::InvalidOffset)
+        ));
+    }
+
+    #[test]
+    fn ffi_an_out_of_range_offset_is_rejected() {
+        let core = minimal_core();
+        assert!(matches!(
+            core.cursor_left("hi".into(), 99),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.select_word_at("hi".into(), 99),
+            Err(FfiError::InvalidOffset)
+        ));
+    }
+
+    #[test]
+    fn ffi_an_offset_inside_a_surrogate_pair_is_rejected_on_every_method() {
+        let core = minimal_core();
+        // UTF-16 offset 2 splits the piano's surrogate pair in "a🎹b".
+        assert!(matches!(
+            core.cursor_left("a🎹b".into(), 2),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.cursor_right("a🎹b".into(), 2),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.cursor_word_left("a🎹b".into(), 2),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.cursor_word_right("a🎹b".into(), 2),
+            Err(FfiError::InvalidOffset)
+        ));
+        assert!(matches!(
+            core.select_word_at("a🎹b".into(), 2),
+            Err(FfiError::InvalidOffset)
+        ));
+    }
+}

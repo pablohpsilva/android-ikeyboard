@@ -808,6 +808,16 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -846,6 +856,14 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_featherkey_core_fn_method_keyboardcore_correct(`ptr`: Pointer,`text`: RustBuffer.ByValue,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_left(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_right(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_left(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_right(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode(`ptr`: Pointer,`x`: Float,`y`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(`ptr`: Pointer,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -885,6 +903,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_fn_method_keyboardcore_rank(`ptr`: Pointer,`candidates`: RustBuffer.ByValue,`k`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_rank_suggestions(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_select_word_at(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_active_languages(`ptr`: Pointer,`languages`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1034,6 +1054,14 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_correct(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_left(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_right(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_left(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_right(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture(
@@ -1073,6 +1101,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_rank(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages(
     ): Short
@@ -1127,6 +1157,18 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correct() != 24881.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_cursor_left() != 5553.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_cursor_right() != 24274.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_left() != 50383.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_right() != 22035.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_decode() != 22687.toShort()) {
@@ -1187,6 +1229,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions() != 41327.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at() != 10843.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages() != 10043.toShort()) {
@@ -1614,6 +1659,26 @@ public interface KeyboardCoreInterface {
     fun `correct`(`text`: kotlin.String, `preceding`: kotlin.String, `prefix`: kotlin.String): FfiCorrection
     
     /**
+     * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
+     */
+    fun `cursorLeft`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int
+    
+    /**
+     * One grapheme cluster right of `idx`, in UTF-16 code-unit offsets.
+     */
+    fun `cursorRight`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int
+    
+    /**
+     * The start of the previous word from `idx`, in UTF-16 code-unit offsets.
+     */
+    fun `cursorWordLeft`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int
+    
+    /**
+     * The end of the next word from `idx`, in UTF-16 code-unit offsets.
+     */
+    fun `cursorWordRight`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int
+    
+    /**
      * Decode a touch at surface-local pixel `(x, y)`.
      */
     fun `decode`(`x`: kotlin.Float, `y`: kotlin.Float): FfiDecode
@@ -1746,6 +1811,11 @@ public interface KeyboardCoreInterface {
      * guarantee. The shell renders the returned words in order.
      */
     fun `rankSuggestions`(`preceding`: kotlin.String, `prefix`: kotlin.String, `device`: List<FfiRankCandidate>): List<FfiRanked>
+    
+    /**
+     * The word at `idx`, as a UTF-16 code-unit `[start, end)` selection.
+     */
+    fun `selectWordAt`(`text`: kotlin.String, `idx`: kotlin.Int): FfiSelection
     
     /**
      * Replace the active language set atomically.
@@ -1965,6 +2035,70 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correct(
         it, FfiConverterString.lower(`text`),FfiConverterString.lower(`preceding`),FfiConverterString.lower(`prefix`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
+     */
+    @Throws(FfiException::class)override fun `cursorLeft`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int {
+            return FfiConverterInt.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_cursor_left(
+        it, FfiConverterString.lower(`text`),FfiConverterInt.lower(`idx`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * One grapheme cluster right of `idx`, in UTF-16 code-unit offsets.
+     */
+    @Throws(FfiException::class)override fun `cursorRight`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int {
+            return FfiConverterInt.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_cursor_right(
+        it, FfiConverterString.lower(`text`),FfiConverterInt.lower(`idx`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The start of the previous word from `idx`, in UTF-16 code-unit offsets.
+     */
+    @Throws(FfiException::class)override fun `cursorWordLeft`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int {
+            return FfiConverterInt.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_left(
+        it, FfiConverterString.lower(`text`),FfiConverterInt.lower(`idx`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The end of the next word from `idx`, in UTF-16 code-unit offsets.
+     */
+    @Throws(FfiException::class)override fun `cursorWordRight`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int {
+            return FfiConverterInt.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_right(
+        it, FfiConverterString.lower(`text`),FfiConverterInt.lower(`idx`),_status)
 }
     }
     )
@@ -2292,6 +2426,22 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_rank_suggestions(
         it, FfiConverterString.lower(`preceding`),FfiConverterString.lower(`prefix`),FfiConverterSequenceTypeFfiRankCandidate.lower(`device`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The word at `idx`, as a UTF-16 code-unit `[start, end)` selection.
+     */
+    @Throws(FfiException::class)override fun `selectWordAt`(`text`: kotlin.String, `idx`: kotlin.Int): FfiSelection {
+            return FfiConverterTypeFfiSelection.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_select_word_at(
+        it, FfiConverterString.lower(`text`),FfiConverterInt.lower(`idx`),_status)
 }
     }
     )
@@ -3069,6 +3219,41 @@ public object FfiConverterTypeFfiRanked: FfiConverterRustBuffer<FfiRanked> {
 
 
 /**
+ * A text selection in UTF-16 code-unit offsets, half-open `[start, end)`.
+ */
+data class FfiSelection (
+    var `start`: kotlin.Int, 
+    var `end`: kotlin.Int
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSelection: FfiConverterRustBuffer<FfiSelection> {
+    override fun read(buf: ByteBuffer): FfiSelection {
+        return FfiSelection(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSelection) = (
+            FfiConverterInt.allocationSize(value.`start`) +
+            FfiConverterInt.allocationSize(value.`end`)
+    )
+
+    override fun write(value: FfiSelection, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`start`, buf)
+            FfiConverterInt.write(value.`end`, buf)
+    }
+}
+
+
+
+/**
  * A ranked completion.
  *
  * `score` is `i32` rather than `u32` deliberately (spec §0.1 portable
@@ -3376,6 +3561,18 @@ sealed class FfiException: kotlin.Exception() {
             get() = ""
     }
     
+    /**
+     * A cursor/selection UTF-16 offset was negative, past the end of the
+     * text, or landed inside a surrogate pair (BR-49's offset contract —
+     * see `editing_api`'s module docs). Covers both the `i32 -> usize`
+     * boundary conversion and [`featherkey_editing::EditError`].
+     */
+    class InvalidOffset(
+        ) : FfiException() {
+        override val message
+            get() = ""
+    }
+    
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<FfiException> {
         override fun lift(error_buf: RustBuffer.ByValue): FfiException = FfiConverterTypeFfiError.lift(error_buf)
@@ -3400,6 +3597,7 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
             6 -> FfiException.Store()
             7 -> FfiException.BadKeyLength()
             8 -> FfiException.StoreOpen()
+            9 -> FfiException.InvalidOffset()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -3438,6 +3636,10 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is FfiException.InvalidOffset -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -3473,6 +3675,10 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
             }
             is FfiException.StoreOpen -> {
                 buf.putInt(8)
+                Unit
+            }
+            is FfiException.InvalidOffset -> {
+                buf.putInt(9)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

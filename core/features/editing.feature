@@ -39,3 +39,15 @@ Feature: Cursor movement and text selection
     Given the text "café" and a byte index that falls inside the "é"
     When I ask to move the caret right
     Then the operation returns a "not on a char boundary" error
+
+  @BR-49
+  Scenario: Moving left over an emoji clears the whole character
+    Given the text is "a🎹b" and the caret is at UTF-16 offset 3
+    When the cursor moves one position left
+    Then the caret is at UTF-16 offset 1
+
+  @BR-49
+  Scenario: Selecting a word from inside it takes the whole word
+    Given the text is "hello world" and the caret is at UTF-16 offset 8
+    When the word at the caret is selected
+    Then the selection is UTF-16 offsets 6 to 11

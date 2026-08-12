@@ -27,6 +27,7 @@
 
 mod correct;
 mod decode_api;
+mod editing_api;
 mod error;
 mod gesture;
 mod lang_api;

@@ -100,6 +100,12 @@ pub enum FfiError {
     BadKeyLength,
     #[error("the secure store could not be opened")]
     StoreOpen,
+    /// A cursor/selection UTF-16 offset was negative, past the end of the
+    /// text, or landed inside a surrogate pair (BR-49's offset contract —
+    /// see `editing_api`'s module docs). Covers both the `i32 -> usize`
+    /// boundary conversion and [`featherkey_editing::EditError`].
+    #[error("the cursor or selection offset was not valid for this text")]
+    InvalidOffset,
 }
 
 impl From<FeatherKeyError> for FfiError {
@@ -112,6 +118,16 @@ impl From<FeatherKeyError> for FfiError {
             FeatherKeyError::TouchModel => FfiError::TouchModel,
             FeatherKeyError::Store => FfiError::Store,
         }
+    }
+}
+
+impl From<featherkey_editing::EditError> for FfiError {
+    fn from(_: featherkey_editing::EditError) -> Self {
+        // Both `EditError` variants (out of bounds / not a char boundary)
+        // reach the shell as one value: neither distinction is actionable
+        // across the FFI — the caller cannot recover differently either way,
+        // only surface "that offset was not valid".
+        FfiError::InvalidOffset
     }
 }
 

@@ -555,6 +555,26 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func correct(text: String, preceding: String, prefix: String) throws  -> FfiCorrection
     
     /**
+     * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
+     */
+    func cursorLeft(text: String, idx: Int32) throws  -> Int32
+    
+    /**
+     * One grapheme cluster right of `idx`, in UTF-16 code-unit offsets.
+     */
+    func cursorRight(text: String, idx: Int32) throws  -> Int32
+    
+    /**
+     * The start of the previous word from `idx`, in UTF-16 code-unit offsets.
+     */
+    func cursorWordLeft(text: String, idx: Int32) throws  -> Int32
+    
+    /**
+     * The end of the next word from `idx`, in UTF-16 code-unit offsets.
+     */
+    func cursorWordRight(text: String, idx: Int32) throws  -> Int32
+    
+    /**
      * Decode a touch at surface-local pixel `(x, y)`.
      */
     func decode(x: Float, y: Float) throws  -> FfiDecode
@@ -687,6 +707,11 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * guarantee. The shell renders the returned words in order.
      */
     func rankSuggestions(preceding: String, prefix: String, device: [FfiRankCandidate])  -> [FfiRanked]
+    
+    /**
+     * The word at `idx`, as a UTF-16 code-unit `[start, end)` selection.
+     */
+    func selectWordAt(text: String, idx: Int32) throws  -> FfiSelection
     
     /**
      * Replace the active language set atomically.
@@ -869,6 +894,54 @@ open func correct(text: String, preceding: String, prefix: String)throws  -> Ffi
         FfiConverterString.lower(text),
         FfiConverterString.lower(preceding),
         FfiConverterString.lower(prefix),$0
+    )
+})
+}
+    
+    /**
+     * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
+     */
+open func cursorLeft(text: String, idx: Int32)throws  -> Int32 {
+    return try  FfiConverterInt32.lift(try rustCallWithError(FfiConverterTypeFfiError.lift) {
+    uniffi_featherkey_core_fn_method_keyboardcore_cursor_left(self.uniffiClonePointer(),
+        FfiConverterString.lower(text),
+        FfiConverterInt32.lower(idx),$0
+    )
+})
+}
+    
+    /**
+     * One grapheme cluster right of `idx`, in UTF-16 code-unit offsets.
+     */
+open func cursorRight(text: String, idx: Int32)throws  -> Int32 {
+    return try  FfiConverterInt32.lift(try rustCallWithError(FfiConverterTypeFfiError.lift) {
+    uniffi_featherkey_core_fn_method_keyboardcore_cursor_right(self.uniffiClonePointer(),
+        FfiConverterString.lower(text),
+        FfiConverterInt32.lower(idx),$0
+    )
+})
+}
+    
+    /**
+     * The start of the previous word from `idx`, in UTF-16 code-unit offsets.
+     */
+open func cursorWordLeft(text: String, idx: Int32)throws  -> Int32 {
+    return try  FfiConverterInt32.lift(try rustCallWithError(FfiConverterTypeFfiError.lift) {
+    uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_left(self.uniffiClonePointer(),
+        FfiConverterString.lower(text),
+        FfiConverterInt32.lower(idx),$0
+    )
+})
+}
+    
+    /**
+     * The end of the next word from `idx`, in UTF-16 code-unit offsets.
+     */
+open func cursorWordRight(text: String, idx: Int32)throws  -> Int32 {
+    return try  FfiConverterInt32.lift(try rustCallWithError(FfiConverterTypeFfiError.lift) {
+    uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_right(self.uniffiClonePointer(),
+        FfiConverterString.lower(text),
+        FfiConverterInt32.lower(idx),$0
     )
 })
 }
@@ -1129,6 +1202,18 @@ open func rankSuggestions(preceding: String, prefix: String, device: [FfiRankCan
         FfiConverterString.lower(preceding),
         FfiConverterString.lower(prefix),
         FfiConverterSequenceTypeFfiRankCandidate.lower(device),$0
+    )
+})
+}
+    
+    /**
+     * The word at `idx`, as a UTF-16 code-unit `[start, end)` selection.
+     */
+open func selectWordAt(text: String, idx: Int32)throws  -> FfiSelection {
+    return try  FfiConverterTypeFfiSelection.lift(try rustCallWithError(FfiConverterTypeFfiError.lift) {
+    uniffi_featherkey_core_fn_method_keyboardcore_select_word_at(self.uniffiClonePointer(),
+        FfiConverterString.lower(text),
+        FfiConverterInt32.lower(idx),$0
     )
 })
 }
@@ -2014,6 +2099,75 @@ public func FfiConverterTypeFfiRanked_lower(_ value: FfiRanked) -> RustBuffer {
 
 
 /**
+ * A text selection in UTF-16 code-unit offsets, half-open `[start, end)`.
+ */
+public struct FfiSelection {
+    public var start: Int32
+    public var end: Int32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(start: Int32, end: Int32) {
+        self.start = start
+        self.end = end
+    }
+}
+
+
+
+extension FfiSelection: Equatable, Hashable {
+    public static func ==(lhs: FfiSelection, rhs: FfiSelection) -> Bool {
+        if lhs.start != rhs.start {
+            return false
+        }
+        if lhs.end != rhs.end {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(start)
+        hasher.combine(end)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiSelection: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiSelection {
+        return
+            try FfiSelection(
+                start: FfiConverterInt32.read(from: &buf), 
+                end: FfiConverterInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiSelection, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.start, into: &buf)
+        FfiConverterInt32.write(value.end, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiSelection_lift(_ buf: RustBuffer) throws -> FfiSelection {
+    return try FfiConverterTypeFfiSelection.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiSelection_lower(_ value: FfiSelection) -> RustBuffer {
+    return FfiConverterTypeFfiSelection.lower(value)
+}
+
+
+/**
  * A ranked completion.
  *
  * `score` is `i32` rather than `u32` deliberately (spec §0.1 portable
@@ -2509,6 +2663,13 @@ public enum FfiError {
     case Store
     case BadKeyLength
     case StoreOpen
+    /**
+     * A cursor/selection UTF-16 offset was negative, past the end of the
+     * text, or landed inside a surrogate pair (BR-49's offset contract —
+     * see `editing_api`'s module docs). Covers both the `i32 -> usize`
+     * boundary conversion and [`featherkey_editing::EditError`].
+     */
+    case InvalidOffset
 }
 
 
@@ -2533,6 +2694,7 @@ public struct FfiConverterTypeFfiError: FfiConverterRustBuffer {
         case 6: return .Store
         case 7: return .BadKeyLength
         case 8: return .StoreOpen
+        case 9: return .InvalidOffset
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2575,6 +2737,10 @@ public struct FfiConverterTypeFfiError: FfiConverterRustBuffer {
         
         case .StoreOpen:
             writeInt(&buf, Int32(8))
+        
+        
+        case .InvalidOffset:
+            writeInt(&buf, Int32(9))
         
         }
     }
@@ -3070,6 +3236,18 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_correct() != 24881) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_cursor_left() != 5553) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_cursor_right() != 24274) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_left() != 50383) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_right() != 22035) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_decode() != 22687) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3128,6 +3306,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions() != 41327) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at() != 10843) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages() != 10043) {
