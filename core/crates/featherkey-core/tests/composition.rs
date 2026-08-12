@@ -219,6 +219,27 @@ fn persistence_failures_surface_as_store_errors() {
     assert_eq!(fk.restore(&FailingStore), Err(FeatherKeyError::Store));
 }
 
+#[test]
+fn persistence_failures_are_recorded_as_content_free_diagnostics() {
+    // BR-60/BR-61: a store failure is exactly the kind of "what happened, not
+    // what was typed" event diagnostics exists to surface.
+    use featherkey_core::DiagnosticCode;
+
+    let mut fk = core();
+    fk.set_diagnostics_enabled(true);
+    assert_eq!(fk.persist(&FailingStore), Err(FeatherKeyError::Store));
+    assert_eq!(fk.restore(&FailingStore), Err(FeatherKeyError::Store));
+
+    let snap = fk.diagnostics_snapshot();
+    assert_eq!(
+        snap.iter().map(|e| e.code()).collect::<Vec<_>>(),
+        [
+            DiagnosticCode::StoreWriteFailed,
+            DiagnosticCode::StoreReadFailed
+        ]
+    );
+}
+
 // ---- Construction error surface -------------------------------------------
 
 #[test]

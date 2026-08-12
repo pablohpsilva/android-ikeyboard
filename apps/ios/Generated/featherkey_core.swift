@@ -415,6 +415,22 @@ fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
+    typealias FfiType = Int64
+    typealias SwiftType = Int64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int64, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterFloat: FfiConverterPrimitive {
     typealias FfiType = Float
     typealias SwiftType = Float
@@ -595,6 +611,12 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func decodeGesture(points: [FfiPoint])  -> [FfiSuggestion]
     
     /**
+     * The retained diagnostic events, oldest first; empty while diagnostics
+     * are disabled.
+     */
+    func diagnosticsSnapshot()  -> [FfiDiagnosticEvent]
+    
+    /**
      * The `". "` replacement for the double-space shortcut, or `None`.
      */
     func doubleSpacePeriod(preceding: String, typed: String)  -> String?
@@ -744,6 +766,14 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * Replace the active language set atomically.
      */
     func setActiveLanguages(languages: [LanguagePack]) throws 
+    
+    /**
+     * Enable or disable diagnostics recording (BR-21: opt-in, default off).
+     * Disabling clears whatever was recorded rather than merely pausing —
+     * BR-22 requires consent to be withdrawable, and withdrawing it must
+     * remove the data already collected, not just stop adding to it.
+     */
+    func setDiagnosticsEnabled(enabled: Bool) 
     
     /**
      * Choose the Latin key arrangement (`Auto` = per-language default). Latin-only:
@@ -1008,6 +1038,17 @@ open func decodeGesture(points: [FfiPoint]) -> [FfiSuggestion] {
     return try!  FfiConverterSequenceTypeFfiSuggestion.lift(try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(self.uniffiClonePointer(),
         FfiConverterSequenceTypeFfiPoint.lower(points),$0
+    )
+})
+}
+    
+    /**
+     * The retained diagnostic events, oldest first; empty while diagnostics
+     * are disabled.
+     */
+open func diagnosticsSnapshot() -> [FfiDiagnosticEvent] {
+    return try!  FfiConverterSequenceTypeFfiDiagnosticEvent.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -1304,6 +1345,19 @@ open func selectWordAt(text: String, idx: Int32)throws  -> FfiSelection {
 open func setActiveLanguages(languages: [LanguagePack])throws  {try rustCallWithError(FfiConverterTypeFfiError.lift) {
     uniffi_featherkey_core_fn_method_keyboardcore_set_active_languages(self.uniffiClonePointer(),
         FfiConverterSequenceTypeLanguagePack.lower(languages),$0
+    )
+}
+}
+    
+    /**
+     * Enable or disable diagnostics recording (BR-21: opt-in, default off).
+     * Disabling clears whatever was recorded rather than merely pausing —
+     * BR-22 requires consent to be withdrawable, and withdrawing it must
+     * remove the data already collected, not just stop adding to it.
+     */
+open func setDiagnosticsEnabled(enabled: Bool) {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_set_diagnostics_enabled(self.uniffiClonePointer(),
+        FfiConverterBool.lower(enabled),$0
     )
 }
 }
@@ -1851,6 +1905,75 @@ public func FfiConverterTypeFfiDecode_lift(_ buf: RustBuffer) throws -> FfiDecod
 #endif
 public func FfiConverterTypeFfiDecode_lower(_ value: FfiDecode) -> RustBuffer {
     return FfiConverterTypeFfiDecode.lower(value)
+}
+
+
+/**
+ * One content-free diagnostic event, marshalled across the FFI.
+ */
+public struct FfiDiagnosticEvent {
+    public var code: String
+    public var atMillis: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(code: String, atMillis: Int64) {
+        self.code = code
+        self.atMillis = atMillis
+    }
+}
+
+
+
+extension FfiDiagnosticEvent: Equatable, Hashable {
+    public static func ==(lhs: FfiDiagnosticEvent, rhs: FfiDiagnosticEvent) -> Bool {
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.atMillis != rhs.atMillis {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(code)
+        hasher.combine(atMillis)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiDiagnosticEvent: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiDiagnosticEvent {
+        return
+            try FfiDiagnosticEvent(
+                code: FfiConverterString.read(from: &buf), 
+                atMillis: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiDiagnosticEvent, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterInt64.write(value.atMillis, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiDiagnosticEvent_lift(_ buf: RustBuffer) throws -> FfiDiagnosticEvent {
+    return try FfiConverterTypeFfiDiagnosticEvent.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiDiagnosticEvent_lower(_ value: FfiDiagnosticEvent) -> RustBuffer {
+    return FfiConverterTypeFfiDiagnosticEvent.lower(value)
 }
 
 
@@ -3131,6 +3254,31 @@ fileprivate struct FfiConverterSequenceTypeFfiCandidate: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFfiDiagnosticEvent: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiDiagnosticEvent]
+
+    public static func write(_ value: [FfiDiagnosticEvent], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiDiagnosticEvent.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiDiagnosticEvent] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiDiagnosticEvent]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiDiagnosticEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFfiEmojiCategory: FfiConverterRustBuffer {
     typealias SwiftType = [FfiEmojiCategory]
 
@@ -3432,6 +3580,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture() != 3285) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot() != 25335) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3502,6 +3653,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages() != 10043) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_set_diagnostics_enabled() != 35501) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975) {

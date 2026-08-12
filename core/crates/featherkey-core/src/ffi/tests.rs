@@ -474,3 +474,8 @@ mod emoji_parity_tests {
 // no god-files).
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod keymap_parity_tests;
+
+/// Task 7 (P0-F): parity tests for the diagnostics FFI surface (BR-60,
+/// BR-61). Also split into its own file for the same 500-line reason.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod diagnostics_parity_tests;

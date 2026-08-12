@@ -828,6 +828,10 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -880,6 +884,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(`ptr`: Pointer,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_emoji_categories(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -927,6 +933,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_fn_method_keyboardcore_select_word_at(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_active_languages(`ptr`: Pointer,`languages`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_set_diagnostics_enabled(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_latin_layout(`ptr`: Pointer,`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1088,6 +1096,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_emoji_categories(
@@ -1135,6 +1145,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_select_word_at(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_set_diagnostics_enabled(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout(
     ): Short
@@ -1210,6 +1222,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture() != 3285.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot() != 25335.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1280,6 +1295,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_active_languages() != 10043.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_diagnostics_enabled() != 35501.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975.toShort()) {
@@ -1376,6 +1394,29 @@ public object FfiConverterInt: FfiConverter<Int, Int> {
 
     override fun write(value: Int, buf: ByteBuffer) {
         buf.putInt(value)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
     }
 }
 
@@ -1744,6 +1785,12 @@ public interface KeyboardCoreInterface {
     fun `decodeGesture`(`points`: List<FfiPoint>): List<FfiSuggestion>
     
     /**
+     * The retained diagnostic events, oldest first; empty while diagnostics
+     * are disabled.
+     */
+    fun `diagnosticsSnapshot`(): List<FfiDiagnosticEvent>
+    
+    /**
      * The `". "` replacement for the double-space shortcut, or `None`.
      */
     fun `doubleSpacePeriod`(`preceding`: kotlin.String, `typed`: kotlin.String): kotlin.String?
@@ -1893,6 +1940,14 @@ public interface KeyboardCoreInterface {
      * Replace the active language set atomically.
      */
     fun `setActiveLanguages`(`languages`: List<LanguagePack>)
+    
+    /**
+     * Enable or disable diagnostics recording (BR-21: opt-in, default off).
+     * Disabling clears whatever was recorded rather than merely pausing —
+     * BR-22 requires consent to be withdrawable, and withdrawing it must
+     * remove the data already collected, not just stop adding to it.
+     */
+    fun `setDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
     
     /**
      * Choose the Latin key arrangement (`Auto` = per-language default). Latin-only:
@@ -2222,6 +2277,22 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(
         it, FfiConverterSequenceTypeFfiPoint.lower(`points`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The retained diagnostic events, oldest first; empty while diagnostics
+     * are disabled.
+     */override fun `diagnosticsSnapshot`(): List<FfiDiagnosticEvent> {
+            return FfiConverterSequenceTypeFfiDiagnosticEvent.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(
+        it, _status)
 }
     }
     )
@@ -2605,6 +2676,23 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_set_active_languages(
         it, FfiConverterSequenceTypeLanguagePack.lower(`languages`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Enable or disable diagnostics recording (BR-21: opt-in, default off).
+     * Disabling clears whatever was recorded rather than merely pausing —
+     * BR-22 requires consent to be withdrawable, and withdrawing it must
+     * remove the data already collected, not just stop adding to it.
+     */override fun `setDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_set_diagnostics_enabled(
+        it, FfiConverterBoolean.lower(`enabled`),_status)
 }
     }
     
@@ -3192,6 +3280,41 @@ public object FfiConverterTypeFfiDecode: FfiConverterRustBuffer<FfiDecode> {
     override fun write(value: FfiDecode, buf: ByteBuffer) {
             FfiConverterOptionalString.write(value.`best`, buf)
             FfiConverterSequenceTypeFfiCandidate.write(value.`candidates`, buf)
+    }
+}
+
+
+
+/**
+ * One content-free diagnostic event, marshalled across the FFI.
+ */
+data class FfiDiagnosticEvent (
+    var `code`: kotlin.String, 
+    var `atMillis`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDiagnosticEvent: FfiConverterRustBuffer<FfiDiagnosticEvent> {
+    override fun read(buf: ByteBuffer): FfiDiagnosticEvent {
+        return FfiDiagnosticEvent(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDiagnosticEvent) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterLong.allocationSize(value.`atMillis`)
+    )
+
+    override fun write(value: FfiDiagnosticEvent, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterLong.write(value.`atMillis`, buf)
     }
 }
 
@@ -4022,6 +4145,34 @@ public object FfiConverterSequenceTypeFfiCandidate: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiDiagnosticEvent: FfiConverterRustBuffer<List<FfiDiagnosticEvent>> {
+    override fun read(buf: ByteBuffer): List<FfiDiagnosticEvent> {
+        val len = buf.getInt()
+        return List<FfiDiagnosticEvent>(len) {
+            FfiConverterTypeFfiDiagnosticEvent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiDiagnosticEvent>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiDiagnosticEvent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiDiagnosticEvent>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiDiagnosticEvent.write(it, buf)
         }
     }
 }

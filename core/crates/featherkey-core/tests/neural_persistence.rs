@@ -19,7 +19,7 @@ fn persist_writes_a_ranker_blob() {
     // RankerModel namespace — proof the fan-out reaches the neural ranker.
     let dir = tempfile::tempdir().unwrap();
     let store = RedbSecureStore::open(dir.path().join("store.redb"), [9u8; 32]).expect("open");
-    let fk = core();
+    let mut fk = core();
     fk.persist(&store).unwrap();
     assert!(
         store.get(Namespace::RankerModel, b"v1").unwrap().is_some(),

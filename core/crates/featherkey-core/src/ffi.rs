@@ -21,6 +21,7 @@ use crate::FeatherKeyCore;
 
 mod correct;
 mod decode;
+mod diagnostics;
 mod editing;
 mod emoji;
 mod ffi_types;

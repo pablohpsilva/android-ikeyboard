@@ -296,6 +296,7 @@ fn a_converged_key_gets_no_extra_shift() {
 #[test]
 fn a_sensitive_field_does_not_train_the_warp() {
     let mut c = core_qwerty();
+    c.set_diagnostics_enabled(true);
     let j = c.layout().center_of('j').expect("j exists");
     let (nx, ny) = c.layout().normalize(j.x, j.y);
     let before = c.tap_warp().warp(nx, ny);
@@ -308,6 +309,12 @@ fn a_sensitive_field_does_not_train_the_warp() {
         before,
         "sensitive taps must not train"
     );
+    // BR-60/BR-26: each suppression is recorded as a content-free event.
+    let snap = c.diagnostics_snapshot();
+    assert_eq!(snap.len(), 50);
+    assert!(snap
+        .iter()
+        .all(|e| e.code() == featherkey_diagnostics::DiagnosticCode::SensitiveFieldSuppressed));
 }
 
 #[test]
@@ -434,6 +441,7 @@ fn learn_word_trains_the_lm_and_raises_confidence() {
 fn a_sensitive_field_trains_no_lm() {
     // @BR-26
     let mut fk = core();
+    fk.set_diagnostics_enabled(true);
     fk.learn_word("the", "cat", &sensitive());
     fk.learn_word("cat", "sat", &sensitive());
 
@@ -448,4 +456,10 @@ fn a_sensitive_field_trains_no_lm() {
         "a sensitive field must not advance the recent-words buffer either \
          (a real advance would make this a coherent 2-word [\"cat\", \"sat\"] context)"
     );
+    // BR-60/BR-26: each suppressed commit is recorded as a content-free event.
+    let snap = fk.diagnostics_snapshot();
+    assert_eq!(snap.len(), 2);
+    assert!(snap
+        .iter()
+        .all(|e| e.code() == featherkey_diagnostics::DiagnosticCode::SensitiveFieldSuppressed));
 }

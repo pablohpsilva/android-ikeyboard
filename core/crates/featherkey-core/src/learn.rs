@@ -16,6 +16,7 @@ use featherkey_autocorrect_gate::{AutocorrectGate, GATE_LR};
 use featherkey_context::Context;
 use featherkey_contracts::{SecureStore, SensitiveContextSource};
 use featherkey_corrections::Corrections;
+use featherkey_diagnostics::DiagnosticCode;
 use featherkey_kernel::KeyId;
 use featherkey_neural_lm::NextWordLm;
 use featherkey_neural_ranker::{NeuralRanker, RankFeatures};
@@ -46,6 +47,7 @@ impl FeatherKeyCore {
     /// transitions with a too-short previous token.
     pub fn learn_word(&mut self, preceding: &str, word: &str, field: &dyn SensitiveContextSource) {
         if self.sensitivity.should_suppress(field) {
+            self.record_diagnostic(DiagnosticCode::SensitiveFieldSuppressed);
             return;
         }
         self.personalization.observe(word);
@@ -213,6 +215,7 @@ impl FeatherKeyCore {
         field: &dyn SensitiveContextSource,
     ) -> Result<(), FeatherKeyError> {
         if self.sensitivity.should_suppress(field) {
+            self.record_diagnostic(DiagnosticCode::SensitiveFieldSuppressed);
             return Ok(());
         }
         let (mx, my) = self.touch_model.offset(KeyId(key));
@@ -269,7 +272,15 @@ impl FeatherKeyCore {
     ///
     /// # Errors
     /// [`FeatherKeyError::Store`] if the backend or crypto layer fails.
-    pub fn persist(&self, store: &impl SecureStore) -> Result<(), FeatherKeyError> {
+    pub fn persist(&mut self, store: &impl SecureStore) -> Result<(), FeatherKeyError> {
+        let result = self.persist_inner(store);
+        if result.is_err() {
+            self.record_diagnostic(DiagnosticCode::StoreWriteFailed);
+        }
+        result
+    }
+
+    fn persist_inner(&self, store: &impl SecureStore) -> Result<(), FeatherKeyError> {
         self.personalization.persist(store)?;
         self.touch_model.persist(store)?;
         self.context.persist(store)?;
@@ -289,6 +300,14 @@ impl FeatherKeyCore {
     /// # Errors
     /// [`FeatherKeyError::Store`] if the backend or crypto layer fails.
     pub fn restore(&mut self, store: &impl SecureStore) -> Result<(), FeatherKeyError> {
+        let result = self.restore_inner(store);
+        if result.is_err() {
+            self.record_diagnostic(DiagnosticCode::StoreReadFailed);
+        }
+        result
+    }
+
+    fn restore_inner(&mut self, store: &impl SecureStore) -> Result<(), FeatherKeyError> {
         self.personalization = Personalization::load(store)?;
         self.touch_model = TouchModel::load(store)?;
         self.context = Context::load(store)?;

@@ -36,6 +36,7 @@ impl KeyboardCore {
         let mut core = FeatherKeyCore::new_with_proper(langs)?;
         // Best-effort reload; an absent blob is a clean first run (returns Ok).
         core.restore(&store)?;
+        core.record_diagnostic(featherkey_diagnostics::DiagnosticCode::Startup);
         Ok(std::sync::Arc::new(Self {
             inner: Mutex::new(core),
             store,
@@ -45,7 +46,7 @@ impl KeyboardCore {
     /// Encrypt and persist learned vocabulary. Call from a background thread on
     /// a debounce; it is off the input path.
     pub fn persist(&self) -> Result<(), FfiError> {
-        let core = self.lock();
+        let mut core = self.lock();
         core.persist(&self.store)?;
         Ok(())
     }

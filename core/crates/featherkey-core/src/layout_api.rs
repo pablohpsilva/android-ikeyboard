@@ -3,6 +3,7 @@
 //! Split out of the composition façade so each capability owns one file
 //! (spec §7.1) — thirteen parallel workstreams cannot share `lib.rs`.
 
+use featherkey_diagnostics::DiagnosticCode;
 use featherkey_layout_engine::{LatinLayout, Layout, LayoutKind};
 
 use crate::packs::primary_tag;
@@ -29,16 +30,19 @@ impl FeatherKeyCore {
     /// Switch back to the alpha letter page for the primary active language.
     pub fn use_alpha_layout(&mut self) {
         self.layout = Layout::alpha_for(&primary_tag(&self.packs), self.latin_override);
+        self.record_diagnostic(DiagnosticCode::LayoutSwitched);
     }
 
     /// Switch to the numeric page.
     pub fn use_numeric_layout(&mut self) {
         self.layout = Layout::numeric();
+        self.record_diagnostic(DiagnosticCode::LayoutSwitched);
     }
 
     /// Switch to the symbols page.
     pub fn use_symbols_layout(&mut self) {
         self.layout = Layout::symbols();
+        self.record_diagnostic(DiagnosticCode::LayoutSwitched);
     }
 
     /// The keys of the active layout, in the layout's logical coordinate space,
@@ -57,5 +61,36 @@ impl FeatherKeyCore {
                 height: k.height,
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    fn core() -> FeatherKeyCore {
+        FeatherKeyCore::new(vec![("en".to_owned(), vec!["cat".to_owned()])]).unwrap()
+    }
+
+    #[test]
+    fn each_layout_switch_records_one_event_when_diagnostics_are_enabled() {
+        let mut fk = core();
+        fk.set_diagnostics_enabled(true);
+        fk.use_numeric_layout();
+        fk.use_symbols_layout();
+        fk.use_alpha_layout();
+        let snap = fk.diagnostics_snapshot();
+        assert_eq!(snap.len(), 3);
+        assert!(snap
+            .iter()
+            .all(|e| e.code() == DiagnosticCode::LayoutSwitched));
+    }
+
+    #[test]
+    fn a_layout_switch_records_nothing_while_diagnostics_are_disabled() {
+        let mut fk = core();
+        fk.use_numeric_layout();
+        assert!(fk.diagnostics_snapshot().is_empty());
     }
 }

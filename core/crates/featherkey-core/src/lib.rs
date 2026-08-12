@@ -27,6 +27,7 @@
 
 mod correct;
 mod decode_api;
+mod diagnostics_api;
 mod editing_api;
 mod emoji_api;
 mod error;
@@ -58,12 +59,14 @@ pub use featherkey_contracts::{
     Candidate, Correction, Namespace, RankedCandidate, SecureStore, SensitiveContextSource,
     StoreError, Suggestion, Suggestions, Token, TypingContext,
 };
+pub use featherkey_diagnostics::{DiagnosticCode, DiagnosticEvent};
 pub use featherkey_layout_engine::{LatinLayout, Layout, LayoutKind};
 pub use featherkey_secure_store::RedbSecureStore;
 
 use featherkey_autocorrect_gate::AutocorrectGate;
 use featherkey_context::Context;
 use featherkey_corrections::Corrections;
+use featherkey_diagnostics::Diagnostics;
 use featherkey_input_decoder::NearestKeyDecoder;
 use featherkey_language_momentum::Momentum;
 use featherkey_neural_lm::NextWordLm;
@@ -72,6 +75,7 @@ use featherkey_neural_tap::TapWarp;
 use featherkey_personalization::Personalization;
 
 use crate::correct::LastCorrection;
+use crate::diagnostics_api::SystemClock;
 use crate::packs::{build_packs, primary_tag, LangInput, Pack};
 use crate::rank::PRIOR_COEFFS;
 use crate::rank_features::RankSnapshot;
@@ -200,6 +204,12 @@ pub struct FeatherKeyCore {
     /// not indexed here. See `gesture.rs`.
     gesture_index: featherkey_gesture::GestureIndex,
     gesture_rank: std::collections::HashMap<String, u32>,
+    /// Opt-in, content-free diagnostics ring buffer (BR-60, BR-61). `None`
+    /// while disabled — which is also the state right after consent is
+    /// withdrawn, since disabling drops the buffer outright rather than
+    /// pausing it (BR-21 default-off, BR-22 withdrawable). See
+    /// `diagnostics_api`.
+    diagnostics: Option<Diagnostics<SystemClock>>,
 }
 
 impl FeatherKeyCore {
@@ -254,6 +264,7 @@ impl FeatherKeyCore {
             proper_caser: None,
             gesture_index,
             gesture_rank,
+            diagnostics: None,
         })
     }
 
