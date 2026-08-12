@@ -50,6 +50,13 @@ pub enum Namespace {
     /// Per-user neural tap-warp weights (sole writer: `featherkey-neural-tap`
     /// via the composition root).
     TapWarpModel,
+    /// User-defined text-replacement rules — shortcut → phrase (sole writer:
+    /// `featherkey-text-expansion`, W2/BR-71).
+    TextExpansion,
+    /// Recently- and frequently-used emoji (sole writer: `featherkey-emoji`,
+    /// P0-D/BR-44). Migrated out of the Kotlin SharedPreferences file
+    /// `featherkey_emoji`.
+    EmojiRecents,
 }
 
 impl Namespace {
@@ -65,6 +72,8 @@ impl Namespace {
             Namespace::RankerModel => "ranker_model",
             Namespace::AutocorrectGate => "autocorrect_gate",
             Namespace::TapWarpModel => "tap_warp_model",
+            Namespace::TextExpansion => "text_expansion",
+            Namespace::EmojiRecents => "emoji_recents",
         }
     }
 }
@@ -252,6 +261,8 @@ mod tests {
             Namespace::RankerModel,
             Namespace::AutocorrectGate,
             Namespace::TapWarpModel,
+            Namespace::TextExpansion,
+            Namespace::EmojiRecents,
         ];
         let keys: Vec<&str> = all.iter().map(|n| n.as_str()).collect();
         assert_eq!(
@@ -264,7 +275,9 @@ mod tests {
                 "corrections",
                 "ranker_model",
                 "autocorrect_gate",
-                "tap_warp_model"
+                "tap_warp_model",
+                "text_expansion",
+                "emoji_recents"
             ]
         );
         // Distinct table names — no two namespaces collide in storage.

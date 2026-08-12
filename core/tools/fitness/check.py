@@ -7,11 +7,20 @@ failing check does not. Run locally (`python3 tools/fitness/check.py`) and in CI
 exit code is non-zero if any rule is violated.
 
 Rules enforced (ARCH §6):
-  1. No source file exceeds MAX_FILE_LINES lines.
-  2. No function exceeds MAX_FN_LINES lines.
+  1. No source file exceeds MAX_FILE_LINES lines — now Rust *and* Kotlin
+     (apps/android reached 1290-line files precisely because this used to glob
+     core/crates/**/*.rs and nothing else).
+  2. No function exceeds MAX_FN_LINES lines — Rust only. The brace-counting
+     heuristic in `check_function_lengths` relies on `_strip_noncode`'s
+     Rust-specific literal/comment stripping; Kotlin's string templates
+     (`"${expr}"`) and different comment conventions would need a separate
+     scanner, so Kotlin function length is not gated yet.
   3. Core Rust crates import no Android/JNI types (host-testable core, §5.5 r2).
   4. The crate dependency graph is acyclic and `kernel` depends on nothing
      (§5.5 r4).
+  5. No unsigned integer appears on the `featherkey-core` FFI surface (spec
+     §0.1 portable subset) — Kotlin's unsigned inline value classes are
+     effectively uncallable from Java and poorly supported by uniffi-dart.
 
 Deliberately dependency-free (stdlib only) so it runs anywhere without install.
 """
@@ -25,10 +34,24 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 CRATES = REPO / "crates"
+ANDROID = REPO.parent / "apps" / "android"
 
 MAX_FILE_LINES = 500      # ARCH §6: no god-files
 MAX_FN_LINES = 60         # ARCH §6: no god-functions
 KERNEL_CRATE = "featherkey-kernel"
+
+# Generated UniFFI bindings and Gradle build output are not authored code; a
+# line limit on them measures the generator, not the engineer.
+KOTLIN_EXCLUDED_PARTS = ("build", "generated")
+
+# Files that predate the Kotlin size gate. Each is split by Task 8 (P0-A3);
+# the recorded size is a ratchet, not a permission — a grandfathered file that
+# GROWS is still a violation, and removing an entry here is the point.
+KOTLIN_GRANDFATHERED = {
+    "apps/android/keyboard-view/src/main/kotlin/com/featherkey/keyboard/KeyboardView.kt": 1290,
+    "apps/android/ime-service/src/main/kotlin/com/featherkey/ime/FeatherKeyImeService.kt": 1124,
+    "apps/android/settings-ui/src/main/kotlin/com/featherkey/settings/SettingsActivity.kt": 641,
+}
 
 # Substrings that must never appear in core-crate source: the Rust core is
 # Android-agnostic (SEDD §5.5 rule 2) so it stays host-testable and portable.
@@ -58,12 +81,36 @@ def rust_files() -> list[Path]:
     return sorted(CRATES.rglob("*.rs")) if CRATES.exists() else []
 
 
+def kotlin_sources() -> list[Path]:
+    """Every authored Kotlin source under apps/android."""
+    if not ANDROID.exists():
+        return []
+    return sorted(
+        p
+        for p in ANDROID.rglob("*.kt")
+        if not any(part in KOTLIN_EXCLUDED_PARTS for part in p.parts)
+    )
+
+
 def check_file_sizes(v: Violations) -> None:
     for f in rust_files():
         n = sum(1 for _ in f.open("r", encoding="utf-8"))
         if n > MAX_FILE_LINES:
             v.add("file-size", f.relative_to(REPO).as_posix(),
                   f"{n} lines > {MAX_FILE_LINES}")
+
+    for f in kotlin_sources():
+        n = sum(1 for _ in f.open("r", encoding="utf-8"))
+        if n <= MAX_FILE_LINES:
+            continue
+        rel = f.relative_to(REPO.parent).as_posix()
+        ceiling = KOTLIN_GRANDFATHERED.get(rel)
+        if ceiling is None:
+            v.add("file-size", rel, f"{n} lines > {MAX_FILE_LINES}")
+        elif n > ceiling:
+            v.add("file-size-debt", rel,
+                  f"{n} lines > its grandfathered {ceiling} — a grandfathered "
+                  "file may not grow (Task 8/P0-A3 splits it)")
 
 
 _CHAR_LIT = re.compile(r"'(\\.|[^'\\])'")
@@ -194,6 +241,53 @@ def check_layered_dependencies(v: Violations) -> None:
                       f"'{dep}' — dependencies must point inward (ARCH §3.2)")
 
 
+FFI_DIR = CRATES / "featherkey-core" / "src" / "ffi"
+UNSIGNED = re.compile(r"\b(u8|u16|u32|u64|u128|usize)\b")
+# Vec<u8> is the byte-buffer idiom UniFFI maps to ByteArray/Data on every
+# target; it is portable and therefore exempt.
+BYTE_VEC = re.compile(r"Vec\s*<\s*u8\s*>")
+# [u8; N] is a fixed-size byte array (e.g. the 32-byte device key). It is
+# never itself an exported FFI type in this codebase — the exported shape is
+# always Vec<u8> (already exempt above); this appears only as an internal
+# conversion target, never a type that crosses the boundary.
+BYTE_ARRAY = re.compile(r"\[u8;\s*\d+\]")
+# `<uint>::try_from(x)` / `x as <uint>` converts an already-portable value
+# (arrived as i32/i64 across the FFI) into Rust's internal representation for
+# a downstream call — a local clamp, never a type that itself crosses the
+# boundary. Exempt so the boundary-clamping idiom (see `rank`,
+# `learned_frequencies`) doesn't trip the very check it exists to satisfy. A
+# bare declaration like `pub score: u32` does not match this pattern, so the
+# check is not weakened for the case it exists to catch.
+UINT_CAST = re.compile(
+    r"\b(?:u8|u16|u32|u64|u128|usize)::try_from\b|\bas\s+(?:u8|u16|u32|u64|u128|usize)\b"
+)
+
+
+def check_ffi_portable_types(v: Violations) -> None:
+    """No unsigned integers on the FFI surface (spec §0.1).
+
+    kotlin.UInt/ULong/UByte are inline value classes, effectively uncallable
+    from Java, and uniffi-dart handles them poorly. Signed types cost nothing
+    and keep Java and Dart shells possible.
+    """
+    if not FFI_DIR.exists():
+        return
+    for path in sorted(FFI_DIR.rglob("*.rs")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            # A doc comment explaining *why* a field is i32 rather than u32
+            # legitimately says "u32" in prose; only code should be scanned
+            # (reuses the same literal/comment stripping as fn-length).
+            stripped = _strip_noncode(line)
+            stripped = BYTE_VEC.sub("", stripped)
+            stripped = BYTE_ARRAY.sub("", stripped)
+            stripped = UINT_CAST.sub("", stripped)
+            if UNSIGNED.search(stripped):
+                v.add("ffi-portable-types",
+                      f"{path.relative_to(REPO).as_posix()}:{n}",
+                      "unsigned integer on the FFI surface — use i32/i64 "
+                      "(spec §0.1 portable subset)")
+
+
 def main() -> int:
     v = Violations()
     check_file_sizes(v)
@@ -201,11 +295,13 @@ def main() -> int:
     check_no_android_in_core(v)
     check_dependency_dag(v)
     check_layered_dependencies(v)
+    check_ffi_portable_types(v)
 
     if v.ok():
         print("fitness: all architectural rules pass "
               f"(<= {MAX_FILE_LINES} lines/file, <= {MAX_FN_LINES} lines/fn, "
-              "core purity, acyclic DAG, inward dependency rule)")
+              "core purity, acyclic DAG, inward dependency rule, "
+              "portable FFI types)")
         return 0
 
     print(f"fitness: {len(v.items)} violation(s):", file=sys.stderr)

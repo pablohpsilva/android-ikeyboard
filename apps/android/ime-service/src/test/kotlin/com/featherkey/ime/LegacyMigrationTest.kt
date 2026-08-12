@@ -24,14 +24,14 @@ class LegacyMigrationTest {
 
     @Test fun parseUsage_reads_word_count_pairs() {
         val out = LegacyMigration.parseUsage("teste\t3\nbom\t1\n")
-        assertEquals(listOf(FfiWordFreq("teste", 3u), FfiWordFreq("bom", 1u)), out)
+        assertEquals(listOf(FfiWordFreq("teste", 3), FfiWordFreq("bom", 1)), out)
     }
 
     @Test fun parseUsage_splits_on_the_first_tab_only() {
         // A (hypothetical) word containing a tab keeps everything up to the first
         // tab as the word; the remainder must still parse as the count.
         val out = LegacyMigration.parseUsage("hi\t5")
-        assertEquals(listOf(FfiWordFreq("hi", 5u)), out)
+        assertEquals(listOf(FfiWordFreq("hi", 5)), out)
     }
 
     @Test fun parseUsage_skips_malformed_and_nonpositive() {
@@ -43,7 +43,7 @@ class LegacyMigrationTest {
                 "zero\t0\n" +        // non-positive count
                 "neg\t-4\n",         // negative count
         )
-        assertEquals(listOf(FfiWordFreq("good", 2u)), out)
+        assertEquals(listOf(FfiWordFreq("good", 2)), out)
     }
 
     // --- parseContext (mirrors the retired ContextModel.load) ----------------
@@ -51,7 +51,7 @@ class LegacyMigrationTest {
     @Test fun parseContext_reads_prev_next_count_triples() {
         val out = LegacyMigration.parseContext("teste\ttrem\t1\nzxcv\tzxcv\t28\n")
         assertEquals(
-            listOf(FfiTransition("teste", "trem", 1u), FfiTransition("zxcv", "zxcv", 28u)),
+            listOf(FfiTransition("teste", "trem", 1), FfiTransition("zxcv", "zxcv", 28)),
             out,
         )
     }
@@ -65,7 +65,7 @@ class LegacyMigrationTest {
                 "prev\t\t2\n" +       // empty next
                 "the\tdog\t0\n",      // non-positive count
         )
-        assertEquals(listOf(FfiTransition("the", "cat", 3u)), out)
+        assertEquals(listOf(FfiTransition("the", "cat", 3)), out)
     }
 
     // --- migrate orchestration ----------------------------------------------
@@ -85,8 +85,8 @@ class LegacyMigrationTest {
         }
 
         assertTrue(ran)
-        assertEquals(listOf(FfiWordFreq("teste", 3u), FfiWordFreq("bom", 1u)), seenFreqs)
-        assertEquals(listOf(FfiTransition("teste", "trem", 1u)), seenTrans)
+        assertEquals(listOf(FfiWordFreq("teste", 3), FfiWordFreq("bom", 1)), seenFreqs)
+        assertEquals(listOf(FfiTransition("teste", "trem", 1)), seenTrans)
         assertFalse("usage.tsv must be deleted", File(dir, "usage.tsv").exists())
         assertFalse("context.tsv must be deleted", File(dir, "context.tsv").exists())
         assertFalse("migration no longer pending", LegacyMigration.isPending(dir))

@@ -23,6 +23,20 @@ run cargo clippy --workspace --tests -- -D warnings \
 step "tests"
 run cargo test --workspace
 
+step "Kotlin shell tests (apps/android)"
+gradle_test() {
+    # A subshell rather than `env -C`: the latter is a GNU extension and this
+    # script runs on developer macOS as well as Linux CI.
+    ( cd ../apps/android && ./gradlew test --no-daemon \
+        -Pkotlin.compiler.execution.strategy=in-process \
+        -Pkotlin.incremental=false )
+}
+if [ -x ../apps/android/gradlew ]; then
+    run gradle_test
+else
+    echo "   SKIPPED (no gradlew) — CI runs the Android job separately"
+fi
+
 step "architectural fitness functions"
 run python3 tools/fitness/check.py
 

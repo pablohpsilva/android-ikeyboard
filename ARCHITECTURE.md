@@ -411,6 +411,39 @@ These are the core's inbound API (the UniFFI surface via `featherkey-core`). Kep
 | **Config / flags** | Optional capabilities are Cargo features off by default (`neural-runtime`, `dictation`); no remote config (would need a network channel). | BR-4, BR-59 |
 | **Public API surface** | A module's public API is the smallest set that satisfies its consumers; widening it requires review. | ISP, BR-38 |
 
+### 10.1 The FFI boundary — portable types, offsets, and file ownership
+
+Three rules that keep the shared core reusable across Android, iOS, and any future
+shell (spec §0.1, §7.1), enforced where noted:
+
+- **Portable FFI subset (spec §0.1).** Every `featherkey-core` FFI signature — record
+  field, enum variant, or `#[uniffi::export]` method parameter/return — MUST stay
+  inside: signed integers (`i32`/`i64`), `f32`/`f64`, `String`, `bool`, records, enums,
+  and sequences/maps of those. **No unsigned integers**: `kotlin.UInt`/`ULong`/`UByte`
+  are inline value classes effectively uncallable from Java, and `uniffi-dart` handles
+  them poorly. No `usize` (UniFFI has no mapping for it). No callback interfaces
+  without written justification — they are the least portable UniFFI construct.
+  Enforced by `check_ffi_portable_types` in `core/tools/fitness/check.py`, which scans
+  `featherkey-core/src/ffi/` for the forbidden types (byte-buffer idioms — `Vec<u8>`,
+  fixed-size byte arrays, and the internal `TargetType::try_from(x)`/`as TargetType`
+  clamp used to convert an already-portable value into Rust's internal representation
+  — are exempt: they never themselves cross the boundary).
+- **Editor offsets crossing the FFI are UTF-16 code-unit offsets**, never Rust byte
+  offsets. Kotlin `CharSequence` and Swift `NSRange`/`UITextInput` both speak UTF-16 at
+  the editor boundary; `featherkey-editing` itself works in byte offsets
+  (`move_left(text: &str, idx: usize)`), so the conversion happens in Rust, once, at
+  the FFI seam — neither shell re-implements it, and neither gets multi-byte
+  characters (emoji, accented Latin, CJK) wrong independently.
+- **File ownership (spec §7.1).** Each workstream owns, exclusively: its own crate
+  directory under `core/crates/<name>/`; its own
+  `core/crates/featherkey-core/src/<area>.rs` (domain wiring) and
+  `core/crates/featherkey-core/src/ffi/<area>.rs` (FFI types and methods); its own
+  Kotlin handler file under the module it belongs to; its own
+  `core/features/<area>.feature` (or appended scenarios, where one already exists);
+  and its own Swift test file under `apps/ios/FeatherKeyKitTests/`. This is what lets
+  otherwise-independent workstreams touch the shared composition root concurrently
+  without merge collisions.
+
 ---
 
 ## 11. Repository & Directory Layout

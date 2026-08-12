@@ -22,8 +22,8 @@ use crate::FeatherKeyCore;
 mod correct;
 mod decode;
 mod ffi_types;
-mod learn;
 mod layout;
+mod learn;
 mod lifecycle;
 
 // Only `tests` (`use super::*;`) still needs these names in this file's own

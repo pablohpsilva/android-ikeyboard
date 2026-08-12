@@ -78,7 +78,7 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
         core.suggest(preceding, prefix)
 
     /** Rank shell-gathered candidates with current language momentum. */
-    fun rank(candidates: List<FfiRankCandidate>, k: UInt): List<FfiRanked> = core.rank(candidates, k)
+    fun rank(candidates: List<FfiRankCandidate>, k: Int): List<FfiRanked> = core.rank(candidates, k)
 
     /** Multilingual momentum-aware correction (never clobbers a known word). */
     fun chooseCorrection(

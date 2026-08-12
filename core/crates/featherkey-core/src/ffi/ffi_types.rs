@@ -35,10 +35,14 @@ pub struct FfiDecode {
 }
 
 /// A ranked completion.
+///
+/// `score` is `i32` rather than `u32` deliberately (spec §0.1 portable
+/// subset): unsigned integers become Kotlin inline value classes that Java
+/// cannot call.
 #[derive(uniffi::Record)]
 pub struct FfiSuggestion {
     pub word: String,
-    pub score: u32,
+    pub score: i32,
 }
 
 /// One point of a swipe/glide path, in the layout's logical coordinate frame — the
@@ -191,12 +195,16 @@ pub fn map_latin(layout: FfiLatinLayout) -> Option<crate::LatinLayout> {
 
 /// One correction/suggestion candidate the shell gathered (e.g. from the device
 /// spell-checker), tagged by language and its rank within its own source.
+///
+/// `source_rank` is `i32` rather than `u32` deliberately (spec §0.1 portable
+/// subset): unsigned integers become Kotlin inline value classes that Java
+/// cannot call.
 #[derive(Debug, uniffi::Record)]
 pub struct FfiRankCandidate {
     pub word: String,
     pub lang: String,
     pub source: FfiSource,
-    pub source_rank: u32,
+    pub source_rank: i32,
 }
 
 /// A candidate after ranking, in final blended-score order.
@@ -208,10 +216,14 @@ pub struct FfiRanked {
 
 /// One learned word and its observed frequency, handed to the shell's swipe
 /// decoder so gesture paths can be ranked by the user's own usage.
+///
+/// `freq` is `i32` rather than `u32` deliberately (spec §0.1 portable
+/// subset): unsigned integers become Kotlin inline value classes that Java
+/// cannot call.
 #[derive(uniffi::Record)]
 pub struct FfiWordFreq {
     pub word: String,
-    pub freq: u32,
+    pub freq: i32,
 }
 
 /// One key's learned tap-offset bias, for the shell to re-centre gesture key
@@ -225,11 +237,15 @@ pub struct FfiTapOffset {
 
 /// One `prev -> next` bigram transition with its count, for migrating the legacy
 /// Kotlin `context.tsv` into the encrypted core.
+///
+/// `count` is `i32` rather than `u32` deliberately (spec §0.1 portable
+/// subset): unsigned integers become Kotlin inline value classes that Java
+/// cannot call.
 #[derive(uniffi::Record)]
 pub struct FfiTransition {
     pub prev: String,
     pub next: String,
-    pub count: u32,
+    pub count: i32,
 }
 
 impl From<FfiRankCandidate> for featherkey_contracts::Candidate {
@@ -241,7 +257,11 @@ impl From<FfiRankCandidate> for featherkey_contracts::Candidate {
                 FfiSource::Lexicon => featherkey_contracts::Source::Lexicon,
                 FfiSource::Device => featherkey_contracts::Source::Device,
             },
-            source_rank: c.source_rank,
+            // A negative source_rank from a misbehaving shell clamps to 0
+            // (best) rather than erroring — the contracts-side type stays
+            // u32 since it never crosses the FFI (spec §0.1 is a boundary
+            // rule, not a whole-program one).
+            source_rank: u32::try_from(c.source_rank).unwrap_or(0),
         }
     }
 }

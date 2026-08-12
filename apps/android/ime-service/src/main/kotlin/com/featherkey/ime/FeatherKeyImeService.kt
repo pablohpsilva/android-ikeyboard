@@ -393,7 +393,7 @@ class FeatherKeyImeService : InputMethodService() {
         // decode by the user's own learned word frequencies (both owned by the core).
         val shifted = shiftedCenters(centers)
         val learned = runCatching { bridge?.learnedFrequencies() }.getOrNull()
-            ?.associate { it.word to it.freq.toInt() } ?: emptyMap()
+            ?.associate { it.word to it.freq } ?: emptyMap()
         val words = GestureDecoder.decode(pathPts, shifted, gestureIndex, vocab::rankOf, learned, limit = 4)
         if (words.isEmpty()) return
         // Tag each decoded word by the languages that recognise it (fallback: the
@@ -402,9 +402,9 @@ class FeatherKeyImeService : InputMethodService() {
         val cands = ArrayList<FfiRankCandidate>()
         words.forEachIndexed { i, w ->
             val langs = vocab.languagesOf(w).ifEmpty { setOf(fallback) }
-            for (lang in langs) cands.add(FfiRankCandidate(w, lang, FfiSource.LEXICON, i.toUInt()))
+            for (lang in langs) cands.add(FfiRankCandidate(w, lang, FfiSource.LEXICON, i))
         }
-        val ranked = runCatching { bridge?.rank(cands, SUGGESTIONS.toUInt())?.map { it.word } ?: emptyList() }
+        val ranked = runCatching { bridge?.rank(cands, SUGGESTIONS)?.map { it.word } ?: emptyList() }
             .getOrDefault(emptyList())
         val best = ranked.firstOrNull() ?: words.firstOrNull() ?: return
         if (pending.isNotEmpty()) { // finalise the previous word
@@ -726,7 +726,7 @@ class FeatherKeyImeService : InputMethodService() {
             deviceDict.refresh(prefix)
             for ((lang, words) in deviceDict.candidatesByLanguage())
                 words.forEachIndexed { i, w ->
-                    if (w.lowercase() != prefix) deviceCands.add(FfiRankCandidate(w, lang, FfiSource.DEVICE, i.toUInt()))
+                    if (w.lowercase() != prefix) deviceCands.add(FfiRankCandidate(w, lang, FfiSource.DEVICE, i))
                 }
         }
         // ONE core call handles both cases: non-empty prefix -> completions + device
@@ -938,7 +938,7 @@ class FeatherKeyImeService : InputMethodService() {
         } else emptyList()
         val deviceCands = ArrayList<FfiRankCandidate>()
         if (deviceOn) for ((lang, words) in deviceDict.candidatesByLanguage())
-            words.forEachIndexed { i, w -> deviceCands.add(FfiRankCandidate(w, lang, FfiSource.DEVICE, i.toUInt())) }
+            words.forEachIndexed { i, w -> deviceCands.add(FfiRankCandidate(w, lang, FfiSource.DEVICE, i)) }
         val c = runCatching { bridge?.chooseCorrection(word, deviceKnown, deviceCands) }.getOrNull() ?: return null
         // The gate withheld an otherwise-available correction: remember the word it
         // would have applied, so a later manual landing on it is a REACHED signal

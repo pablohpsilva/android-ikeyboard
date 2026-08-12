@@ -37,7 +37,10 @@ impl KeyboardCore {
         self.lock()
             .learned_frequencies()
             .into_iter()
-            .map(|(word, freq)| FfiWordFreq { word, freq })
+            .map(|(word, freq)| FfiWordFreq {
+                word,
+                freq: i32::try_from(freq).unwrap_or(i32::MAX),
+            })
             .collect()
     }
 
@@ -69,17 +72,29 @@ impl KeyboardCore {
 
     /// Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
     /// next-word model (set-semantics; idempotent). A deliberate one-time import.
+    ///
+    /// A negative `count` from a malformed legacy row clamps to 0 rather than
+    /// erroring — the core-side model stays `u32` since it never crosses the
+    /// FFI (spec §0.1 is a boundary rule, not a whole-program one).
     pub fn import_context(&self, transitions: Vec<FfiTransition>) {
-        self.lock()
-            .import_context(transitions.into_iter().map(|t| (t.prev, t.next, t.count)));
+        self.lock().import_context(
+            transitions
+                .into_iter()
+                .map(|t| (t.prev, t.next, u32::try_from(t.count).unwrap_or(0))),
+        );
     }
 
     /// Migrate legacy `(word, count)` learned frequencies into the encrypted
     /// personalization model (set-semantics; idempotent). A deliberate one-time
     /// import, paired with [`import_context`](Self::import_context).
+    ///
+    /// A negative `freq` clamps to 0 for the same reason as `import_context`.
     pub fn import_frequencies(&self, frequencies: Vec<FfiWordFreq>) {
-        self.lock()
-            .import_frequencies(frequencies.into_iter().map(|f| (f.word, f.freq)));
+        self.lock().import_frequencies(
+            frequencies
+                .into_iter()
+                .map(|f| (f.word, u32::try_from(f.freq).unwrap_or(0))),
+        );
     }
 
     /// Fold a tap offset for `key` — unless `field` is sensitive (E-2 / BR-26).

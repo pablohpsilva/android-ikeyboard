@@ -20,7 +20,7 @@ impl KeyboardCore {
             .into_iter()
             .map(|s| FfiSuggestion {
                 word: s.word,
-                score: s.score,
+                score: i32::try_from(s.score).unwrap_or(i32::MAX),
             })
             .collect()
     }
@@ -41,7 +41,7 @@ impl KeyboardCore {
             .enumerate()
             .map(|(i, word)| FfiSuggestion {
                 word,
-                score: i as u32,
+                score: i32::try_from(i).unwrap_or(i32::MAX),
             })
             .collect()
     }
@@ -67,10 +67,17 @@ impl KeyboardCore {
     }
 
     /// Rank shell-gathered candidates with current language momentum.
-    pub fn rank(&self, candidates: Vec<FfiRankCandidate>, k: u32) -> Vec<FfiRanked> {
+    ///
+    /// `k` is `i32` rather than `u32` deliberately: unsigned integers become
+    /// Kotlin inline value classes that Java cannot call (spec §0.1). A
+    /// negative `k` is clamped to zero rather than rejected — asking for a
+    /// negative number of results is a caller bug with an obvious harmless
+    /// reading, not a condition worth an error path across the FFI.
+    pub fn rank(&self, candidates: Vec<FfiRankCandidate>, k: i32) -> Vec<FfiRanked> {
         let cands = candidates.into_iter().map(Into::into).collect();
+        let k = usize::try_from(k).unwrap_or(0);
         self.lock()
-            .rank_candidates(cands, k as usize)
+            .rank_candidates(cands, k)
             .into_iter()
             .map(|r| FfiRanked {
                 word: r.word,

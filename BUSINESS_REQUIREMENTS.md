@@ -294,6 +294,8 @@ Users report that current Android keyboards suffer from the following recurring 
 | BR-50 | The keyboard should offer a clipboard history/manager; because the clipboard is sensitive, it must handle sensitive content carefully (e.g., exclude password fields, support auto-expiry and easy clearing) and keep clipboard data on-device and encrypted. | S | P-8, P-9, OBJ-4, OBJ-9 |
 | BR-51 | The keyboard should offer ergonomic modes for large phones and one-handed use (e.g., one-handed, resizable, floating, or split layouts). | S | P-10, OBJ-6, OBJ-9 |
 | BR-52 | The keyboard should provide haptic and sound feedback on key presses, user-configurable (including off). | S | P-10, OBJ-6 |
+| BR-71 | The keyboard must support user-defined text replacement: a short shortcut that expands to a longer phrase at a word boundary, editable by the user, and excluded from autocorrect. | S | OBJ-9 |
+| BR-72 | Key interactions must support slide-to-select: holding a key and sliding to one of its alternates inserts that alternate on release without a second tap, and sliding from Shift capitalizes a single character. | C | P-10, OBJ-6 |
 
 ### 8.12 Script & Language Coverage
 

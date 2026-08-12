@@ -50,7 +50,7 @@ object LegacyMigration {
             if (tab <= 0) continue
             val word = line.substring(0, tab)
             val count = line.substring(tab + 1).toIntOrNull() ?: continue
-            if (word.isNotEmpty() && count > 0) out.add(FfiWordFreq(word, count.toUInt()))
+            if (word.isNotEmpty() && count > 0) out.add(FfiWordFreq(word, count))
         }
         return out
     }
@@ -70,7 +70,7 @@ object LegacyMigration {
             val next = p[1]
             val count = p[2].toIntOrNull() ?: continue
             if (prev.isEmpty() || next.isEmpty() || count <= 0) continue
-            out.add(FfiTransition(prev, next, count.toUInt()))
+            out.add(FfiTransition(prev, next, count))
         }
         return out
     }

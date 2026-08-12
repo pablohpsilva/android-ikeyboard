@@ -115,7 +115,8 @@ Every increment flows through the same five stages. Stages 2–4 loop until stag
 
 1. **Tests pass** — `cargo test --workspace`, 0 failures, 0 warnings (`cargo build` clean; `clippy -D warnings` in CI).
 2. **Coverage ≥ 98% line** on the new crate *and* the workspace (`cargo llvm-cov --fail-under-lines 98`). Branch coverage reported; production-code branches expected at 100%.
-3. **Fitness green** — `core/tools/fitness/check.py` exit 0 (no god-files, core purity, acyclic DAG, and the inward Dependency Rule once E-1 lands).
+3. **Fitness green** — `core/tools/fitness/check.py` exit 0 (no god-files in Rust *or* Kotlin per the `KOTLIN_GRANDFATHERED` ratchet, core purity, acyclic DAG, the inward Dependency Rule once E-1 lands, and no unsigned integer on the `featherkey-core` FFI surface — ARCH §10.1).
+3a. **Kotlin shell tests pass** — where the increment touches `apps/android`, `./gradlew test` is green (run via `core/tools/ci-local.sh`'s Kotlin step, or directly with `--no-daemon -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false`).
 4. **Interface fidelity** — the public API matches the SEDD §5.4 port/trait sketch, or a deviation is recorded and justified (as D-4 does for `input-decoder`).
 5. **BDD** — at least one Gherkin scenario per closed BR, tagged with the BR ID, in `core/features/`.
 6. **Traceability** — the SEDD §15 row(s) for the closed BR(s) reference the new module; this plan's wave table is ticked.

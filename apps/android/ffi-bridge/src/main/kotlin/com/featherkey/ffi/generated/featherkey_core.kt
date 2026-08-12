@@ -1093,10 +1093,10 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture() != 3285.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 7081.toShort()) {
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_context() != 16531.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies() != 35800.toShort()) {
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_import_frequencies() != 37997.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_layout_keys() != 3125.toShort()) {
@@ -1132,7 +1132,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_proper_case() != 65062.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_rank() != 44508.toShort()) {
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_rank() != 46884.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_rank_suggestions() != 41327.toShort()) {
@@ -1215,23 +1215,23 @@ object NoPointer
 /**
  * @suppress
  */
-public object FfiConverterUInt: FfiConverter<UInt, Int> {
-    override fun lift(value: Int): UInt {
-        return value.toUInt()
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
     }
 
-    override fun read(buf: ByteBuffer): UInt {
-        return lift(buf.getInt())
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
     }
 
-    override fun lower(value: UInt): Int {
-        return value.toInt()
+    override fun lower(value: Int): Int {
+        return value
     }
 
-    override fun allocationSize(value: UInt) = 4UL
+    override fun allocationSize(value: Int) = 4UL
 
-    override fun write(value: UInt, buf: ByteBuffer) {
-        buf.putInt(value.toInt())
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
     }
 }
 
@@ -1565,6 +1565,10 @@ public interface KeyboardCoreInterface {
     /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
+     *
+     * A negative `count` from a malformed legacy row clamps to 0 rather than
+     * erroring — the core-side model stays `u32` since it never crosses the
+     * FFI (spec §0.1 is a boundary rule, not a whole-program one).
      */
     fun `importContext`(`transitions`: List<FfiTransition>)
     
@@ -1572,6 +1576,8 @@ public interface KeyboardCoreInterface {
      * Migrate legacy `(word, count)` learned frequencies into the encrypted
      * personalization model (set-semantics; idempotent). A deliberate one-time
      * import, paired with [`import_context`](Self::import_context).
+     *
+     * A negative `freq` clamps to 0 for the same reason as `import_context`.
      */
     fun `importFrequencies`(`frequencies`: List<FfiWordFreq>)
     
@@ -1643,8 +1649,14 @@ public interface KeyboardCoreInterface {
     
     /**
      * Rank shell-gathered candidates with current language momentum.
+     *
+     * `k` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call (spec §0.1). A
+     * negative `k` is clamped to zero rather than rejected — asking for a
+     * negative number of results is a caller bug with an obvious harmless
+     * reading, not a condition worth an error path across the FFI.
      */
-    fun `rank`(`candidates`: List<FfiRankCandidate>, `k`: kotlin.UInt): List<FfiRanked>
+    fun `rank`(`candidates`: List<FfiRankCandidate>, `k`: kotlin.Int): List<FfiRanked>
     
     /**
      * The whole suggestion-strip blend, core-owned: predictor completions +
@@ -1880,6 +1892,10 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     /**
      * Migrate legacy `(prev, next, count)` bigram transitions into the encrypted
      * next-word model (set-semantics; idempotent). A deliberate one-time import.
+     *
+     * A negative `count` from a malformed legacy row clamps to 0 rather than
+     * erroring — the core-side model stays `u32` since it never crosses the
+     * FFI (spec §0.1 is a boundary rule, not a whole-program one).
      */override fun `importContext`(`transitions`: List<FfiTransition>)
         = 
     callWithPointer {
@@ -1896,6 +1912,8 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
      * Migrate legacy `(word, count)` learned frequencies into the encrypted
      * personalization model (set-semantics; idempotent). A deliberate one-time
      * import, paired with [`import_context`](Self::import_context).
+     *
+     * A negative `freq` clamps to 0 for the same reason as `import_context`.
      */override fun `importFrequencies`(`frequencies`: List<FfiWordFreq>)
         = 
     callWithPointer {
@@ -2080,12 +2098,18 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     
     /**
      * Rank shell-gathered candidates with current language momentum.
-     */override fun `rank`(`candidates`: List<FfiRankCandidate>, `k`: kotlin.UInt): List<FfiRanked> {
+     *
+     * `k` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call (spec §0.1). A
+     * negative `k` is clamped to zero rather than rejected — asking for a
+     * negative number of results is a caller bug with an obvious harmless
+     * reading, not a condition worth an error path across the FFI.
+     */override fun `rank`(`candidates`: List<FfiRankCandidate>, `k`: kotlin.Int): List<FfiRanked> {
             return FfiConverterSequenceTypeFfiRanked.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_rank(
-        it, FfiConverterSequenceTypeFfiRankCandidate.lower(`candidates`),FfiConverterUInt.lower(`k`),_status)
+        it, FfiConverterSequenceTypeFfiRankCandidate.lower(`candidates`),FfiConverterInt.lower(`k`),_status)
 }
     }
     )
@@ -2784,12 +2808,16 @@ public object FfiConverterTypeFfiPoint: FfiConverterRustBuffer<FfiPoint> {
 /**
  * One correction/suggestion candidate the shell gathered (e.g. from the device
  * spell-checker), tagged by language and its rank within its own source.
+ *
+ * `source_rank` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 data class FfiRankCandidate (
     var `word`: kotlin.String, 
     var `lang`: kotlin.String, 
     var `source`: FfiSource, 
-    var `sourceRank`: kotlin.UInt
+    var `sourceRank`: kotlin.Int
 ) {
     
     companion object
@@ -2804,7 +2832,7 @@ public object FfiConverterTypeFfiRankCandidate: FfiConverterRustBuffer<FfiRankCa
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterTypeFfiSource.read(buf),
-            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
         )
     }
 
@@ -2812,14 +2840,14 @@ public object FfiConverterTypeFfiRankCandidate: FfiConverterRustBuffer<FfiRankCa
             FfiConverterString.allocationSize(value.`word`) +
             FfiConverterString.allocationSize(value.`lang`) +
             FfiConverterTypeFfiSource.allocationSize(value.`source`) +
-            FfiConverterUInt.allocationSize(value.`sourceRank`)
+            FfiConverterInt.allocationSize(value.`sourceRank`)
     )
 
     override fun write(value: FfiRankCandidate, buf: ByteBuffer) {
             FfiConverterString.write(value.`word`, buf)
             FfiConverterString.write(value.`lang`, buf)
             FfiConverterTypeFfiSource.write(value.`source`, buf)
-            FfiConverterUInt.write(value.`sourceRank`, buf)
+            FfiConverterInt.write(value.`sourceRank`, buf)
     }
 }
 
@@ -2862,10 +2890,14 @@ public object FfiConverterTypeFfiRanked: FfiConverterRustBuffer<FfiRanked> {
 
 /**
  * A ranked completion.
+ *
+ * `score` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 data class FfiSuggestion (
     var `word`: kotlin.String, 
-    var `score`: kotlin.UInt
+    var `score`: kotlin.Int
 ) {
     
     companion object
@@ -2878,18 +2910,18 @@ public object FfiConverterTypeFfiSuggestion: FfiConverterRustBuffer<FfiSuggestio
     override fun read(buf: ByteBuffer): FfiSuggestion {
         return FfiSuggestion(
             FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
         )
     }
 
     override fun allocationSize(value: FfiSuggestion) = (
             FfiConverterString.allocationSize(value.`word`) +
-            FfiConverterUInt.allocationSize(value.`score`)
+            FfiConverterInt.allocationSize(value.`score`)
     )
 
     override fun write(value: FfiSuggestion, buf: ByteBuffer) {
             FfiConverterString.write(value.`word`, buf)
-            FfiConverterUInt.write(value.`score`, buf)
+            FfiConverterInt.write(value.`score`, buf)
     }
 }
 
@@ -2938,11 +2970,15 @@ public object FfiConverterTypeFfiTapOffset: FfiConverterRustBuffer<FfiTapOffset>
 /**
  * One `prev -> next` bigram transition with its count, for migrating the legacy
  * Kotlin `context.tsv` into the encrypted core.
+ *
+ * `count` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 data class FfiTransition (
     var `prev`: kotlin.String, 
     var `next`: kotlin.String, 
-    var `count`: kotlin.UInt
+    var `count`: kotlin.Int
 ) {
     
     companion object
@@ -2956,20 +2992,20 @@ public object FfiConverterTypeFfiTransition: FfiConverterRustBuffer<FfiTransitio
         return FfiTransition(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
         )
     }
 
     override fun allocationSize(value: FfiTransition) = (
             FfiConverterString.allocationSize(value.`prev`) +
             FfiConverterString.allocationSize(value.`next`) +
-            FfiConverterUInt.allocationSize(value.`count`)
+            FfiConverterInt.allocationSize(value.`count`)
     )
 
     override fun write(value: FfiTransition, buf: ByteBuffer) {
             FfiConverterString.write(value.`prev`, buf)
             FfiConverterString.write(value.`next`, buf)
-            FfiConverterUInt.write(value.`count`, buf)
+            FfiConverterInt.write(value.`count`, buf)
     }
 }
 
@@ -2978,10 +3014,14 @@ public object FfiConverterTypeFfiTransition: FfiConverterRustBuffer<FfiTransitio
 /**
  * One learned word and its observed frequency, handed to the shell's swipe
  * decoder so gesture paths can be ranked by the user's own usage.
+ *
+ * `freq` is `i32` rather than `u32` deliberately (spec §0.1 portable
+ * subset): unsigned integers become Kotlin inline value classes that Java
+ * cannot call.
  */
 data class FfiWordFreq (
     var `word`: kotlin.String, 
-    var `freq`: kotlin.UInt
+    var `freq`: kotlin.Int
 ) {
     
     companion object
@@ -2994,18 +3034,18 @@ public object FfiConverterTypeFfiWordFreq: FfiConverterRustBuffer<FfiWordFreq> {
     override fun read(buf: ByteBuffer): FfiWordFreq {
         return FfiWordFreq(
             FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
         )
     }
 
     override fun allocationSize(value: FfiWordFreq) = (
             FfiConverterString.allocationSize(value.`word`) +
-            FfiConverterUInt.allocationSize(value.`freq`)
+            FfiConverterInt.allocationSize(value.`freq`)
     )
 
     override fun write(value: FfiWordFreq, buf: ByteBuffer) {
             FfiConverterString.write(value.`word`, buf)
-            FfiConverterUInt.write(value.`freq`, buf)
+            FfiConverterInt.write(value.`freq`, buf)
     }
 }
 
