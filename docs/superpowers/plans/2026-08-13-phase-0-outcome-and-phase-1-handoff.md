@@ -121,6 +121,30 @@ the timing.
 
 ---
 
+## 5a. Two things found *after* the whole-branch review — read before merging
+
+**The committed `Cargo.lock` was stale, and CI would have failed on the first push.** P0-F added
+`featherkey-diagnostics` to `featherkey-core`'s manifest without committing the regenerated lock.
+`ci.yml` runs `cargo test --workspace --all-targets --locked`, which fails on a stale lock;
+`ci-local.sh` omitted `--locked`, so every local gate passed. Verified: with the old lock,
+`cargo metadata --locked` exits 101. Fixed in `ddbd77c` (lock) and `8d21d12` (`--locked` added
+locally so the two cannot diverge again). **This is the second time in this phase a stale lock
+slipped through** — the first was `featherkey-gesture`, fixed in `ee3d006`. The pattern: adding a
+crate dependency and not committing the lock. The gate now catches it.
+
+**The coverage floor has almost no margin, and may flip between runs.** The floor was ratcheted
+to 97 on a reported 97.30%. A subsequent full run on a quiet tree measured **97.03%** — a
+0.27-point difference between runs on effectively the same code, which is **larger than the
+0.03-point margin** the floor now leaves. A gate that fails on run-to-run variance gets
+disabled by whoever it blocks, which is worse than a slightly lower stable one.
+
+**Decide before Phase 1 branches:** either investigate the variance (is `llvm-cov` sensitive to
+which crates were rebuilt?) and set the floor with a real margin, or return it to 96 until it is
+understood. Do not simply keep re-lowering it whenever it fails — that is how the 98% figure
+became meaningless in the first place.
+
+---
+
 ## 6. Facts that will otherwise be rediscovered the hard way
 
 - **Branch base.** `ios-parity/integration` sits on `ios-parity-and-gesture-core`, not `master`,
