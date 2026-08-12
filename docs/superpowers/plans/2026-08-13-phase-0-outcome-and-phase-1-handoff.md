@@ -1,0 +1,156 @@
+# Phase 0 — outcome, and what Phase 1 must know
+
+**Date:** 2026-08-13
+**Branch:** `ios-parity/integration` (based on `ios-parity-and-gesture-core`, not `master` — see §6)
+**Plan executed:** `docs/superpowers/plans/2026-08-12-ios-parity-phase-0.md`
+**Design:** `docs/superpowers/specs/2026-08-12-ios-parity-gap-decomposition-design.md`
+
+Phase 0 partitioned the files thirteen parallel workstreams would have collided in, raised the
+gates that keep the partition true, and wired five built-but-unreachable Rust crates into the
+core — deleting the Kotlin implementations that duplicated three of them.
+
+| | Start | End |
+|---|---|---|
+| Rust tests | 676 | 772 |
+| Line coverage (FFI-inclusive) | 96.52% | 97.30% |
+| Coverage floor | 98 (measuring a denominator that excluded the FFI surface) | 97 (honest, ratchet-only-upward) |
+| `lib.rs` / `ffi.rs` | 469 / 384 lines | 306 / 73 |
+| Unsigned types in generated Kotlin | 6 | 0 |
+| Gates compiling `src/ffi/` | 1 (`bindings_check`) | all |
+
+---
+
+## 1. What shipped
+
+`P0-A1` split `featherkey-core`'s composition root by capability, establishing the
+`src/<area>.rs` + `src/ffi/<area>.rs` convention every later task followed. `P0-A2` raised the
+gates. `P0-B`…`P0-F` wired `smart-typing`, `editing`, `emoji` (new crate), `keymap` (new crate)
+and `diagnostics`, deleting `TypingRules`' pure logic, `EmojiData`, `EmojiRecents` and
+`Accents.kt` behind parity tests built from those files' own test cases.
+
+Every task passed an independent review. The final whole-branch review found two Criticals that
+no per-task review could have found; both are fixed (§3).
+
+---
+
+## 2. Device-acceptance list — verify these on hardware
+
+**Nothing in this list is covered by any automated test**, because they are Kotlin paths behind
+an FFI no JVM test can reach (§5, item 3). The compiler and human reading are the only checks
+they have had.
+
+1. **Typing basics** — auto-capitalisation, double-space-period, smart quotes still behave.
+2. **Auto-caps in a `TYPE_TEXT_FLAG_CAP_WORDS` field.** This had a passing unit test before
+   Phase 0 and has none now: the `declaredCapsMode` branch moved inline and is untestable
+   off-device.
+3. **Long-press accents, per language.** Confirm Portuguese ordering still front-loads `ã`/`õ`
+   and that a straight-down slide commits the expected variant. Confirm an English-primary user
+   with Portuguese enabled still gets Portuguese ordering.
+4. **Emoji page** — categories render, recents update on tap, tab switching is stable. Then the
+   specific regression the final review caught: sit on a **later category tab** and tap emoji
+   repeatedly. Before the fix this could crash the IME.
+5. **Emoji recents survive upgrade.** Install a build predating Phase 0, use several emoji,
+   upgrade to this branch, confirm the recents list carried across. This is the one silent
+   data-loss risk in the phase.
+6. **The pre-bridge startup window.** Auto-caps, accents, smart quotes, double-space-period and
+   the emoji catalog are now *all* simultaneously inert until `bridgeJob` resolves, where static
+   Kotlin worked instantly. Individually sub-second and graceful; they now stack. Confirm the
+   first keystrokes after opening the keyboard behave.
+
+---
+
+## 3. The two Criticals the final review caught, and why they were invisible earlier
+
+Both are fixed in `f1e21fb`. They are recorded because the *pattern* matters more than the bugs.
+
+**An unguarded bridge call on the touch hot path** (`FeatherKeyImeService.kt:204`). Task 5's
+reviewer caught exactly this shape for emoji and we fixed it. Task 6 then landed the same shape
+*after* that fix and reviewed clean, because a per-task review only sees its own diff. Eight new
+bridge-dependent paths existed by the end of the phase; seven were wrapped, and the one that was
+not sat on `ACTION_DOWN`. **Fixing an instance is not fixing a class.**
+
+**Two individually-accepted deferrals compounded into a crash.** Task 5's crash-safety fix
+substituted an *empty* emoji catalog on throw; `emojiTab` was never re-clamped and `emojiList()`
+indexed unchecked. Tab 3 + a throwing bridge = `IndexOutOfBoundsException` in `onDraw` = IME
+crash. **The degrade-don't-crash fix had relocated the crash rather than removing it.** Each half
+passed its own review. Only a whole-branch pass could see the pair.
+
+---
+
+## 4. Privacy: two diagnostics recording sites were removed
+
+`SensitiveFieldSuppressed` was being recorded on the BR-26 branches in `learn_word` **and
+`observe_tap`**. The second fires **per keystroke**, so a 64-slot millisecond-resolution buffer
+became a **keystroke-timing trace of password entry** — and `diagnostics_snapshot()` is exported
+to both Kotlin and Swift, so shell code could read it. Inter-keystroke timing is a published
+side channel for password length and content.
+
+Content-free by BR-61's letter; against BR-26's intent that a sensitive field is where this
+keyboard records nothing. Coarsening the timestamp would still leak keystroke count, hence
+password length. Excluding it from the snapshot would leave it in memory behind a rule a future
+FFI method could forget. It also flooded the 64-slot ring, evicting the operational events
+(`Startup`, `StoreWriteFailed`, `StoreReadFailed`) diagnostics exists to surface.
+
+**Both sites removed.** The enum variant remains (the crate defines it). If the diagnostic value
+of "suppression happened at all" is wanted later, a per-session boolean carries it with none of
+the timing.
+
+---
+
+## 5. Blocks on Phase 1 — do not branch the thirteen workstreams until these land
+
+1. **P0-A3 — partition the Kotlin seams.** Deferred from P0-A1 by choice, because it has no
+   automated coverage. `FeatherKeyImeService.kt` (1124), `KeyboardView.kt` (1290) and
+   `SettingsActivity.kt` (641) are at **exactly** their grandfathered ceilings — the gate fails
+   on one added line. Eight of the thirteen Phase 1 workstreams add a settings surface; W1 and
+   W8 both need `EditorDecoration`. Also: lower each `KOTLIN_GRANDFATHERED` entry to its
+   post-split size and delete entries once a file is under `MAX_FILE_LINES` — the ratchet
+   currently rejects growth but never tightens on shrink, so reductions are not locked in.
+2. **Close the FFI coverage gap.** `ffi/decode.rs` and `ffi/layout.rs` were at 0%,
+   `ffi/learn.rs` 9.91%, when the FFI surface was first measured. Ratchet toward 99 as it
+   closes. Do not reach a number by excluding files.
+3. **JVM tests cannot reach the native core.** `ffi-bridge` pulls `jna:5.15.0@aar` (Android
+   dispatcher only), no `testImplementation`, no `java.library.path` wiring, no host dylib.
+   Either build that infrastructure or formally adopt "Rust-side `ffi/tests.rs` + Swift +
+   device acceptance" as the standard. **Note the asymmetry: Swift genuinely runs against the
+   real core** (iOS links the xcframework statically), so the Swift smoke test is currently the
+   *only* executable cross-language proof and must be treated as load-bearing, not a formality.
+4. **Currency / dash / quote long-press variants** are a genuine unmet iOS-parity gap. The design
+   doc §3 wrongly lists "currency" as already implemented — `Accents.kt` had letter accents only.
+   Needs a real spec (symbol sets, order, whether language-ordered) and device acceptance.
+
+---
+
+## 6. Facts that will otherwise be rediscovered the hard way
+
+- **Branch base.** `ios-parity/integration` sits on `ios-parity-and-gesture-core`, not `master`,
+  because the Swift test target the Definition of Done requires exists only there. A
+  `master`-based branch has zero tracked files under `apps/ios/`.
+- **`core/Cargo.toml`'s `members` list is implementation-ordered, not alphabetical.** Append.
+- **`CODEMAP.md` conflicts on every merge** — regenerate, never hand-merge.
+- **Never run two agents in one checkout.** Concurrent cargo invocations corrupt `llvm-cov`
+  profile data and produce an implausible figure (we saw 54.62%) that reads like catastrophic
+  regression. Phase 1's worktrees are immune; Phase 0's shared checkout was not.
+- **Two gate loopholes.** There is no line-*length* gate and `MAX_FN_LINES` is Rust-only, so the
+  Kotlin cap is a pure line count and can be met by lengthening lines — done legitimately twice
+  in this phase, but P0-A3 will be under exactly that pressure. And the grandfather list never
+  tightens on shrink.
+- **`ffi.rs::correct()` has a frozen signature** (ADR-21). Do not rename or remove it.
+- **`bindings_check.py` regenerates from a host build**, so a signature change needs no NDK.
+
+---
+
+## 7. Deferred minors, triaged at the final review
+
+None blocks merge individually, and the only compounding pair became Critical 2 and is fixed.
+
+- `lib.rs` is 306 lines against the plan's 200 target. Not the floor: the two `CORRECTION_*`
+  constants belong in `rank.rs`, the three DTOs in a `types.rs`, and the five `#[cfg(test)]`
+  accessors in `tests.rs` — ~90 lines. Cheap, if `lib.rs` ever nears the cap.
+- `lexicon_clones`/`locale_packs` widened to `pub(crate)` — required by the split, crate-internal.
+- `FfiError::InvalidOffset` funnels negative, out-of-range and surrogate-split into one variant.
+  No *recoverable* distinction is lost. Revisit if W5 (trackpad) needs to distinguish "stale
+  offset, re-fetch" from "programmer bug".
+- `accentUpgrade`'s `matchCase` call is behaviour-preserving **only** because its own
+  `if (!allLower && !titleCase) return null` guard filters all-caps words first. Now commented;
+  moving that guard changes behaviour silently.
