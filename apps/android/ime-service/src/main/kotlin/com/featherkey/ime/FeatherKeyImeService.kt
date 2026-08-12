@@ -672,13 +672,13 @@ class FeatherKeyImeService : InputMethodService() {
         // note itself, also bounds its reach.
         clearCorrectionLookback(boundWithheld = true)
         keyboard?.suggestions = emptyList()
-        bridge?.recordEmojiUse(emoji); refreshEmojiState(keyboard)
+        runCatching { bridge?.recordEmojiUse(emoji) }; refreshEmojiState(keyboard)
     }
 
     /** Push the bridge's emoji catalog + recents into [view] (BR-44); a no-op pre-bridge. */
     private fun refreshEmojiState(view: KeyboardView?) = bridge?.let { b ->
-        view?.emojiCategories = b.emojiCategories().map { EmojiCategory(it.tabGlyph, it.emojis) }
-        view?.recents = b.emojiRecents()
+        view?.emojiCategories = runCatching { b.emojiCategories() }.getOrNull().orEmpty().map { EmojiCategory(it.tabGlyph, it.emojis) }
+        view?.recents = runCatching { b.emojiRecents() }.getOrNull().orEmpty()
     }
 
     /**
