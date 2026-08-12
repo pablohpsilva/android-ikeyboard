@@ -26,8 +26,11 @@
 //! test in `tests/e2_sensitive_ordering.rs`.
 
 mod correct;
+mod decode_api;
 mod error;
 mod gesture;
+mod lang_api;
+mod layout_api;
 mod learn;
 mod packs;
 mod propercase;
@@ -56,13 +59,9 @@ pub use featherkey_secure_store::RedbSecureStore;
 
 use featherkey_autocorrect_gate::AutocorrectGate;
 use featherkey_context::Context;
-use featherkey_contracts::Predictor;
 use featherkey_corrections::Corrections;
-use featherkey_dictionary::Dictionary;
-use featherkey_input_decoder::{InputDecoder, NearestKeyDecoder};
-use featherkey_kernel::TouchPoint;
+use featherkey_input_decoder::NearestKeyDecoder;
 use featherkey_language_momentum::Momentum;
-use featherkey_locale_manager::LangId;
 use featherkey_neural_lm::NextWordLm;
 use featherkey_neural_ranker::NeuralRanker;
 use featherkey_neural_tap::TapWarp;
@@ -73,9 +72,8 @@ use crate::packs::{build_packs, primary_tag, LangInput, Pack};
 use crate::rank::PRIOR_COEFFS;
 use crate::rank_features::RankSnapshot;
 use crate::recent::RecentWords;
-use featherkey_prediction::StatisticalPredictor;
 use featherkey_sensitive_context::SensitivityPolicy;
-use featherkey_tap_sequence::{TapDistribution, TapSequence};
+use featherkey_tap_sequence::TapSequence;
 use featherkey_touch_model::TouchModel;
 
 /// Weight of the correction "sticky-fix" bonus in the strip ranking. A candidate
@@ -252,166 +250,6 @@ impl FeatherKeyCore {
         })
     }
 
-    /// Replace the active language set atomically: the new set is fully validated
-    /// before anything is committed, so a rejected switch leaves the current set
-    /// intact (ARCH §9.1 `SwitchLanguage`).
-    ///
-    /// # Errors
-    /// Same conditions as [`Self::new`].
-    pub fn set_active_languages(
-        &mut self,
-        languages: Vec<(String, Vec<String>)>,
-    ) -> Result<(), FeatherKeyError> {
-        self.set_active_languages_with_proper(languages.into_iter().map(LangInput::from).collect())
-    }
-
-    /// As [`Self::set_active_languages`], with per-language canonical-cased
-    /// proper-noun lists (BR-69). Invalidates the cached proper-noun set.
-    ///
-    /// # Errors
-    /// Same conditions as [`Self::new`].
-    pub(crate) fn set_active_languages_with_proper(
-        &mut self,
-        languages: Vec<LangInput>,
-    ) -> Result<(), FeatherKeyError> {
-        self.packs = build_packs(languages)?;
-        // The bundled proper-noun set changed with the language set.
-        self.proper_caser = None;
-        // The swipe-gesture index is a function of the lexicons — rebuild it.
-        let (gesture_index, gesture_rank) = gesture::build_gesture_index(&self.packs);
-        self.gesture_index = gesture_index;
-        self.gesture_rank = gesture_rank;
-        // The alpha script follows the (new) primary language.
-        let primary = primary_tag(&self.packs);
-        let tags: Vec<String> = self
-            .packs
-            .iter()
-            .map(|p| p.lang.as_str().to_owned())
-            .collect();
-        self.momentum.set_languages(&primary, &tags);
-        self.layout = Layout::alpha_for(&primary, self.latin_override);
-        Ok(())
-    }
-
-    /// The active language tags, in preference order (ARCH §9.1 `ActiveLanguages`).
-    #[must_use]
-    pub fn active_languages(&self) -> Vec<String> {
-        self.packs
-            .iter()
-            .map(|p| p.lang.as_str().to_owned())
-            .collect()
-    }
-
-    /// Fold one committed word's recogniser languages into momentum. Caller is
-    /// responsible for consent/sensitivity gating (this is not called in a
-    /// sensitive field or with learning disabled).
-    pub fn observe_language(&mut self, recognizers: Vec<String>) {
-        self.momentum.observe(&recognizers);
-    }
-
-    /// Current momentum weight for `lang` (test/inspection seam).
-    #[must_use]
-    pub fn language_weight(&self, lang: &str) -> f64 {
-        self.momentum.weight_of(lang)
-    }
-
-    /// Swap the active on-screen layout page (alpha/numeric/symbol, or any
-    /// custom [`Layout`]). The composition root owns which page is live.
-    pub fn set_layout(&mut self, layout: Layout) {
-        self.layout = layout;
-    }
-
-    /// Choose the Latin key arrangement (`None` = "Auto", the per-language
-    /// default). Re-derives the live page immediately **only if** it is the alpha
-    /// page, so the change shows without a language switch while a numeric/symbol
-    /// page in progress is left alone (design §4.2).
-    pub fn set_latin_layout(&mut self, layout: Option<LatinLayout>) {
-        self.latin_override = layout;
-        if self.layout.kind() == LayoutKind::Alpha {
-            self.layout = Layout::alpha_for(&primary_tag(&self.packs), self.latin_override);
-        }
-    }
-
-    /// Switch back to the alpha letter page for the primary active language.
-    pub fn use_alpha_layout(&mut self) {
-        self.layout = Layout::alpha_for(&primary_tag(&self.packs), self.latin_override);
-    }
-
-    /// Switch to the numeric page.
-    pub fn use_numeric_layout(&mut self) {
-        self.layout = Layout::numeric();
-    }
-
-    /// Switch to the symbols page.
-    pub fn use_symbols_layout(&mut self) {
-        self.layout = Layout::symbols();
-    }
-
-    /// The keys of the active layout, in the layout's logical coordinate space,
-    /// for the shell to render (ARCH §9.1). What the shell draws from this is
-    /// exactly what [`Self::decode`] resolves against.
-    #[must_use]
-    pub fn layout_keys(&self) -> Vec<LayoutKey> {
-        self.layout
-            .keys()
-            .iter()
-            .map(|k| LayoutKey {
-                label: k.id.ch().to_string(),
-                x: k.x,
-                y: k.y,
-                width: k.width,
-                height: k.height,
-            })
-            .collect()
-    }
-
-    /// Decode a touch at surface-local pixel `(x, y)` into ranked candidates
-    /// (ARCH §9.1 `DecodeKeystroke`). Biased by the per-user tap model.
-    ///
-    /// # Errors
-    /// [`FeatherKeyError::EmptyLayout`] if the active layout has no keys.
-    pub fn decode(&mut self, x: f32, y: f32) -> Result<DecodeResult, FeatherKeyError> {
-        let (nx, ny) = self.layout.normalize(x, y);
-        let (wdx, wdy) = self.tap_warp.warp(nx, ny);
-        let touch = TouchPoint::new(x + wdx, y + wdy);
-        let candidates = self
-            .decoder
-            .decode(touch, &self.layout, &self.touch_model)?;
-        // Keep the tap as a distribution, not just its winner: that is what lets
-        // a slip on this key be reconsidered once the rest of the word arrives
-        // (BR-5/BR-6). Bounded and preallocated, so the hot path never grows the
-        // buffer (BR-46).
-        self.taps.push(TapDistribution::from_ranked(
-            candidates
-                .ranked()
-                .iter()
-                .map(|(id, conf)| (id.ch(), conf.value())),
-        ));
-        let ranked = candidates
-            .ranked()
-            .iter()
-            .map(|(id, conf)| KeyCandidate {
-                key: id.ch().to_string(),
-                confidence: conf.value(),
-            })
-            .collect();
-        Ok(DecodeResult {
-            best: candidates.best().map(|id| id.ch().to_string()),
-            candidates: ranked,
-        })
-    }
-
-    /// Ranked completions for the in-progress `prefix` in its `preceding` context
-    /// (ARCH §9.1 `Suggest`). Read-only — never mutates learned state.
-    #[must_use]
-    pub fn suggest(&self, preceding: &str, prefix: &str) -> Suggestions {
-        let predictor = StatisticalPredictor::new(self.lexicon_clones());
-        predictor.suggest(&TypingContext {
-            preceding: preceding.to_owned(),
-            prefix: prefix.to_owned(),
-        })
-    }
-
     /// Rank shell-gathered candidates (bundled + device + decode) with the current
     /// language momentum. Read-only.
     #[must_use]
@@ -461,21 +299,6 @@ impl FeatherKeyCore {
     #[cfg(test)]
     pub(crate) fn layout(&self) -> &Layout {
         &self.layout
-    }
-
-    /// Clone each active lexicon — the derived read engines (predictor, corrector)
-    /// own their inputs by value, so the façade hands them clones of its packs.
-    fn lexicon_clones(&self) -> Vec<Dictionary> {
-        self.packs.iter().map(|p| p.dict.clone()).collect()
-    }
-
-    /// The active packs as `(LangId, Dictionary)` pairs for [`LocaleManager`],
-    /// which only needs the tag+lexicon (not the frequency rank).
-    fn locale_packs(&self) -> Vec<(LangId, Dictionary)> {
-        self.packs
-            .iter()
-            .map(|p| (p.lang.clone(), p.dict.clone()))
-            .collect()
     }
 }
 
