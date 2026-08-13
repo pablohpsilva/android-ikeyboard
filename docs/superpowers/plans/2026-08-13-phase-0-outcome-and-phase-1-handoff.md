@@ -15,6 +15,8 @@ core — deleting the Kotlin implementations that duplicated three of them.
 | Line coverage (FFI-inclusive) | 96.52% | 97.03% |
 | Coverage floor | 98 (measuring a denominator that excluded the FFI surface) | 97 (honest, ratchet-only-upward) |
 | `lib.rs` / `ffi.rs` | 469 / 384 lines | 306 / 73 |
+| Kotlin god-files (P0-A3) | 1290 / 1124 / 641 | **430 / 325 / 217** |
+| `KOTLIN_GRANDFATHERED` | 3 entries | **empty** |
 | Unsigned types in generated Kotlin | 6 | 0 |
 | Gates compiling `src/ffi/` | 1 (`bindings_check`) | all |
 
@@ -56,6 +58,14 @@ they have had.
    the emoji catalog are now *all* simultaneously inert until `bridgeJob` resolves, where static
    Kotlin worked instantly. Individually sub-second and graceful; they now stack. Confirm the
    first keystrokes after opening the keyboard behave.
+7. **The P0-A3 split (added 2026-08-13).** `FeatherKeyImeService`, `KeyboardView` and
+   `SettingsActivity` were cut into 21 files with **no test covering a single moved line** — the
+   move was verified by compiler, full gate, and a mechanical function-by-function diff, which
+   catches a changed body but cannot catch a wiring mistake. Exercise, in one sitting: type a
+   sentence (auto-caps, suggestion strip, double-space period), swipe a word then backspace it
+   (whole-word atomic delete), switch letters → numbers → symbols → back, long-press an accent
+   and slide to a variant, tap the globe and the mic, open the emoji page and switch tabs, then
+   open settings and change a language. Every one of those paths crosses a seam that moved.
 
 ---
 
@@ -99,13 +109,15 @@ the timing.
 
 ## 5. Blocks on Phase 1 — do not branch the thirteen workstreams until these land
 
-1. **P0-A3 — partition the Kotlin seams.** Deferred from P0-A1 by choice, because it has no
-   automated coverage. `FeatherKeyImeService.kt` (1124), `KeyboardView.kt` (1290) and
-   `SettingsActivity.kt` (641) are at **exactly** their grandfathered ceilings — the gate fails
-   on one added line. Eight of the thirteen Phase 1 workstreams add a settings surface; W1 and
-   W8 both need `EditorDecoration`. Also: lower each `KOTLIN_GRANDFATHERED` entry to its
-   post-split size and delete entries once a file is under `MAX_FILE_LINES` — the ratchet
-   currently rejects growth but never tightens on shrink, so reductions are not locked in.
+1. ~~**P0-A3 — partition the Kotlin seams.**~~ **DONE 2026-08-13** (see the plan's Audit log,
+   Pass 9). `FeatherKeyImeService.kt` 1124 → **325** (`input/` × 8 + `Lexicons.kt`),
+   `KeyboardView.kt` 1290 → **430** (`render/` × 6), `SettingsActivity.kt` 641 → **217**
+   (`sections/` × 7 behind `SettingsRegistry`). `EditorDecoration` shipped with 6 tests, so W1
+   and W8 have their seam. `KOTLIN_GRANDFATHERED` is now **empty** — entries deleted rather than
+   lowered, since a file under the cap never consults the dict.
+
+   **Still owed on this item: the device smoke test.** None of the three splits has a unit test
+   (§5 item 3), so a hardware pass is the only remaining check — it is item 7 in §2.
 2. **Close the FFI coverage gap.** `ffi/decode.rs` and `ffi/layout.rs` were at 0%,
    `ffi/learn.rs` 9.91%, when the FFI surface was first measured. Ratchet toward 99 as it
    closes. Do not reach a number by excluding files.
