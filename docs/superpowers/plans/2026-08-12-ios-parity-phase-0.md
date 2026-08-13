@@ -1660,7 +1660,10 @@ class EditorDecorationTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 ```bash
-cd apps/android && ./gradlew :ime-service:test --no-daemon \
+# NOTE: `:ime-service:test` is an Android *lifecycle* task and rejects
+# `--tests` ("Unknown command-line option"). The runnable task is the variant
+# one. Verified 2026-08-13.
+cd apps/android && ./gradlew :ime-service:testDebugUnitTest --no-daemon \
   -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false \
   --tests '*EditorDecorationTest*'
 ```
@@ -1754,7 +1757,10 @@ class EditorDecoration {
 - [ ] **Step 4: Run the test to verify it passes**
 
 ```bash
-cd apps/android && ./gradlew :ime-service:test --no-daemon \
+# NOTE: `:ime-service:test` is an Android *lifecycle* task and rejects
+# `--tests` ("Unknown command-line option"). The runnable task is the variant
+# one. Verified 2026-08-13.
+cd apps/android && ./gradlew :ime-service:testDebugUnitTest --no-daemon \
   -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false \
   --tests '*EditorDecorationTest*'
 ```

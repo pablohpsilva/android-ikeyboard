@@ -90,7 +90,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:accessibility-adapter` | `com.featherkey.a11y` | 1 | 0 |
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 0 |
-| `:ime-service` | `com.featherkey.ime` | 9 | 8 |
+| `:ime-service` | `com.featherkey.ime` | 10 | 9 |
 | `:keyboard-view` | `com.featherkey.keyboard` | 7 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
 | `:platform-services` | `com.featherkey.platform` | 11 | 6 |
@@ -451,6 +451,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Path:** `apps/android/ime-service`
 - `CorrectionDetector.kt` — `enum class Outcome`; `class CorrectionSignal`; `class CorrectionDetector` — fun `CorrectionDetector.clear`, `CorrectionDetector.expireWithheld`, `CorrectionDetector.noteWithheld`, `CorrectionDetector.onAutocorrect`, `CorrectionDetector.onBackspaceUndo`, `CorrectionDetector.onDeleteRetype`, `CorrectionDetector.onManualWord`, `CorrectionDetector.onSuggestionPicked`, `CorrectionDetector.reset`
 - `Diacritics.kt` — `object Diacritics` — fun `Diacritics.fold`, `Diacritics.foldChar`
+- `EditorDecoration.kt` — `interface Decoration`; `class EditorDecoration` — fun `EditorDecoration.clearCorrection`, `EditorDecoration.clearInlinePrediction`, `EditorDecoration.resolve`, `EditorDecoration.setCorrectionUnderline`, `EditorDecoration.setInlinePrediction`, `EditorDecoration.setSwipeSpanActive`
 - `EmojiRecentsMigration.kt` — `object EmojiRecentsMigration` — fun `EmojiRecentsMigration.isPending`, `EmojiRecentsMigration.migrate`, `EmojiRecentsMigration.parseRecents`
 - `FeatherKeyImeService.kt` — `class FeatherKeyImeService`; `object Lexicons` — fun `FeatherKeyImeService.onCreate`, `FeatherKeyImeService.onCreateInputView`, `FeatherKeyImeService.onDestroy`, `FeatherKeyImeService.onFinishInput`, `FeatherKeyImeService.onStartInput`, `FeatherKeyImeService.onStartInputView`, `Lexicons.load`
 - `GestureDecoder.kt` — `object GestureDecoder` — fun `GestureDecoder.decode`, `GestureDecoder.keyPath`
@@ -458,7 +459,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `LegacyMigration.kt` — `object LegacyMigration` — fun `LegacyMigration.isPending`, `LegacyMigration.migrate`, `LegacyMigration.parseContext`, `LegacyMigration.parseUsage`
 - `TypingRules.kt` — `object AutoCaps`; `object FieldLayout`; `object EnterKey`; `object TapDisambiguator`; `object SuggestionStrip`; `object GraphemeDeletion` — fun `AutoCaps.isCapitalizableTextField`, `EnterKey.insertsNewline`, `FieldLayout.affixKeys`, `FieldLayout.initialPage`, `GraphemeDeletion.lastClusterLength`, `SuggestionStrip.withGuaranteedVariant`, `TapDisambiguator.choose`
 - `Vocabulary.kt` — `class Vocabulary` — fun `Vocabulary.accentVariantsOf`, `Vocabulary.accentedCanonical`, `Vocabulary.empty`, `Vocabulary.forTest`, `Vocabulary.hasWordPrefix`, `Vocabulary.languagesOf`, `Vocabulary.load`, `Vocabulary.rankOf` — val/var `Vocabulary.words`
-- **Tests:** 8 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `EmojiRecentsMigrationTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
+- **Tests:** 9 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `EditorDecorationTest.kt`, `EmojiRecentsMigrationTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
 
 ### :keyboard-view
 
@@ -636,6 +637,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `DECAY` | const — `featherkey-language-momentum` |
 | `decode` | fn — `featherkey-gesture::score` |
 | `DecodeResult` | struct — `featherkey-core` |
+| `Decoration` | kotlin interface — `:ime-service` |
 | `DefaultImeStatus` | kotlin object — `:platform-services` |
 | `DefaultImeStatus.isDefault` | kotlin fun — `:platform-services` |
 | `DeviceDictionary` | kotlin class — `:platform-services` |
@@ -668,6 +670,13 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Direction::is_rtl` | method — `featherkey-layout-engine` |
 | `double_space_period` | fn — `featherkey-smart-typing` |
 | `EditError` | enum — `featherkey-editing::error` |
+| `EditorDecoration` | kotlin class — `:ime-service` |
+| `EditorDecoration.clearCorrection` | kotlin fun — `:ime-service` |
+| `EditorDecoration.clearInlinePrediction` | kotlin fun — `:ime-service` |
+| `EditorDecoration.resolve` | kotlin fun — `:ime-service` |
+| `EditorDecoration.setCorrectionUnderline` | kotlin fun — `:ime-service` |
+| `EditorDecoration.setInlinePrediction` | kotlin fun — `:ime-service` |
+| `EditorDecoration.setSwipeSpanActive` | kotlin fun — `:ime-service` |
 | `EditorInfoSensitivity` | kotlin object — `:platform-services` |
 | `EditorInfoSensitivity.isSensitive` | kotlin fun — `:platform-services` |
 | `EmojiCategory` | kotlin class — `:keyboard-view`; struct — `featherkey-emoji::catalog` |
