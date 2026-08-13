@@ -33,3 +33,8 @@ __pycache__/
 # Kotlin compiler daemon cache
 apps/android/.kotlin/
 .claude/
+
+# Agent scratch workspaces and git worktrees. Not ignoring this once let a
+# `git add -A` commit the worktree directories as gitlinks (submodule-style
+# entries pointing at commits no clone can resolve).
+.superpowers/

@@ -44,14 +44,23 @@ KERNEL_CRATE = "featherkey-kernel"
 # line limit on them measures the generator, not the engineer.
 KOTLIN_EXCLUDED_PARTS = ("build", "generated")
 
-# Files that predate the Kotlin size gate. Each is split by Task 8 (P0-A3);
-# the recorded size is a ratchet, not a permission — a grandfathered file that
-# GROWS is still a violation, and removing an entry here is the point.
-KOTLIN_GRANDFATHERED = {
-    "apps/android/keyboard-view/src/main/kotlin/com/featherkey/keyboard/KeyboardView.kt": 1290,
-    "apps/android/ime-service/src/main/kotlin/com/featherkey/ime/FeatherKeyImeService.kt": 1124,
-    "apps/android/settings-ui/src/main/kotlin/com/featherkey/settings/SettingsActivity.kt": 641,
-}
+# Files that predate the Kotlin size gate. The recorded size is a ratchet, not
+# a permission — a grandfathered file that GROWS is still a violation, and
+# removing an entry here is the point.
+#
+# EMPTY AS OF 2026-08-13: Task 8 (P0-A3) split all three originals below
+# MAX_FILE_LINES, so every entry was deleted rather than lowered — a file under
+# the cap is skipped before this dict is consulted, so an entry for it would be
+# dead weight that silently re-permits growth back to the old number.
+#
+#     KeyboardView.kt         1290 -> 430   (+ render/, 6 files)
+#     FeatherKeyImeService.kt 1124 -> 325   (+ input/, 8 files + Lexicons.kt)
+#     SettingsActivity.kt      641 -> 217   (+ sections/, 7 files)
+#
+# The dict is kept rather than deleted with its mechanism: the thirteen Phase 1
+# workstreams may legitimately need to grandfather something new, and the rule
+# above is the part worth not re-deriving.
+KOTLIN_GRANDFATHERED: dict[str, int] = {}
 
 # Substrings that must never appear in core-crate source: the Rust core is
 # Android-agnostic (SEDD §5.5 rule 2) so it stays host-testable and portable.
