@@ -1530,6 +1530,100 @@ cdylib (no NDK needed — it is the host target) and export
 
 **Full gate:** `ci-local.sh` → **ALL GATES PASSED**.
 
+### Task 5 (D4) — ✅ Complete and verified
+
+BDD first (8 new scenarios, `bdd_check` green at 28 feature files), then 6 Rust
+tests **seen to fail**, then data-only implementation. `cargo test -p
+featherkey-keymap` → 24 passed / 0 failed.
+
+**Scope changed mid-task at the user's request:** the Bitcoin sign ₿ was added to
+the `$` set. Placed **last** in the default order and asserted never to lead in
+any language — it is the one entry that is not a national currency, so it must
+not displace one someone types daily. Both properties are tested.
+
+**The design's warning about the Kotlin side held, and mattered.** Two structural
+facts made the "obvious" one-line widening wrong:
+
+1. Symbol keys are `Cell.Char`, not `Cell.Letter` — the long-press path was
+   typed to the latter throughout.
+2. Symbol keys **commit on ACTION_DOWN**. A character already inserted cannot be
+   replaced by a variant without deleting it again.
+
+So the four keys with variants defer their commit to release, exactly as letters
+do, and every other symbol keeps firing on touch.
+
+**Three decisions taken during implementation that the design had not settled:**
+
+- **A separate `pendingCharCell`, not a widened `gestureCell`.** The latter
+  drives the swipe machinery (trail, threshold, `onGesture`); a symbol must never
+  start a glide. Keeping them apart leaves the swipe path untouched.
+- **The variant commits through `onCharKey`, not `onAccentKey`.** `handleChar`
+  collapses a preceding space and clears the pending word; `handleAccent`
+  uppercases under shift and appends to the word buffer. Right for "é", wrong for
+  "€". Routing is by what was *held*, not what was picked.
+- **A second finger while a symbol is pending commits the first key**, mirroring
+  the letter branch. Without it, two-finger "$ then €" would have swallowed the
+  `$`, since every other cell commits on finger-down.
+
+**Full gate:** ALL GATES PASSED. No FFI signature change, so the committed
+bindings stayed valid without regeneration.
+
+**Device acceptance still owed** (user): long-press `$`/`-`/`'`/`"`; tap each
+normally and confirm it still inserts on release; tap `@` and confirm it still
+fires on press.
+
+### Tasks 6 & 7 (D5, D6) — ✅ Complete and verified
+
+**Task 6 — dictation disclosure.** Tests written first and **seen to fail** (25
+compile errors, `Unresolved reference 'dictationAction'`), then the gate, then
+the wiring. `:onboarding` 5 tests / 0 failures.
+
+The decision is a pure function so the property that matters is *tested*, not
+inspected: **disclosure precedes the permission request.** The test that encodes
+it asserts `SHOW_NOTICE` even when the microphone is already denied — reversing
+the two arms would still ask for consent, just after the system had already asked
+for the microphone, which is the exact "discover rather than decide" flow BR-21
+forbids. A fifth test is exhaustive over the input space: `START` never appears
+for an undisclosed user.
+
+**A second defect found and fixed in passing:** the onboarding learning switch's
+subtitle said "Off by default" while the switch defaults to **on**
+(`ConsentStore` defaults true; `OnboardingFlow` seeds the switch true). A false
+statement on the consent screen of a privacy-first keyboard, shown to every new
+user. Corrected.
+
+**Task 7 — the four off-switches.** 6 scenarios, 12 tests, 0 failures. Every
+"off" case asserts an **empty call log**, not a returned value: "asked the core
+and discarded the answer" is a different and worse behaviour that a result-based
+check cannot distinguish, and it is what a naive implementation would produce.
+Each is paired with an "on" case.
+
+**The gate built in Task 1 caught my own code**, twice over: `ConsentStep` hit 61
+lines after the new disclosure copy, failing both `fitness` and the tooling test.
+Split rather than grandfathered, as the design requires.
+
+### 🚨 The most important finding of the batch
+
+**Task 4's gate was silently skipping, and `ci-local.sh` said ALL GATES PASSED.**
+
+After Task 6's gate run I checked the ffi-bridge test XML rather than trusting
+the summary line, and found `tests="2" skipped="2"` — the native smoke test had
+not executed. Gradle had marked the task UP-TO-DATE and the stale XML from an
+earlier deliberately-skipped run stood in for it. Neither of that test's real
+inputs — the `FEATHERKEY_REQUIRE_NATIVE` flag, and whether a host library exists
+on disk *outside the Gradle tree* — is something Gradle tracks.
+
+So the check built specifically to stop a gate being silently absent was itself
+silently absent, in the same batch that created it, while reporting success.
+
+Fixed with `outputs.upToDateWhen { false }` on that task, and re-verified:
+`tests="2" skipped="0" failures="0"` inside a real `ci-local.sh` run.
+
+The transferable lesson, and the reason this is written at the top of its
+section: **a green summary line is not evidence that a test ran.** The evidence
+is the run count. Every "verified" claim in this document that rests on a gate
+was re-checked against its own output for this reason.
+
 ### Pass 1 — 🚧 Incomplete
 
 Audited against the design (the plan's own product is audited against the design,
