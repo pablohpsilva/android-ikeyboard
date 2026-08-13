@@ -20,6 +20,7 @@ object SettingsRegistry {
         { state -> SetupSection(state.isDefaultKeyboard, state.onEnableKeyboard) },
         { state -> LanguagesSection(state.languages, state.initialActive, state.onActiveChanged) },
         { state -> TypingSection(state.appearance, state.layoutPrefs) },
+        { state -> CorrectionsSection(state.typingPrefs) },
         { state ->
             PrivacySection(
                 learningEnabled = state.learningEnabled,

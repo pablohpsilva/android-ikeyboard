@@ -40,6 +40,8 @@ import com.featherkey.onboarding.ConsentStore
 import com.featherkey.platform.DeviceDictionary
 import com.featherkey.platform.EditorInfoSensitivity
 import com.featherkey.platform.KeyboardAppearancePrefs
+import com.featherkey.platform.TypingBehavior
+import com.featherkey.platform.TypingBehaviorPrefs
 import com.featherkey.platform.KeyboardLayoutChoice
 import com.featherkey.platform.KeyboardLayoutPrefs
 import com.featherkey.platform.KeystoreKeyProvider
@@ -78,6 +80,15 @@ class FeatherKeyImeService : InputMethodService() {
     private lateinit var langPrefs: LanguagePrefs
     /** Keyboard height / outlines / haptics prefs, re-read per field like languages. */
     private lateinit var appearancePrefs: KeyboardAppearancePrefs
+    private lateinit var typingPrefs: TypingBehaviorPrefs
+
+    /**
+     * The four BR-15 switches for the current field. Read on `onStartInput`
+     * like the appearance snapshot, so a change in settings takes effect on the
+     * next field rather than mid-word. Defaults to all-on, which is also the
+     * value an upgrading user gets until they touch anything.
+     */
+    @Volatile internal var typing = TypingBehavior()
     /** The user's chosen Latin key arrangement (BR-68), re-read per field. */
     private lateinit var layoutPrefs: KeyboardLayoutPrefs
     /** The active languages currently loaded into the core (order = preference). */
@@ -123,6 +134,19 @@ class FeatherKeyImeService : InputMethodService() {
     /** The learning-consent toggle (BR-22); learning is off until opted in. */
     @Volatile internal var learningEnabled = false
 
+    /**
+     * Whether the user has seen and accepted the off-device dictation notice
+     * (BR-21, BR-22, BR-43). Mirrored from the DataStore flow exactly as
+     * [learningEnabled] is, because `startVoiceInput` is a synchronous touch
+     * handler and cannot suspend to read it.
+     *
+     * Default false, and the asynchronous mirror means it reads false for the
+     * first moments of a session. That fails SAFE: the worst case is the notice
+     * shown once more than strictly necessary, never dictation starting
+     * undisclosed.
+     */
+    @Volatile internal var dictationDisclosed = false
+
     // Coalesces multiple device-dictionary results that land within a frame into a
     // single strip refresh (each language answers separately; without this a
     // keystroke re-runs rankForStrip once per answering language).
@@ -132,6 +156,7 @@ class FeatherKeyImeService : InputMethodService() {
         super.onCreate()
         langPrefs = LanguagePrefs(this)
         appearancePrefs = KeyboardAppearancePrefs(this)
+        typingPrefs = TypingBehaviorPrefs(this)
         layoutPrefs = KeyboardLayoutPrefs(this)
         currentTags = langPrefs.activeTags()
         // The device dictionary's async lookups refresh the strip on completion.
@@ -141,8 +166,12 @@ class FeatherKeyImeService : InputMethodService() {
         }
         deviceDict.setLanguages(currentTags)
         loadVocab(currentTags)
-        ConsentStore(applicationContext).learningEnabled
+        val consent = ConsentStore(applicationContext)
+        consent.learningEnabled
             .onEach { learningEnabled = it }
+            .launchIn(ioScope)
+        consent.dictationDisclosed
+            .onEach { dictationDisclosed = it }
             .launchIn(ioScope)
         // Open the native bridge off the main thread. Provisioning the keystore
         // key, parsing the lexicon word lists and building the core's FSTs together
@@ -219,6 +248,7 @@ class FeatherKeyImeService : InputMethodService() {
      * pattern [applyLanguages] uses.
      */
     private fun applyAppearance() {
+        typing = typingPrefs.snapshot()
         val a = appearancePrefs.snapshot()
         keyboard?.applyAppearance(
             heightScale = a.height.scale,

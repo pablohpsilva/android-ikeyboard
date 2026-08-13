@@ -57,6 +57,7 @@ import com.featherkey.platform.DefaultImeStatus
 import com.featherkey.platform.KeyboardAppearancePrefs
 import com.featherkey.platform.KeyboardLanguage
 import com.featherkey.platform.KeyboardLayoutPrefs
+import com.featherkey.platform.TypingBehaviorPrefs
 import com.featherkey.platform.LanguageCatalog
 import com.featherkey.platform.LanguagePrefs
 import com.featherkey.settings.sections.SettingsRegistry
@@ -79,6 +80,7 @@ class SettingsActivity : ComponentActivity() {
         val langPrefs = LanguagePrefs(applicationContext)
         val appearance = KeyboardAppearancePrefs(applicationContext)
         val layoutPrefs = KeyboardLayoutPrefs(applicationContext)
+        val typingPrefs = TypingBehaviorPrefs(applicationContext)
         val languages = LanguageCatalog.all(applicationContext)
         setContent {
             FeatherKeyTheme {
@@ -111,6 +113,7 @@ class SettingsActivity : ComponentActivity() {
                             onLearningChanged = { scope.launch { consent.setLearningEnabled(it) } },
                             appearance = appearance,
                             layoutPrefs = layoutPrefs,
+                            typingPrefs = typingPrefs,
                             hasLearnedData = hasLearnedData(),
                             onClearLearned = { clearLearnedData() },
                         )
@@ -175,6 +178,7 @@ private fun SettingsScreen(
     onLearningChanged: (Boolean) -> Unit,
     appearance: KeyboardAppearancePrefs,
     layoutPrefs: KeyboardLayoutPrefs,
+    typingPrefs: TypingBehaviorPrefs,
     hasLearnedData: Boolean,
     onClearLearned: () -> Unit,
 ) {
@@ -191,6 +195,7 @@ private fun SettingsScreen(
         onActiveChanged = onActiveChanged,
         appearance = appearance,
         layoutPrefs = layoutPrefs,
+        typingPrefs = typingPrefs,
         learningEnabled = learningEnabled,
         onLearningChanged = onLearningChanged,
         hasLearnedData = hasLearnedData,

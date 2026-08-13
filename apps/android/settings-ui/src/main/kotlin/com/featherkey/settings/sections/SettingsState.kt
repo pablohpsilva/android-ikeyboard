@@ -3,6 +3,7 @@ package com.featherkey.settings.sections
 import com.featherkey.platform.KeyboardAppearancePrefs
 import com.featherkey.platform.KeyboardLanguage
 import com.featherkey.platform.KeyboardLayoutPrefs
+import com.featherkey.platform.TypingBehaviorPrefs
 
 /**
  * Everything the settings sections read, and the callbacks they invoke.
@@ -27,6 +28,7 @@ data class SettingsState(
     // Typing (keyboard appearance)
     val appearance: KeyboardAppearancePrefs,
     val layoutPrefs: KeyboardLayoutPrefs,
+    val typingPrefs: TypingBehaviorPrefs,
     // Privacy & data
     val learningEnabled: Boolean,
     val onLearningChanged: (Boolean) -> Unit,

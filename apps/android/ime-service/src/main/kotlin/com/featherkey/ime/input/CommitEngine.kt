@@ -127,7 +127,9 @@ internal fun FeatherKeyImeService.boundary(ic: InputConnection) {
  */
 internal fun FeatherKeyImeService.maybeDoubleSpacePeriod(ic: InputConnection): Boolean {
     val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
-    val replacement = runCatching { bridge?.doubleSpacePeriod(before, " ") }.getOrNull() ?: return false
+    val replacement = periodShortcutIfEnabled(typing) {
+        runCatching { bridge?.doubleSpacePeriod(before, " ") }.getOrNull()
+    } ?: return false
     ic.deleteSurroundingText(1, 0) // drop the lone trailing space
     ic.commitText(replacement, 1)
     atomicSpan = 0
@@ -191,7 +193,12 @@ internal fun FeatherKeyImeService.precedingIsSentenceStart(ic: InputConnection, 
  * device dictionary, or a mixed-case token (guarded above); otherwise it
  * picks the momentum-weighted correction the core judges most likely.
  */
-internal fun FeatherKeyImeService.correctedWord(word: String): String? {
+internal fun FeatherKeyImeService.correctedWord(word: String): String? =
+    // BR-15: when auto-correction is off the lambda is never entered, so the
+    // core is not consulted at all — not consulted and the answer discarded.
+    correctIfEnabled(typing, word) { chooseCorrectionFor(it) }.takeIf { it != word }
+
+private fun FeatherKeyImeService.chooseCorrectionFor(word: String): String? {
     if (word != word.lowercase()) return null // don't mangle Caps/ALLCAPS
     // The device dictionary is the base for languages we bundle no list for.
     // Skipped in a sensitive field (the word would go to the spell checker).

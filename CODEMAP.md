@@ -90,11 +90,11 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:accessibility-adapter` | `com.featherkey.a11y` | 1 | 0 |
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 1 |
-| `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 19 | 9 |
+| `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 20 | 10 |
 | `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 13 | 5 |
-| `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
-| `:platform-services` | `com.featherkey.platform` | 11 | 6 |
-| `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 9 | 0 |
+| `:onboarding` | `com.featherkey.onboarding` | 4 | 1 |
+| `:platform-services` | `com.featherkey.platform` | 12 | 6 |
+| `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 10 | 0 |
 
 ## 3. Rust crates — public surface
 
@@ -468,8 +468,9 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `LearningHandler.kt` — *(no public declarations)*
 - `StripPresenter.kt` — *(no public declarations)*
 - `TouchHandler.kt` — *(no public declarations)*
+- `TypingGates.kt` — *(no public declarations)*
 - `VoiceInput.kt` — *(no public declarations)*
-- **Tests:** 9 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `EditorDecorationTest.kt`, `EmojiRecentsMigrationTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
+- **Tests:** 10 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `EditorDecorationTest.kt`, `EmojiRecentsMigrationTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingBehaviorTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
 
 ### :keyboard-view
 
@@ -493,7 +494,10 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 
 - **Path:** `apps/android/onboarding`
 - `ConsentScreen.kt` — fun `ConsentScreen`, `OnboardingFlow`
-- `ConsentStore.kt` — `class ConsentStore` — fun `ConsentStore.setLearningEnabled`, `ConsentStore.setOnboardingComplete` — val/var `ConsentStore.learningEnabled`, `ConsentStore.onboardingComplete`
+- `ConsentStore.kt` — `class ConsentStore` — fun `ConsentStore.setDictationDisclosed`, `ConsentStore.setLearningEnabled`, `ConsentStore.setOnboardingComplete` — val/var `ConsentStore.dictationDisclosed`, `ConsentStore.learningEnabled`, `ConsentStore.onboardingComplete`
+- `DictationGate.kt` — `enum class DictationAction` — fun `dictationAction`
+- `DictationNoticeActivity.kt` — `class DictationNoticeActivity` — fun `DictationNoticeActivity.onCreate`
+- **Tests:** 1 file(s) — `DictationConsentTest.kt`
 
 ### :platform-services
 
@@ -509,6 +513,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `LanguagePrefs.kt` — `class LanguagePrefs` — fun `LanguagePrefs.activeTags`, `LanguagePrefs.cyclePrimary`, `LanguagePrefs.setActiveTags`
 - `PhysicalKeyboardLayout.kt` — `object PhysicalKeyboardLayout` — fun `PhysicalKeyboardLayout.classify`, `PhysicalKeyboardLayout.detect`
 - `SessionPlan.kt` — `class SessionPlan` — fun `SessionPlan.of` — val/var `SessionPlan.close`, `SessionPlan.open`, `SessionPlan.order`
+- `TypingBehaviorPrefs.kt` — `class TypingBehavior`; `class TypingBehaviorPrefs` — fun `TypingBehaviorPrefs.autoCapitalize`, `TypingBehaviorPrefs.autoCorrect`, `TypingBehaviorPrefs.periodShortcut`, `TypingBehaviorPrefs.predictions`, `TypingBehaviorPrefs.setAutoCapitalize`, `TypingBehaviorPrefs.setAutoCorrect`, `TypingBehaviorPrefs.setPeriodShortcut`, `TypingBehaviorPrefs.setPredictions`, `TypingBehaviorPrefs.snapshot` — val/var `TypingBehavior.autoCapitalize`, `TypingBehavior.autoCorrect`, `TypingBehavior.periodShortcut`, `TypingBehavior.predictions`
 - **Tests:** 6 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`
 
 ### :settings-ui
@@ -516,11 +521,12 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Path:** `apps/android/settings-ui`
 - `SettingsActivity.kt` — `class SettingsActivity` — fun `SettingsActivity.onCreate`, `SettingsActivity.onResume`
 - `Theme.kt` — fun `FeatherKeyTheme`
+- `CorrectionsSection.kt` — *(no public declarations)*
 - `LanguagesSection.kt` — *(no public declarations)*
 - `PrivacySection.kt` — *(no public declarations)*
 - `SettingsComponents.kt` — *(no public declarations)*
 - `SettingsRegistry.kt` — `object SettingsRegistry` — val/var `SettingsRegistry.sections`
-- `SettingsState.kt` — `class SettingsState` — val/var `SettingsState.appearance`, `SettingsState.hasLearnedData`, `SettingsState.initialActive`, `SettingsState.isDefaultKeyboard`, `SettingsState.languages`, `SettingsState.layoutPrefs`, `SettingsState.learningEnabled`, `SettingsState.onActiveChanged`, `SettingsState.onClearLearned`, `SettingsState.onCleared`, `SettingsState.onEnableKeyboard`, `SettingsState.onLearningChanged`
+- `SettingsState.kt` — `class SettingsState` — val/var `SettingsState.appearance`, `SettingsState.hasLearnedData`, `SettingsState.initialActive`, `SettingsState.isDefaultKeyboard`, `SettingsState.languages`, `SettingsState.layoutPrefs`, `SettingsState.learningEnabled`, `SettingsState.onActiveChanged`, `SettingsState.onClearLearned`, `SettingsState.onCleared`, `SettingsState.onEnableKeyboard`, `SettingsState.onLearningChanged`, `SettingsState.typingPrefs`
 - `SetupSection.kt` — *(no public declarations)*
 - `TypingSection.kt` — *(no public declarations)*
 
@@ -535,6 +541,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `autocorrect.feature` | No-clobber autocorrect | 4 | BR-12, BR-18 |
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |
 | `diagnostics.feature` | Content-free diagnostics ring buffer | 4 | BR-21, BR-22, BR-60, BR-61 |
+| `dictation-disclosure.feature` | Dictation discloses that it leaves the device | 5 | BR-21, BR-22, BR-43 |
 | `dictionary.feature` | Per-language lexicon lookup | 4 | BR-10, BR-12 |
 | `editing.feature` | Cursor movement and text selection | 7 | BR-49 |
 | `emoji.feature` | Emoji catalog and recently-used emoji | 6 | BR-44 |
@@ -559,6 +566,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `smart-typing.feature` | Smart typing assistance | 12 | BR-48, BR-69 |
 | `tap-sequence.feature` | Reading a whole word from ambiguous taps | 4 | BR-5, BR-6 |
 | `touch-model.feature` | Adaptive tap-geometry learning | 2 | BR-7, BR-46 |
+| `typing-controls.feature` | Typing behaviours can be turned off | 6 | BR-15 |
 
 ## 6. Symbol index
 
@@ -616,8 +624,10 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Confidence::value` | method — `featherkey-kernel` |
 | `ConsentScreen` | kotlin fun — `:onboarding` |
 | `ConsentStore` | kotlin class — `:onboarding` |
+| `ConsentStore.dictationDisclosed` | kotlin val/var — `:onboarding` |
 | `ConsentStore.learningEnabled` | kotlin val/var — `:onboarding` |
 | `ConsentStore.onboardingComplete` | kotlin val/var — `:onboarding` |
+| `ConsentStore.setDictationDisclosed` | kotlin fun — `:onboarding` |
 | `ConsentStore.setLearningEnabled` | kotlin fun — `:onboarding` |
 | `ConsentStore.setOnboardingComplete` | kotlin fun — `:onboarding` |
 | `Context` | struct — `featherkey-context` |
@@ -682,6 +692,10 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `DialKey` | kotlin class — `:keyboard-view` |
 | `Dialpad` | kotlin object — `:keyboard-view` |
 | `Dialpad.ROWS` | kotlin val/var — `:keyboard-view` |
+| `DictationAction` | kotlin enum class — `:onboarding` |
+| `dictationAction` | kotlin fun — `:onboarding` |
+| `DictationNoticeActivity` | kotlin class — `:onboarding` |
+| `DictationNoticeActivity.onCreate` | kotlin fun — `:onboarding` |
 | `Dictionary` | struct — `featherkey-dictionary` |
 | `Dictionary::contains` | method — `featherkey-dictionary` |
 | `Dictionary::fold_prefix` | method — `featherkey-dictionary` |
@@ -1193,6 +1207,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `SettingsState.onClearLearned` | kotlin val/var — `:settings-ui` |
 | `SettingsState.onEnableKeyboard` | kotlin val/var — `:settings-ui` |
 | `SettingsState.onLearningChanged` | kotlin val/var — `:settings-ui` |
+| `SettingsState.typingPrefs` | kotlin val/var — `:settings-ui` |
 | `ShiftKey` | kotlin object — `:keyboard-view` |
 | `ShiftKey.afterAutoCaps` | kotlin fun — `:keyboard-view` |
 | `ShiftKey.afterLetter` | kotlin fun — `:keyboard-view` |
@@ -1254,6 +1269,21 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `TouchModelError` | enum — `featherkey-touch-model` |
 | `TouchPoint` | struct — `featherkey-kernel` |
 | `TouchPoint::new` | method — `featherkey-kernel` |
+| `TypingBehavior` | kotlin class — `:platform-services` |
+| `TypingBehavior.autoCapitalize` | kotlin val/var — `:platform-services` |
+| `TypingBehavior.autoCorrect` | kotlin val/var — `:platform-services` |
+| `TypingBehavior.periodShortcut` | kotlin val/var — `:platform-services` |
+| `TypingBehavior.predictions` | kotlin val/var — `:platform-services` |
+| `TypingBehaviorPrefs` | kotlin class — `:platform-services` |
+| `TypingBehaviorPrefs.autoCapitalize` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.autoCorrect` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.periodShortcut` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.predictions` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.setAutoCapitalize` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.setAutoCorrect` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.setPeriodShortcut` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.setPredictions` | kotlin fun — `:platform-services` |
+| `TypingBehaviorPrefs.snapshot` | kotlin fun — `:platform-services` |
 | `TypingContext` | struct — `featherkey-contracts` |
 | `TypingError` | enum — `featherkey-smart-typing` |
 | `UNK` | const — `featherkey-neural-lm::vocab` *(internal)* |

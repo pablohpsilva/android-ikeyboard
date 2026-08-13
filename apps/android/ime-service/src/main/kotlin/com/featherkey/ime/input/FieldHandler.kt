@@ -44,11 +44,17 @@ internal fun FeatherKeyImeService.applyFieldLayout() {
 internal fun FeatherKeyImeService.applyAutoCaps() {
     val kb = keyboard ?: return
     val ic = currentInputConnection ?: return
-    if (!AutoCaps.isCapitalizableTextField(editorInputType)) return kb.armShift(false)
-    if (ic.getCursorCapsMode(editorInputType) != 0) return kb.armShift(true)
+    // BR-15: with the switch off, shift is left alone and nothing below runs —
+    // including the editor's own caps-mode query.
+    kb.armShift(autoCapsIfEnabled(typing) { shouldCapitalize(ic) })
+}
+
+private fun FeatherKeyImeService.shouldCapitalize(ic: InputConnection): Boolean {
+    if (!AutoCaps.isCapitalizableTextField(editorInputType)) return false
+    if (ic.getCursorCapsMode(editorInputType) != 0) return true
     // Generous lookbehind so a trailing whitespace/newline run reads correctly.
     val before = ic.getTextBeforeCursor(GRAPHEME_LOOKBEHIND, 0)?.toString() ?: ""
-    kb.armShift(runCatching { bridge?.autoCapitalize(before) }.getOrNull() ?: false)
+    return runCatching { bridge?.autoCapitalize(before) }.getOrNull() ?: false
 }
 
 /** Push [tags] to the core (if changed) and reflect them on the space bar. */

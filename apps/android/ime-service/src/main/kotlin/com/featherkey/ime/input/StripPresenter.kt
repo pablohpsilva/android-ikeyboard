@@ -47,7 +47,14 @@ internal fun FeatherKeyImeService.updateSuggestions() {
  * rather than to a bundled per-language list, so [ensureBridgeReady] is called
  * first to close the cold-start window before the core has opened.
  */
-internal fun FeatherKeyImeService.rankForStrip(prefix: String): List<String> {
+internal fun FeatherKeyImeService.rankForStrip(prefix: String): List<String> =
+    // BR-15: predictions off means no completions AND no next-word predictions,
+    // and no device-dictionary lookup either — the whole block below is skipped
+    // rather than its result discarded. Swiped words are unaffected: they never
+    // pass through here (GestureHandler writes them straight to the strip).
+    completionsIfEnabled(typing) { rankedCompletions(prefix) }
+
+private fun FeatherKeyImeService.rankedCompletions(prefix: String): List<String> {
     ensureBridgeReady() // cold start: don't rank against a not-yet-open core (empty strip)
     val preceding = lastWord ?: ""
     // Device-dictionary completions (scripts we ship no list for) are gathered
