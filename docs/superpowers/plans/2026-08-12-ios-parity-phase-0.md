@@ -2050,3 +2050,62 @@ Evidence: measured with a brace-matching span count over
 Not yet verified: nothing in Task 8 has been executed. This pass audits the
 task's text, not its product. The task remains 🚧 until its own build,
 gate run and device smoke test are done.
+
+### Pass 9 — ⚠️ Done but unverified on hardware (Task 8 / P0-A3)
+
+Executed. `EditorDecoration` landed first (additive, 6 tests), then the three
+splits in parallel worktrees, then the grandfather retirement.
+
+| File | Before | After | Seams |
+|---|---|---|---|
+| `KeyboardView.kt` | 1290 | **430** | `render/` × 6 |
+| `FeatherKeyImeService.kt` | 1124 | **325** | `input/` × 8 + `Lexicons.kt` |
+| `SettingsActivity.kt` | 641 | **217** | `sections/` × 7 |
+
+`KOTLIN_GRANDFATHERED` is now **empty** — every entry deleted, not lowered,
+because a file under the cap is skipped before the dict is consulted.
+
+**Evidence:** `bash core/tools/ci-local.sh` → **ALL GATES PASSED**. Rust
+`772 passed, 0 failed` (unchanged — this task touches no Rust). Kotlin 310
+tests, 0 failures; `assembleDebug` succeeds. Coverage **97.03%** lines, a third
+independent measurement agreeing with the other two. `fitness/check.py` exit 0.
+`codemap.py --check` up to date.
+
+**The verbatim rule was verified mechanically, not by eye** — each moved
+function extracted from the pre-split file and diffed against the new one:
+37/37 identical for the IME service, 31/32 for the view (the exception,
+`drawEmojiPage`, gains a `with(painter)` receiver to reach the relocated
+`Paint`s; body unchanged), 4/4 for settings. Modulo indentation, visibility and
+receiver in every case.
+
+**Two gate checks were proven non-vacuous rather than assumed.**
+`EditorDecoration`'s tests were written alongside the implementation, so they
+never failed naturally — mutating `resolve()` fails 5 of 6, the survivor being
+the null case the mutation preserves. And the Kotlin file-size path was
+confirmed live by temporarily setting `MAX_FILE_LINES` to 400, which reports
+`KeyboardView.kt`.
+
+**A near-miss worth recording.** The first dispatch of all three splits used
+worktrees cut from **`origin/master`**, not the working branch — 20 commits
+stale. The settings split was unaffected (Phase 0 touched no `settings-ui`
+file) and stands; the IME split was discarded and redone; the view split was
+killed mid-flight. Had it finished it would have reintroduced `Accents.`,
+`EmojiData.` and `accentLangs` — all deleted in Phase 0 — and dropped the
+`emojiTab` clamp, silently reverting both Criticals from the whole-branch
+review. **It would have compiled, and no gate in this repo would have caught
+it.** The tell was an agent reporting that `refreshEmojiState` "does not
+exist", a symbol verified present an hour earlier. Re-dispatches carried an
+explicit base check (commit SHA plus a grep for a symbol that exists only on
+the right code, BLOCKED on mismatch), and every merged branch was checked with
+`git merge-base --is-ancestor`.
+
+**Why ⚠️ and not ✅:** nothing in the three splits has a unit test — the classes
+extend `InputMethodService`, `View` and `ComponentActivity`, and the project has
+neither Robolectric nor instrumented tests. The device smoke test in Step 7 is
+the only remaining check and **has not been run**. Until it passes, this task is
+verified by compiler, gate and mechanical diff only.
+
+**New follow-up raised by this task:** Kotlin function length is enforced by
+nothing (`check_function_lengths` is Rust-only), and the split left
+`handleGesture` at 59 lines and `boundary` at 57 against an unenforced ARCH §6
+limit of 60 — with Phase 1 due to add code to exactly those handlers.
