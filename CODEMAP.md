@@ -91,7 +91,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 0 |
 | `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 19 | 9 |
-| `:keyboard-view` | `com.featherkey.keyboard` | 7 | 5 |
+| `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 13 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
 | `:platform-services` | `com.featherkey.platform` | 11 | 6 |
 | `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 9 | 0 |
@@ -480,6 +480,12 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `KeyboardGeometry.kt` — `object KeyboardGeometry`; `class Rect4`; `class StripRects`; `class CellLayoutKey` — fun `KeyboardGeometry.contentTopPx`, `KeyboardGeometry.stripSubRects`, `KeyboardGeometry.totalHeightPx` — val/var `CellLayoutKey.affixKeys`, `CellLayoutKey.height`, `CellLayoutKey.keysVersion`, `CellLayoutKey.pageOrdinal`, `CellLayoutKey.width`
 - `KeyboardView.kt` — `class RenderKey`; `enum class FunctionKey`; `enum class InitialPage`; `class KeyboardView` — fun `KeyboardView.applyAppearance`, `KeyboardView.armShift`, `KeyboardView.consumeShift`, `KeyboardView.onAttachedToWindow`, `KeyboardView.onDetachedFromWindow`, `KeyboardView.onDraw`, `KeyboardView.onMeasure`, `KeyboardView.onTouchEvent`, `KeyboardView.resetPage` — val/var `KeyboardView.affixKeys`, `KeyboardView.capsLocked`, `KeyboardView.emojiCategories`, `KeyboardView.hapticsEnabled`, `KeyboardView.heightScale`, `KeyboardView.keyOutlines`, `KeyboardView.keys`, `KeyboardView.onAccentAlternates`, `KeyboardView.onAccentKey`, `KeyboardView.onCharKey`, `KeyboardView.onEmoji`, `KeyboardView.onFunctionKey`, `KeyboardView.onGesture`, `KeyboardView.onKeyTouch`, `KeyboardView.onSuggestion`, `KeyboardView.recents`, `KeyboardView.shiftMode`, `KeyboardView.shifted`, `KeyboardView.spaceHint`, `KeyboardView.suggestions`
 - `ShiftKey.kt` — `enum class ShiftMode`; `object ShiftKey` — fun `ShiftKey.afterAutoCaps`, `ShiftKey.afterLetter`, `ShiftKey.onTap` — val/var `ShiftKey.DOUBLE_TAP_MS`
+- `CellLayout.kt` — *(no public declarations)*
+- `EmojiPage.kt` — *(no public declarations)*
+- `KeyIcons.kt` — *(no public declarations)*
+- `KeyPainter.kt` — *(no public declarations)*
+- `Palette.kt` — *(no public declarations)*
+- `TouchDispatch.kt` — *(no public declarations)*
 - **Tests:** 5 file(s) — `AccentSessionTest.kt`, `DialpadTest.kt`, `KeyRepeatTest.kt`, `KeyboardGeometryTest.kt`, `ShiftKeyTest.kt`
 
 ### :onboarding
