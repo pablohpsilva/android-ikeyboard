@@ -1842,7 +1842,18 @@ Two hazards specific to this file, both already paid for once in Phase 0:
   wrapped in `runCatching` for exactly that reason (Critical 1). Keep the guard
   attached to the call when the call moves.
 
-`SettingsActivity` → `sections/` package, one file per section (`SetupSection.kt`, `LanguagesSection.kt`, `LearningSection.kt`) plus:
+`SettingsActivity` → `sections/` package, one file per section plus a registry.
+
+> **Corrected 2026-08-13 after execution.** This step named three sections
+> illustratively and got both facts wrong: the file contains **four** —
+> `SetupSection`, `LanguagesSection`, `TypingSection` (keyboard height, layout,
+> outlines, haptics) and `PrivacySection` ("Privacy & data") — and there is no
+> `LearningSection`; that was this plan's invention for what the code calls
+> `PrivacySection`. **Split by what the file contains, not by this list**, and
+> keep the code's own names. Shared helpers (`Section`, and the other small
+> composables the sections share) go in `sections/SettingsComponents.kt`.
+
+Plus:
 
 ```kotlin
 package com.featherkey.settings.sections
