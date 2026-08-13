@@ -91,10 +91,10 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 0 |
 | `:ime-service` | `com.featherkey.ime` | 10 | 9 |
-| `:keyboard-view` | `com.featherkey.keyboard` | 7 | 5 |
+| `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 13 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
 | `:platform-services` | `com.featherkey.platform` | 11 | 6 |
-| `:settings-ui` | `com.featherkey.settings` | 2 | 0 |
+| `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 9 | 0 |
 
 ## 3. Rust crates — public surface
 
@@ -471,6 +471,12 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `KeyboardGeometry.kt` — `object KeyboardGeometry`; `class Rect4`; `class StripRects`; `class CellLayoutKey` — fun `KeyboardGeometry.contentTopPx`, `KeyboardGeometry.stripSubRects`, `KeyboardGeometry.totalHeightPx` — val/var `CellLayoutKey.affixKeys`, `CellLayoutKey.height`, `CellLayoutKey.keysVersion`, `CellLayoutKey.pageOrdinal`, `CellLayoutKey.width`
 - `KeyboardView.kt` — `class RenderKey`; `enum class FunctionKey`; `enum class InitialPage`; `class KeyboardView` — fun `KeyboardView.applyAppearance`, `KeyboardView.armShift`, `KeyboardView.consumeShift`, `KeyboardView.onAttachedToWindow`, `KeyboardView.onDetachedFromWindow`, `KeyboardView.onDraw`, `KeyboardView.onMeasure`, `KeyboardView.onTouchEvent`, `KeyboardView.resetPage` — val/var `KeyboardView.affixKeys`, `KeyboardView.capsLocked`, `KeyboardView.emojiCategories`, `KeyboardView.hapticsEnabled`, `KeyboardView.heightScale`, `KeyboardView.keyOutlines`, `KeyboardView.keys`, `KeyboardView.onAccentAlternates`, `KeyboardView.onAccentKey`, `KeyboardView.onCharKey`, `KeyboardView.onEmoji`, `KeyboardView.onFunctionKey`, `KeyboardView.onGesture`, `KeyboardView.onKeyTouch`, `KeyboardView.onSuggestion`, `KeyboardView.recents`, `KeyboardView.shiftMode`, `KeyboardView.shifted`, `KeyboardView.spaceHint`, `KeyboardView.suggestions`
 - `ShiftKey.kt` — `enum class ShiftMode`; `object ShiftKey` — fun `ShiftKey.afterAutoCaps`, `ShiftKey.afterLetter`, `ShiftKey.onTap` — val/var `ShiftKey.DOUBLE_TAP_MS`
+- `CellLayout.kt` — *(no public declarations)*
+- `EmojiPage.kt` — *(no public declarations)*
+- `KeyIcons.kt` — *(no public declarations)*
+- `KeyPainter.kt` — *(no public declarations)*
+- `Palette.kt` — *(no public declarations)*
+- `TouchDispatch.kt` — *(no public declarations)*
 - **Tests:** 5 file(s) — `AccentSessionTest.kt`, `DialpadTest.kt`, `KeyRepeatTest.kt`, `KeyboardGeometryTest.kt`, `ShiftKeyTest.kt`
 
 ### :onboarding
@@ -500,6 +506,13 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Path:** `apps/android/settings-ui`
 - `SettingsActivity.kt` — `class SettingsActivity` — fun `SettingsActivity.onCreate`, `SettingsActivity.onResume`
 - `Theme.kt` — fun `FeatherKeyTheme`
+- `LanguagesSection.kt` — *(no public declarations)*
+- `PrivacySection.kt` — *(no public declarations)*
+- `SettingsComponents.kt` — *(no public declarations)*
+- `SettingsRegistry.kt` — `object SettingsRegistry` — val/var `SettingsRegistry.sections`
+- `SettingsState.kt` — `class SettingsState` — val/var `SettingsState.appearance`, `SettingsState.hasLearnedData`, `SettingsState.initialActive`, `SettingsState.isDefaultKeyboard`, `SettingsState.languages`, `SettingsState.layoutPrefs`, `SettingsState.learningEnabled`, `SettingsState.onActiveChanged`, `SettingsState.onClearLearned`, `SettingsState.onCleared`, `SettingsState.onEnableKeyboard`, `SettingsState.onLearningChanged`
+- `SetupSection.kt` — *(no public declarations)*
+- `TypingSection.kt` — *(no public declarations)*
 
 ## 5. BDD features (Gherkin)
 
@@ -1155,6 +1168,21 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `SettingsActivity` | kotlin class — `:settings-ui` |
 | `SettingsActivity.onCreate` | kotlin fun — `:settings-ui` |
 | `SettingsActivity.onResume` | kotlin fun — `:settings-ui` |
+| `SettingsRegistry` | kotlin object — `:settings-ui` |
+| `SettingsRegistry.sections` | kotlin val/var — `:settings-ui` |
+| `SettingsState` | kotlin class — `:settings-ui` |
+| `SettingsState.appearance` | kotlin val/var — `:settings-ui` |
+| `SettingsState.hasLearnedData` | kotlin val/var — `:settings-ui` |
+| `SettingsState.initialActive` | kotlin val/var — `:settings-ui` |
+| `SettingsState.isDefaultKeyboard` | kotlin val/var — `:settings-ui` |
+| `SettingsState.languages` | kotlin val/var — `:settings-ui` |
+| `SettingsState.layoutPrefs` | kotlin val/var — `:settings-ui` |
+| `SettingsState.learningEnabled` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onActiveChanged` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onCleared` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onClearLearned` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onEnableKeyboard` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onLearningChanged` | kotlin val/var — `:settings-ui` |
 | `ShiftKey` | kotlin object — `:keyboard-view` |
 | `ShiftKey.afterAutoCaps` | kotlin fun — `:keyboard-view` |
 | `ShiftKey.afterLetter` | kotlin fun — `:keyboard-view` |
