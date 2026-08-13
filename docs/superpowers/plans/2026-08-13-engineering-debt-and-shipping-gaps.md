@@ -21,8 +21,26 @@ these.
 - **≤ 500 lines per file, ≤ 60 lines per function.**
 - **The Rust core imports no Android/JNI types.**
 - **The FFI surface does not change.** No exported method added, no signature
-  altered — the committed UniFFI bindings cannot be regenerated offline (ADR-21),
-  so `bindings_check.py` must stay green without regeneration.
+  altered, so `bindings_check.py` stays green.
+
+  > **Correction, established during Task 3 (2026-08-13).** This constraint was
+  > written as "the committed UniFFI bindings cannot be regenerated offline
+  > (ADR-21)". That is **false today**, and was worth checking rather than
+  > inheriting. `python3 core/tools/bindings_check.py` regenerates them here,
+  > offline, in seconds — the `uniffi-bindgen-tool` crate split (`64ddafa`) is
+  > what made it possible. ADR-21 itself is about the `AutoCorrect` port
+  > carrying device hints; the "impossible offline" line was a situational note
+  > from July 2026 that outlived its situation, and it has been cited since as a
+  > reason to reject designs (e.g. "a new FFI method needs regenerated bindings,
+  > impossible offline").
+  >
+  > What *is* still true, and is the real cost: changing a **signature** moves
+  > the UniFFI checksums, so every ABI's `.so` must be rebuilt and the result
+  > re-tested on device — otherwise the checksum mismatch is swallowed by
+  > `runCatching` and the keyboard silently cannot type. A **doc-comment** change
+  > moves no checksum (verified in Task 3 by diffing every `checksum` line before
+  > and after: identical, and the file was byte-identical outside comments), so
+  > it needs regeneration but no rebuild.
 - **Never commit** `.so`/`.dylib`, keystores, or `local.properties`. `Cargo.lock`
   **is** committed.
 - **`CODEMAP.md` is generated** — never hand-edited. Regenerate with
@@ -1336,6 +1354,142 @@ always-on, which is today's behaviour.
 ## Audit log
 
 *(appended on every `/r-u-sure` run, per CLAUDE.md §1.1)*
+
+### Tasks 1 & 2 (D1) — ✅ Complete and verified
+
+**Task 1 — the gate.** Tests written first and run red:
+`AttributeError: module 'check' has no attribute 'kotlin_function_lengths'`,
+10 errors. Implemented; 12 of 13 passed, with only
+`test_the_repository_has_no_oversized_kotlin_function` failing — by design,
+since Task 2 is what turns it green.
+
+**The gate found two defects in itself, both now regression-tested.** The
+design's prototype table said 7 violations; the first real run said 8, with two
+entries that did not match:
+
+1. `FeatherKeyBridge.kt` reported a **191-line function** where the code has a
+   one-line interface method. Cause: an abstract member has *no* body, so
+   scanning forward for "the next `{`" latched onto the following declaration's
+   brace. Fixed by limiting the body search to the closing-paren line and the
+   next non-blank line — a Kotlin block body's `{` is always on one of those.
+2. `TouchDispatch.kt` reported 121 lines starting at line 34, which is
+   `fun stopBackspaceRepeat() = removeCallbacks(backspaceRunnable)` — an
+   *expression* body that should not be measured at all. Cause: counting a whole
+   line's parens treats `fun f() = g(x)` as balanced and returns a position past
+   the `=`. Fixed by making the parameter-list scan column-accurate.
+
+After both fixes the gate reports **exactly the design's seven**, at exactly the
+design's line counts. That agreement is the evidence the scanner is right — the
+prototype and the implementation are independent, and they now concur.
+
+Also added, unplanned: the violation message carries the start line, matching
+what the Rust rule already reported. Without it the offender list is unusable in
+a file with several functions.
+
+**Non-vacuous:** not demonstrated by a synthetic oversized function, because the
+gate rejected seven real ones on its first run — a stronger demonstration than
+the planted one the plan called for.
+
+**Task 2 — the splits.** All seven under the cap; `python3 tools/fitness/check.py`
+→ `all architectural rules pass`. Kotlin **310 tests, 0 failures, 0 skipped** —
+identical to the pre-task count. `ime-service` measured separately before and
+after the `GestureDecoder.decode` split (the only one of the seven with test
+coverage): **200 / 0** both times.
+
+**Verbatim-move verification** (the whole risk of the task) ran on all seven
+files. Residue, all individually accounted for:
+
+| File | Unaccounted | Every line explained by |
+|---|---:|---|
+| `CellLayout.kt` | 56 | locals → `g.field`; local `fun`s → `Grid` methods; comments → KDoc; `if (showsFunctionRow) run {` → early return |
+| `GestureDecoder.kt` | 15 | locals → `g.field` on the new `Gesture`; `val step = …` folded into the call site; comments → KDoc |
+| `TypingSection.kt` | 19 | 5 closing braces from reduced nesting; each `HeightOption`/`LayoutOption` two-line lambda → one-line `onPick(…)` |
+| `TouchDispatch.kt` | 8 | six `when` arms → dispatch calls; `return false` → `else -> false` |
+| `PrivacySection.kt` | 5 | two comment blocks → KDoc; `onClick = { confirmClear = true }` → `onClick = onClear` |
+| `KeyPainter.kt` | 5 | comment → KDoc; two guards inverted to early returns |
+| `LanguagesSection.kt` | 3 | local `update(…)` → `onUpdate(…)` parameter |
+
+Two residues were checked rather than assumed:
+
+- `KeyPainter`'s inverted guard: `!(gesturing && trail.size > 1)` ≡
+  `!gesturing || trail.size <= 1`. Confirmed by hand.
+- `CellLayout` now reads `stripBand` in two places where the original bound it
+  to a local once. Verified `internal val stripBand get() = stripHeight` is a
+  stable getter and nothing between the two reads mutates it, so the two reads
+  cannot disagree. Cell *order* in the output list is also unchanged: `newGrid`
+  emits no cells, so the strip still precedes the page rows.
+
+One deliberate non-change: `onTouchMove` keeps `val g = gestureCell ?: return true`
+with `g` unused, exactly as before. Tidying it would be a behaviour-neutral edit
+inside a verbatim-move commit, which is the one thing that commit must not
+contain.
+
+**Full gate:** `bash core/tools/ci-local.sh` → **ci-local: ALL GATES PASSED**
+(rustfmt · clippy ×2 · Rust tests · Kotlin tests · fitness · BDD · tooling tests ·
+CODEMAP freshness · lexicon order · bindings freshness · coverage ≥97 ·
+cargo-deny). `KOTLIN_GRANDFATHERED` still `{}`.
+
+### Task 3 (D2) — ✅ Complete and verified
+
+**Measured, not assumed.** Before: 97.03% line, 283 missed, 213 of them in
+`src/ffi/`. After: **99.22% line, 74 missed, 6 in `src/ffi/`.** The design
+predicted 99.26%; the 0.04 gap is the handful of lines listed below as
+knowingly unreachable. Floor ratcheted 97 → **99**, set from this run's
+measurement.
+
+**Non-vacuous, both directions:** `--fail-under-lines 100` → exit 1;
+`--fail-under-lines 99` → exit 0.
+
+**Four tests failed on first run. All four were my assumptions, not defects —
+and two of them found real documentation errors:**
+
+1. **`LanguagePack.words` was documented wrongly.** The comment said
+   "non-decreasing (sorted) order — see `Dictionary` contract". That is the
+   internal fst requirement, not the field's contract: `build_packs` sorts a
+   *copy* and takes each word's **frequency rank from its position in the
+   input**. A caller who helpfully pre-sorted alphabetically would silently
+   replace the frequency ranking with an alphabetical one and every suggestion
+   would be ordered by spelling. Comment rewritten; a test now pins the real
+   contract.
+2. **`observe_strip_pick` does not add to the learned vocabulary** (it feeds the
+   corrections cache and the neural re-ranker, neither FFI-readable), and
+   **`add_to_dictionary` whitelists against autocorrect** rather than adding a
+   completion. My first tests asserted the opposite of both. Rewritten to assert
+   what the methods actually promise — `add_to_dictionary` now via
+   `choose_correction`, which is its real observable effect (BR-13).
+3. `proper_case` returns `None` at a sentence start **by design** —
+   auto-capitalisation owns that position. Now pinned as a contract rather than
+   corrected as a bug.
+
+**Every gated method got a paired positive test.** A lone "nothing was learned"
+assertion passes just as happily when the learning path is broken outright; the
+pair is what gives either one meaning. That pairing is why finding (2) surfaced
+at all.
+
+**The bindings had to be regenerated** — a doc comment becomes KDoc in the
+generated Kotlin, so `bindings_check.py` went red. Before regenerating I
+verified the delta could not require an ABI rebuild: every `checksum` and
+`uniffi_contract_version` line is **identical** before and after, and the file
+is **byte-identical outside comments**. So the existing `.so` stays valid.
+(Given the recorded trap that fresh bindings + a stale `.so` passes every gate
+and looks like a regression, this was worth proving rather than assuming.)
+
+**A stale constraint corrected.** The plan's own Global Constraints said the
+bindings "cannot be regenerated offline (ADR-21)". False today —
+`bindings_check.py` regenerated them here in seconds; the `uniffi-bindgen-tool`
+crate split (`64ddafa`) is what made it possible, and ADR-21 is actually about
+the `AutoCorrect` port carrying device hints. The claim has been cited to reject
+designs ("a new FFI method needs regenerated bindings, impossible offline"), so
+it was worth killing. What *is* still true is recorded in its place: a signature
+change moves checksums and therefore needs every ABI rebuilt and re-tested on
+device.
+
+**Knowingly uncovered, counted not excluded:** `uniffi-bindgen-tool/main.rs`
+(3 lines — a `main()` calling `uniffi_bindgen_main()`), `ffi.rs`'s Mutex poison
+recovery (2), `decode.rs`'s `i32::MAX` saturation arms (3), `diagnostics.rs` (1).
+
+**Full gate:** `ci-local.sh` → **ALL GATES PASSED**. Rust tests 193 in
+featherkey-core alone (was 149).
 
 ### Pass 1 — 🚧 Incomplete
 

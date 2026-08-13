@@ -89,7 +89,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 |---|---|---|---|
 | `:accessibility-adapter` | `com.featherkey.a11y` | 1 | 0 |
 | `:app` | `com.featherkey.app` | 1 | 0 |
-| `:ffi-bridge` | `com.featherkey.ffi` | 1 | 0 |
+| `:ffi-bridge` | `com.featherkey.ffi` | 1 | 1 |
 | `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 19 | 9 |
 | `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 13 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
@@ -445,6 +445,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 
 - **Path:** `apps/android/ffi-bridge`
 - `FeatherKeyBridge.kt` — `class Language`; `class LayoutKeyDto`; `enum class LayoutPage`; `enum class LatinLayout`; `enum class AutocorrectOutcome`; `fun interface FieldSensitivity`; `class FeatherKeyBridge` — fun `FeatherKeyBridge.activeLanguages`, `FeatherKeyBridge.addToDictionary`, `FeatherKeyBridge.alternatesFor`, `FeatherKeyBridge.autoCapitalize`, `FeatherKeyBridge.chooseCorrection`, `FeatherKeyBridge.close`, `FeatherKeyBridge.collapsesPrecedingSpace`, `FeatherKeyBridge.decode`, `FeatherKeyBridge.doubleSpacePeriod`, `FeatherKeyBridge.emojiCategories`, `FeatherKeyBridge.emojiRecents`, `FeatherKeyBridge.importContext`, `FeatherKeyBridge.importEmojiRecents`, `FeatherKeyBridge.importFrequencies`, `FeatherKeyBridge.layoutKeys`, `FeatherKeyBridge.learnWord`, `FeatherKeyBridge.learnedFrequencies`, `FeatherKeyBridge.matchCase`, `FeatherKeyBridge.observeAutocorrectOutcome`, `FeatherKeyBridge.observeDeleteRetype`, `FeatherKeyBridge.observeLanguage`, `FeatherKeyBridge.observeProperNoun`, `FeatherKeyBridge.observeStripPick`, `FeatherKeyBridge.observeTap`, `FeatherKeyBridge.open`, `FeatherKeyBridge.persist`, `FeatherKeyBridge.precedingWordStartsSentence`, `FeatherKeyBridge.properCase`, `FeatherKeyBridge.rank`, `FeatherKeyBridge.rankSuggestions`, `FeatherKeyBridge.recordEmojiUse`, `FeatherKeyBridge.setActiveLanguages`, `FeatherKeyBridge.setLatinLayout`, `FeatherKeyBridge.setPage`, `FeatherKeyBridge.smartQuote`, `FeatherKeyBridge.suggest`, `FeatherKeyBridge.tapOffsets`, `FieldSensitivity.isSensitive` — val/var `LayoutKeyDto.height`, `LayoutKeyDto.label`, `LayoutKeyDto.width`, `LayoutKeyDto.x`, `LayoutKeyDto.y`
+- **Tests:** 1 file(s) — `NativeCoreSmokeTest.kt`
 
 ### :ime-service
 

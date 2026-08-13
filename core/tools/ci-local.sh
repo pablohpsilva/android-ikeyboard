@@ -36,6 +36,19 @@ step "tests"
 # in P0-F and the regenerated lock was never committed.
 run cargo test --workspace $UNIFFI_FEATURE --locked
 
+# The host-target cdylib that :ffi-bridge's NativeCoreSmokeTest loads. This is
+# the ONLY gate that checks the committed bindings against a BUILT library
+# rather than against the Rust source — the failure it catches (a checksum
+# mismatch, swallowed by runCatching, leaving a null bridge and a keyboard that
+# cannot type while every function key still works) has shipped twice.
+#
+# FEATHERKEY_REQUIRE_NATIVE turns that test's "skip when no library is present"
+# into a hard failure. Without it the test would quietly never run here, which
+# is the same as not having it.
+step "host native library (for the JVM <-> core smoke test)"
+run cargo build -p featherkey-core $UNIFFI_FEATURE
+export FEATHERKEY_REQUIRE_NATIVE=1
+
 step "Kotlin shell tests (apps/android)"
 gradle_test() {
     # A subshell rather than `env -C`: the latter is a GNU extension and this

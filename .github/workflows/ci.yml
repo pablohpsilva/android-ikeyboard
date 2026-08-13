@@ -210,8 +210,9 @@ jobs:
     name: Android shell — assemble & unit test
     runs-on: ubuntu-latest
     # The Kotlin/Android app lives under apps/android/. This job runs its unit
-    # tests + lint. (It does not build the native .so; that is a separate step
-    # requiring the NDK — see apps/android/ffi-bridge/build-jni.sh.)
+    # tests + lint. (It does not build the per-ABI Android .so; that is a
+    # separate step requiring the NDK — see apps/android/ffi-bridge/build-jni.sh.
+    # It DOES build the host-target cdylib, which needs no NDK: see below.)
     if: ${{ hashFiles('apps/android/gradlew') != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -219,6 +220,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      # :ffi-bridge's NativeCoreSmokeTest is the only check anywhere that
+      # compares the committed UniFFI bindings against a BUILT library rather
+      # than against the Rust source. bindings_check.py cannot see a checksum
+      # mismatch; that mismatch is swallowed by runCatching on device and leaves
+      # a keyboard that cannot type while every function key still works.
+      - name: Build the host native core (for the JVM <-> core smoke test)
+        working-directory: core
+        run: cargo build -p featherkey-core --features featherkey-core/uniffi
       - name: Assemble & test
         working-directory: apps/android
+        # Without this the smoke test SKIPS when no library is found, which
+        # would make the gate silently absent rather than merely optional.
+        env:
+          FEATHERKEY_REQUIRE_NATIVE: "1"
         run: ./gradlew testDebugUnitTest lint
