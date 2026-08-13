@@ -32,6 +32,18 @@ android {
         // explicit. It is empty when unset, which the test treats as "not
         // required" — hence isNullOrEmpty() there rather than a null check.
         it.environment("FEATHERKEY_REQUIRE_NATIVE", System.getenv("FEATHERKEY_REQUIRE_NATIVE") ?: "")
+
+        // ALWAYS re-run. Neither of this test's real inputs — the environment
+        // flag, and whether a host library exists on disk outside the Gradle
+        // tree — is something Gradle tracks, so it happily reports UP-TO-DATE
+        // and leaves the previous run's results in place.
+        //
+        // That is not a theoretical concern: it happened here. ci-local.sh
+        // reported ALL GATES PASSED while this task never executed and the
+        // stale XML from an earlier skipped run stood in for it — the gate
+        // against a silently-absent check, silently absent. Two tests, about a
+        // second; correctness is worth more than the second.
+        it.outputs.upToDateWhen { false }
     }
 }
 
