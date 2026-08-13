@@ -14,7 +14,17 @@ use crate::{DecodeResult, FeatherKeyError};
 #[derive(uniffi::Record)]
 pub struct LanguagePack {
     pub tag: String,
-    /// Words in non-decreasing (sorted) order — see `Dictionary` contract.
+    /// Words in **frequency order, most frequent first** — NOT alphabetical.
+    ///
+    /// `build_packs` records each word's rank from its position here and sorts
+    /// a *copy* for the fst, so this list does not need to be sorted and must
+    /// not be: a caller who helpfully sorts alphabetically before handing it
+    /// over silently replaces the frequency ranking with an alphabetical one,
+    /// and every suggestion is then ordered by spelling.
+    ///
+    /// (This comment previously said "non-decreasing (sorted) order", which
+    /// described the internal fst requirement rather than this field's
+    /// contract — it invited exactly the mistake above.)
     pub words: Vec<String>,
     /// Canonical-cased proper nouns for this language (BR-69). Unordered.
     pub proper: Vec<String>,

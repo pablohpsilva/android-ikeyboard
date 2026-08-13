@@ -479,3 +479,18 @@ mod keymap_parity_tests;
 /// BR-61). Also split into its own file for the same 500-line reason.
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod diagnostics_parity_tests;
+
+// D2: coverage for the exported surface itself. Before these, `ffi/decode.rs`
+// was at 0.00% and `src/ffi/` held 213 of the workspace's 283 uncovered lines —
+// most exported methods had no pure-Rust test at all, only on-device use. One
+// file per exported module, all split out for the same 500-line reason.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod correct_tests;
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod decode_tests;
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod layout_tests;
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod learn_tests;
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod types_tests;
