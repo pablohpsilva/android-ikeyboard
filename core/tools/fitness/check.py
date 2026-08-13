@@ -10,11 +10,13 @@ Rules enforced (ARCH §6):
   1. No source file exceeds MAX_FILE_LINES lines — now Rust *and* Kotlin
      (apps/android reached 1290-line files precisely because this used to glob
      core/crates/**/*.rs and nothing else).
-  2. No function exceeds MAX_FN_LINES lines — Rust only. The brace-counting
-     heuristic in `check_function_lengths` relies on `_strip_noncode`'s
-     Rust-specific literal/comment stripping; Kotlin's string templates
-     (`"${expr}"`) and different comment conventions would need a separate
-     scanner, so Kotlin function length is not gated yet.
+  2. No function exceeds MAX_FN_LINES lines — Rust *and* Kotlin. Kotlin needed
+     its own scanner (`kotlin_function_lengths`) because `_strip_noncode` does
+     not understand string templates (`"${expr}"`), and because `fun` is also
+     the head of `fun interface`, which is a type. One construct remains
+     deliberately ungated: an EXPRESSION-bodied Kotlin function (`fun f() = e`)
+     — finding where such a body ends needs a parser, and only a block body can
+     grow into a god-function. See `kotlin_function_lengths`.
   3. Core Rust crates import no Android/JNI types (host-testable core, §5.5 r2).
   4. The crate dependency graph is acyclic and `kernel` depends on nothing
      (§5.5 r4).
@@ -167,6 +169,148 @@ def check_function_lengths(v: Violations) -> None:
             i += 1
 
 
+_KT_TRIPLE = re.compile(r'""".*?"""')
+_KT_TEMPLATE = re.compile(r"\$\{[^}]*\}")
+
+# `fun` as a declaration keyword, but never Kotlin's `fun interface` (SAM
+# conversion), which is a TYPE, not a function — counted as one it reads as a
+# 192-line function in FeatherKeyBridge.kt.
+_KT_FUN = re.compile(r"\bfun\s+(?!interface\b)")
+
+
+def _strip_kotlin(line: str) -> str:
+    """The Kotlin counterpart of `_strip_noncode`.
+
+    Ordering matters: `${…}` is blanked BEFORE string literals, because the
+    template lives inside a string and blanking the string first would leave the
+    template's braces stranded as apparent code. Single-line only, like its Rust
+    sibling; a raw string spanning lines with an unbalanced brace would defeat
+    it, and there is none in this codebase.
+    """
+    line = _KT_TRIPLE.sub("_", line)
+    line = _KT_TEMPLATE.sub("_", line)
+    line = _CHAR_LIT.sub("_", line)
+    line = _STR_LIT.sub("_", line)
+    line = _BLOCK_COMMENT.sub("", line)
+    idx = line.find("//")
+    return line[:idx] if idx != -1 else line
+
+
+def _kt_skip_params(lines: list[str], i: int, col: int) -> tuple[int, int] | None:
+    """Position just past the parameter list opened at or after `(i, col)`.
+
+    Column-accurate rather than line-accurate on purpose. Counting a whole
+    line's parens instead reads `fun f() = g(x)` as balanced and loses track of
+    where the parameter list actually ended — which then loses the `=` and
+    mis-reads an expression body as a block.
+    """
+    depth, opened = 0, False
+    while i < len(lines):
+        line = lines[i]
+        while col < len(line):
+            ch = line[col]
+            if ch == "(":
+                depth += 1
+                opened = True
+            elif ch == ")":
+                depth -= 1
+                if opened and depth <= 0:
+                    return i, col + 1
+            col += 1
+        i, col = i + 1, 0
+    return None
+
+
+def _kt_body_start(lines: list[str], i: int, col: int) -> int | None:
+    """Index of the line opening a block body, or None if there is no block body.
+
+    Scans from just AFTER the parameter list's closing paren, so a default
+    argument's `=` cannot be mistaken for the `=` of an expression body — that
+    mistake would silently un-gate every function with a defaulted parameter.
+
+    Only the closing-paren line and the next non-blank line are considered. A
+    Kotlin block body's `{` is on one of those two, always. Scanning further is
+    what makes an ABSTRACT member (`fun isSensitive(): Boolean`, no body at all)
+    latch onto the next declaration's brace and swallow the rest of the file —
+    observed here as a 191-line "function" in FeatherKeyBridge.kt, which is in
+    fact a one-line interface method.
+    """
+    checked = 0
+    while i < len(lines) and checked < 2:
+        tail = lines[i][col:]
+        col = 0
+        if tail.strip():
+            checked += 1
+            brace, eq = tail.find("{"), tail.find("=")
+            if brace != -1 and (eq == -1 or brace < eq):
+                return i
+            if eq != -1:
+                return None            # expression body
+            if checked == 2:
+                return None            # no body: abstract or interface member
+        i += 1
+    return None
+
+
+def _kt_match_brace(lines: list[str], i: int) -> int:
+    """Index of the line closing the brace opened on line `i`."""
+    depth, seen = 0, False
+    while i < len(lines):
+        depth += lines[i].count("{") - lines[i].count("}")
+        if "{" in lines[i]:
+            seen = True
+        if seen and depth <= 0:
+            return i
+        i += 1
+    return len(lines) - 1
+
+
+def kotlin_functions(raw: list[str]) -> list[tuple[int, int]]:
+    """`(start_line, length)` for every BLOCK-bodied Kotlin function in `raw`,
+    `start_line` being 1-indexed. See `kotlin_function_lengths` for what is and
+    is not measured."""
+    lines = [_strip_kotlin(ln) for ln in raw]
+    out: list[tuple[int, int]] = []
+    i = 0
+    while i < len(lines):
+        m = _KT_FUN.search(lines[i])
+        if not m:
+            i += 1
+            continue
+        start = i
+        params = _kt_skip_params(lines, i, m.end())
+        body = _kt_body_start(lines, *params) if params else None
+        if body is None:
+            i += 1
+            continue
+        close = _kt_match_brace(lines, body)
+        out.append((start + 1, close - start + 1))
+        i = close + 1
+    return out
+
+
+def kotlin_function_lengths(raw: list[str]) -> list[int]:
+    """Length in lines of every BLOCK-bodied Kotlin function in `raw`.
+
+    Expression-bodied functions (`fun f() = expr`) are deliberately NOT measured.
+    Only a block can grow into a god-function, and deciding where an expression
+    body ends needs a parser rather than a brace count. Stating the exclusion
+    here is the point: an ungated construct nobody wrote down is an ungated
+    construct everybody starts using.
+    """
+    return [length for _, length in kotlin_functions(raw)]
+
+
+def check_kotlin_function_lengths(v: Violations) -> None:
+    for f in kotlin_sources():
+        raw = f.read_text(encoding="utf-8").splitlines()
+        for start, length in kotlin_functions(raw):
+            if length > MAX_FN_LINES:
+                v.add("kt-fn-length", f.relative_to(REPO.parent).as_posix(),
+                      f"function starting line {start} is {length} lines "
+                      f"> {MAX_FN_LINES}")
+
+
 def check_no_android_in_core(v: Violations) -> None:
     for f in rust_files():
         text = f.read_text(encoding="utf-8")
@@ -301,6 +445,7 @@ def main() -> int:
     v = Violations()
     check_file_sizes(v)
     check_function_lengths(v)
+    check_kotlin_function_lengths(v)
     check_no_android_in_core(v)
     check_dependency_dag(v)
     check_layered_dependencies(v)
