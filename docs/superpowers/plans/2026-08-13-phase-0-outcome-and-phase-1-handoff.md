@@ -35,11 +35,44 @@ no per-task review could have found; both are fixed (§3).
 
 ---
 
-## 2. Device-acceptance list — verify these on hardware
+## 2. Device-acceptance list — ✅ PASSED 2026-08-13
 
 **Nothing in this list is covered by any automated test**, because they are Kotlin paths behind
 an FFI no JVM test can reach (§5, item 3). The compiler and human reading are the only checks
 they have had.
+
+**Result: passed on a Samsung SM-A166B (`RZCY51D0T1K`), user verdict "apparently everything
+works", corroborated by a 12 MB logcat capture of the session:**
+
+| Signal | Count |
+|---|---|
+| Touch events delivered to the IME (pid 3700) | **182** |
+| `FATAL EXCEPTION` / ANR / process death / IME restart | **0** |
+| UniFFI checksum-mismatch or bridge failure | **0** |
+| `IndexOutOfBounds` attributable to our pid (the Critical 2 crash) | **0** |
+| `Displayed …SettingsActivity` (the split settings screen) | +238 ms |
+| Bytes persisted by the IME process | 676 KB |
+
+The same pid survived the whole session, so there was no crash-and-silently-recover.
+
+**One open perf observation, not a defect:** two long main-thread frames, 927 ms and 784 ms,
+1.2 s apart at 11:58:38.8 / 11:58:40.0 — at the *end* of a dense typing burst, not at cold
+start (process up at 11:58:03, first touch 11:58:04). No further jank appeared across the
+remaining ~84 touches, so it is a one-off pair rather than a per-interaction cost. Candidate
+causes: a persistence flush, or an emoji-page open plus tab switch (`refreshEmojiState` pulls
+the whole catalog across the FFI). The app logs nothing of its own, so the log cannot decide
+between them. Worth instrumenting before W-series work lands in those paths.
+
+**Two red herrings, recorded so they are not re-investigated:** the three `IndexOutOfBounds`
+in the capture are Samsung's widget `AttributeParser` (pid 2300), and the
+`AndroidRuntimeException: Activity could not be started …SettingsActivity` is Samsung's
+speculative pre-launch (`doActiveLaunch`) against a force-stopped package — the real launch
+succeeded 62 ms later.
+
+**Install note:** the debug APK cannot be installed over the release build (signature
+mismatch), and uninstalling would wipe the learned dictionary and emoji recents — destroying
+the evidence item 5 exists to check. Build a **release** APK (`:app:assembleRelease`, signed
+from `apps/android/keystore.properties`) and `adb install -r` it.
 
 1. **Typing basics** — auto-capitalisation, double-space-period, smart quotes still behave.
 2. **Auto-caps in a `TYPE_TEXT_FLAG_CAP_WORDS` field.** This had a passing unit test before
@@ -116,8 +149,8 @@ the timing.
    and W8 have their seam. `KOTLIN_GRANDFATHERED` is now **empty** — entries deleted rather than
    lowered, since a file under the cap never consults the dict.
 
-   **Still owed on this item: the device smoke test.** None of the three splits has a unit test
-   (§5 item 3), so a hardware pass is the only remaining check — it is item 7 in §2.
+   **Device smoke test: ✅ PASSED 2026-08-13** — see §2 for the evidence. 182 touch events,
+   zero crashes, zero bridge failures, zero `IndexOutOfBounds` from our process.
 2. **Close the FFI coverage gap.** `ffi/decode.rs` and `ffi/layout.rs` were at 0%,
    `ffi/learn.rs` 9.91%, when the FFI surface was first measured. Ratchet toward 99 as it
    closes. Do not reach a number by excluding files.
