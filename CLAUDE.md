@@ -183,6 +183,55 @@ bash core/tools/ci-local.sh   # the exact CI gate sequence, locally
 
 ---
 
+## 3.1 On-device claims need on-device evidence — of the right thing
+
+Green gates prove the code compiles and the pure logic holds. They prove
+*nothing* about whether the keyboard works on a phone. Three separate times a
+keyboard fix was reported as verified on evidence that could not support it, and
+the user found each failure in seconds by typing:
+
+| What was offered as proof | Why it proved nothing |
+|---|---|
+| A screenshot of the keyboard | Shows it *rendered*. Says nothing about the input path — a tap handler that deadlocks looks identical. |
+| `mInputShown=true` | Says *a* keyboard appeared. When FeatherKey failed, Android silently fell back to the AOSP keyboard and this went green **against a different IME**. |
+| "I couldn't reproduce it" | Not the same as "it works". |
+
+**The rules, in order of how often they were broken:**
+
+1. **Assert the IME's identity, always.** Every device check must confirm
+   `mCurImeId` is FeatherKey. Android swaps in a fallback keyboard the moment
+   ours fails, so any check that does not name the IME can go green on the
+   wrong one. This is the single highest-value assertion here.
+2. **Exercise the behaviour, don't photograph it.** Tap keys and assert the
+   focused field changed. Rendering and input are different systems; the bugs
+   in this repo have been in the second.
+3. **Run the script, don't hand-roll the check.**
+   `bash apps/android/tools/verify-on-device.sh` does 1 and 2 and exits
+   non-zero. A device fix is not "done" until it passes.
+4. **A/B against `master` before blaming (or clearing) your code.** A wedged
+   IME manager fails identically for every build. An A/B without the control
+   arm is worthless — one was used here to "prove" a culprit that was innocent.
+5. **Never claim a device fix works from the build alone.** If the script did
+   not run, say "unverified on device" and mean it.
+
+**Device handling, learned the hard way:**
+
+- `adb install -r` over the *currently selected* IME makes Android drop the
+  selection — re-select afterwards, and never read "keyboard gone" as a crash
+  before checking `default_input_method`.
+- **Do not `am force-stop` the selected IME.** On a Pixel 8 Pro / Android 17 it
+  wedges the input-method manager so it never binds again until reboot.
+- Toggling `navigation_mode` via `cmd overlay` wedges it the same way.
+- Reboots are the only reliable recovery, and they are the user's device and
+  the user's call — ask, don't repeat them.
+
+**Never put a `ContentResolver` call (e.g. `Settings.Secure`) on any synchronous
+IME path** — the view's layout pass or `InputMethodService.onCreate`. system_server
+is already waiting on the IME there; the query deadlocks and the keyboard never
+appears, with no crash and nothing in the log. Read it from a posted message.
+
+---
+
 ## 4. SOLID, DRY, KISS — by design, not by review
 
 These are properties of the design, so they are decided in phase 1. The gate in
