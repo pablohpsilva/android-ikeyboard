@@ -367,12 +367,19 @@ class KeyboardView @JvmOverloads constructor(
      * `return super.onTouchEvent(event)`, `handleTouch` returns false and the
      * call is made here instead.
      *
-     * That is equivalent ONLY while this view is non-clickable, which makes
-     * `super.onTouchEvent` return false — the value the original returned
-     * outright on its emoji-page path. Nothing sets isClickable/isFocusable
-     * today (the view is constructed bare, in FeatherKeyImeService), so the
-     * behaviour matches. Making this view clickable would silently change what
-     * an unhandled emoji-page touch reports, and no test would catch it.
+     * The path that reaches it is the `when` fall-through on a standard page —
+     * an actionMasked matching none of DOWN / POINTER_DOWN / MOVE / POINTER_UP
+     * / UP / CANCEL (ACTION_OUTSIDE, hover and button events). Not the emoji
+     * page: `onEmojiTouch` returns true on both of its returns, so that branch
+     * short-circuits at `if (handleTouch(event)) return true` and never gets
+     * here.
+     *
+     * The split is equivalent ONLY while this view is non-clickable, which
+     * makes `super.onTouchEvent` return false — what the original returned on
+     * that fall-through. Nothing sets isClickable/isFocusable today (the view
+     * is constructed bare, in FeatherKeyImeService), so the behaviour matches.
+     * Making this view clickable would silently change what an unhandled
+     * action type on a standard page reports, and no test would catch it.
      */
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (handleTouch(event)) return true
