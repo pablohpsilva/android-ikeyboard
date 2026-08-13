@@ -1763,18 +1763,78 @@ Expected: PASS, 6 tests.
 
 - [ ] **Step 5: Split `FeatherKeyImeService.kt` (1124 lines)**
 
-Extract into `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/input/`, moving methods verbatim:
+> **Revised 2026-08-13, before dispatch.** The four handlers this step originally
+> named extract **263 lines** (measured, not estimated: GestureHandler 135,
+> LearningHandler 51, FieldHandler 42, TouchHandler 35). That leaves the service
+> at **861 lines — still 361 over `MAX_FILE_LINES`**, so the original step could
+> only *lower* the grandfathered ceiling, never remove it, and Phase 1 would
+> inherit a file it still cannot safely share. The step below extracts the four
+> seams the original missed, the largest of which is the text-commit engine —
+> which is also precisely where W8's correction underline has to land.
 
-- `GestureHandler.kt` — `handleGesture`, `swipedWordIsSpaced`, `shiftedCenters`, `spaceHint`
-- `LearningHandler.kt` — `learnWord`, `observeGate`, `emitOutcome`, `clearCorrectionLookback`
-- `FieldHandler.kt` — `applyFieldLayout`, `applyAutoCaps`, `applyLanguages`, `loadVocab`, `ensureVocabReady`
-- `TouchHandler.kt` — `handleTouch`, `chooseKey`, `renderKeys`
+Extract into `apps/android/ime-service/src/main/kotlin/com/featherkey/ime/input/`, moving methods verbatim. Every symbol named here was verified present in the file before this step was written:
 
-Each becomes a class taking the service's collaborators as constructor parameters. `FeatherKeyImeService` keeps only the `InputMethodService` lifecycle overrides and delegates. **Move code; change none of it.**
+| File | Methods | ~lines |
+|---|---|---|
+| `GestureHandler.kt` | `handleGesture`, `swipedWordIsSpaced`, `shiftedCenters`, `spaceHint` | 135 |
+| `CommitEngine.kt` | `boundary`, `maybeDoubleSpacePeriod`, `accentUpgrade`, `properCase`, `precedingIsSentenceStart`, `correctedWord`, `backspace`, `flushWord`, `commitSuggestion` | ~280 |
+| `KeyHandler.kt` | `handleFunction`, `handleChar`, `handleEmoji`, `refreshEmojiState` | ~80 |
+| `TouchHandler.kt` | `handleTouch`, `chooseKey`, `renderKeys`, `handleAccent`, `observeTap` | ~90 |
+| `StripPresenter.kt` | `updateSuggestions`, `rankForStrip`, `accentVariants` | ~65 |
+| `LearningHandler.kt` | `learnWord`, `observeGate`, `emitOutcome`, `clearCorrectionLookback` | 51 |
+| `VoiceInput.kt` | `startVoiceInput`, `voiceListener`, `openKeyboardPreferences` | ~50 |
+| `FieldHandler.kt` | `applyFieldLayout`, `applyAutoCaps`, `applyLanguages`, `loadVocab`, `ensureVocabReady` | 42 |
+
+Also move the top-level `object Lexicons` (currently at the foot of the file) to its own `Lexicons.kt`. `FeatherKeyImeService` keeps the `InputMethodService` lifecycle overrides, the service-owned state, and delegation — it should land near 350–400 lines.
+
+**The mechanism is the implementer's choice per seam, subject to one hard rule.**
+Two are available, and neither is universally right:
+
+- **`internal` extension functions on the service**, in a separate file in the
+  same package. The moved body is byte-identical; the only change is `private`
+  → `internal` on the members it reaches. Prefer this where a handler reads and
+  writes a lot of service state (`CommitEngine`, `KeyHandler`, `TouchHandler`,
+  `StripPresenter`), because the diff stays reviewable line-by-line.
+- **A class taking its collaborators as constructor parameters.** Prefer this
+  where the handler owns its state outright (`VoiceInput` owns `recognizer`;
+  `Lexicons` is already standalone).
+
+**The hard rule: the moved code must be identical to the code removed, modulo
+the receiver and visibility change.** No renaming, no reordering, no "while I'm
+here" cleanup, no signature changes. This refactor has no test behind it (see
+the warning at the top of this task), so a reviewer's only real check is
+diffing moved-out against moved-in. Any edit that defeats that check costs more
+than it saves — if a genuine improvement suggests itself, note it in the report
+for a follow-up rather than folding it in.
+
+**Do not edit `core/tools/fitness/check.py`.** All three splits would collide in
+`KOTLIN_GRANDFATHERED`; the controller updates that file once, after the splits
+land (Step 8a).
 
 - [ ] **Step 6: Split `KeyboardView.kt` (1290 lines) and `SettingsActivity.kt` (641 lines)**
 
-`KeyboardView` → `render/` package: `CellLayout.kt` (`layoutCells`, `buildCells`, `charRow`, `lastRow`, `rowStart`, `rf`), `KeyPainter.kt` (drawing), `TouchDispatch.kt` (pointer handling, `onShiftTap`, backspace repeat, accent session). The `KeyboardView` class keeps the `View` contract and delegates.
+`KeyboardView` → `render/` package. The same hard rule as Step 5 applies: move code, change none of it, and leave `check.py` alone.
+
+| File | Contents | ~lines |
+|---|---|---|
+| `CellLayout.kt` | `layoutCells`, `buildCells`, `charRow`, `lastRow`, `rowStart`, `rf` | ~160 |
+| `KeyPainter.kt` | `onDraw`'s body, `keyBg`, `drawTextKey`, `drawDialKey`, `drawAccentPopup`, `drawSpecial`, and the paints they own | ~180 |
+| `KeyIcons.kt` | `drawIcon`, `drawShift`, `drawBackspace`, `drawReturn`, `drawGlobe`, `drawMic` | ~63 |
+| `TouchDispatch.kt` | `onTouchEvent`'s body, `finalizeGestureOrTap`, `nearestCell`, `distanceToRect`, `resetGesture`, `startAccentMode`, `accentPopupRect`, `updateAccentSelection`, `resetAccent`, `onShiftTap`, backspace repeat | ~200 |
+| `EmojiPage.kt` | `EmojiLayout`, `emojiList`, `emojiTabGlyph`, `emojiLayout`, `drawEmojiPage`, `onEmojiTouch`, `onEmojiTap`, and the `emoji*` scroll state | ~180 |
+| `Palette.kt` | the `Palette` class and theme resolution | ~84 |
+
+`KeyPainter` and `KeyIcons` are the two seams where a **class owning its own state** is clearly right: the ~14 `Paint` objects are used by nothing else, so they move with the drawing code rather than being widened to `internal`. That should leave `KeyboardView` near 440 lines — under the cap.
+
+Two hazards specific to this file, both already paid for once in Phase 0:
+
+- `emojiTab` **must stay clamped against the live category count.** An unclamped
+  index against an empty catalog was Critical 2 of the Phase 0 whole-branch
+  review: `IndexOutOfBoundsException` inside `onDraw`, which crashes the IME.
+  Whichever file ends up owning `emojiTab`, the clamp moves with it.
+- `onAccentAlternates` is invoked on the touch hot path and its call site is
+  wrapped in `runCatching` for exactly that reason (Critical 1). Keep the guard
+  attached to the call when the call moves.
 
 `SettingsActivity` → `sections/` package, one file per section (`SetupSection.kt`, `LanguagesSection.kt`, `LearningSection.kt`) plus:
 
@@ -1809,7 +1869,7 @@ cd ../apps/android && ./gradlew test --no-daemon \
   -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false 2>&1 | tail -15
 ```
 
-Expected: Rust `676 passed`, identical to Step 1. Kotlin: the 13 pre-existing test files still pass, plus the 6 new `EditorDecorationTest` cases. Gradle was verified to run in this environment while writing this plan (`./gradlew :keyboard-view:test --no-daemon …` → `BUILD SUCCESSFUL in 10s`), so a failure here is a real regression, not a toolchain problem.
+Expected: Rust **`772 passed`, unchanged** — this task touches no Rust at all, so any movement here is a stale build tree, not a result. (The `676` this step used to quote was the count when the plan was written; Tasks 1–7 raised it to 772.) Kotlin: the pre-existing test files still pass, plus the 6 new `EditorDecorationTest` cases. Gradle was verified to run in this environment while writing this plan (`./gradlew :keyboard-view:test --no-daemon …` → `BUILD SUCCESSFUL in 10s`), so a failure here is a real regression, not a toolchain problem.
 
 **Then the part no test covers.** Build and install the debug APK and manually exercise: type a sentence (auto-caps + suggestions), swipe a word (atomic span + whole-word delete), switch to numbers and symbols and back, long-press an accent key, open settings and change a language. This is the only check on Steps 5–6; treat it as a required step, not an optional one.
 
@@ -1819,7 +1879,24 @@ Expected: Rust `676 passed`, identical to Step 1. Kotlin: the 13 pre-existing te
 cd core && python3 tools/codemap.py && bash tools/ci-local.sh
 ```
 
-Expected: exit 0. `bindings_check.py` should report no drift — P0-A1 moves code between files but changes no exported signature.
+Expected: exit 0. `bindings_check.py` should report no drift — this task moves Kotlin shell code only and touches neither the Rust FFI surface nor the generated bindings. (This line previously credited the no-drift expectation to P0-A1; that was a copy-paste error. P0-A3 has an even stronger reason: it changes no Rust.)
+
+Note that `fitness/check.py` will still report `file-size` violations at this point for any split file not yet under 500 lines — that is expected until Step 8a.
+
+- [ ] **Step 8a: Retire the grandfather entries (controller, not the implementer)**
+
+`KOTLIN_GRANDFATHERED` in `core/tools/fitness/check.py` is a ratchet that rejects
+growth but never tightens on shrink, so a split that is not followed by an edit
+here locks in nothing — the next task may grow the file straight back to 1290.
+
+For each of the three files: **delete its entry** if it is now under
+`MAX_FILE_LINES`, otherwise **lower it to the new actual count**. Deleting the
+last entry should leave `KOTLIN_GRANDFATHERED` an empty dict rather than removing
+the mechanism — Phase 1 may need it again, and the comment above it records why
+it exists.
+
+This is one file all three splits would have collided in, which is why the
+implementers were told not to touch it.
 
 - [ ] **Step 9: Commit — in two commits, not one**
 
@@ -1906,3 +1983,53 @@ typing, swipe, page switching, accent long-press, settings language change."
 | The Swift test target exists on the branch | `git ls-files apps/ios/FeatherKeyKitTests` → 9 files; 27 Swift sources in the tree. On a `master`-based branch this is **0**, which would make the Definition of Done unsatisfiable. |
 | `./gradlew test` works in this environment | `./gradlew :keyboard-view:test --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false` → `BUILD SUCCESSFUL in 10s`. P0-A2's `ci-local.sh` step is therefore viable. |
 | **No test covers `FeatherKeyImeService`, `KeyboardView` or `SettingsActivity`** | All 13 Kotlin test files cover previously-extracted pure helpers; `:settings-ui` has no test directory. The Kotlin half of P0-A1 is guarded by the compiler and a device smoke test only. |
+
+---
+
+## Audit log
+
+### Pass 8 — 🚧 Incomplete (Task 8 / P0-A3 only; Tasks 1–7 are merged and closed)
+
+Audited Task 8 against the code it claims to split, before dispatching it.
+
+Gaps found:
+
+1. **Step 5 could not meet its own goal.** Its four handlers extract 263 measured
+   lines (135/51/42/35), leaving `FeatherKeyImeService` at **861 — still 361 over
+   `MAX_FILE_LINES`**. The step would have lowered the grandfathered ceiling and
+   left Phase 1 sharing the file anyway. The largest seam in the file, the
+   ~280-line text-commit engine (`boundary`, `correctedWord`, `accentUpgrade`,
+   `properCase`, `backspace`, `flushWord`, `commitSuggestion`), was not named at
+   all — and it is where W8's correction underline must land.
+2. **Step 6 named three target files for a 1290-line class** without accounting
+   for the emoji page (~180), the vector icons (~63) or the palette (~84).
+3. **Step 7 expected `676 passed`** — the count when the plan was written. Tasks
+   1–7 raised it to 772, so an implementer would have read a green run as a
+   regression.
+4. **Step 8 credited the no-drift bindings expectation to P0-A1** (copy-paste).
+5. **No step retired `KOTLIN_GRANDFATHERED`.** The ratchet rejects growth but
+   never tightens on shrink, so the whole split would have locked in nothing.
+6. **The extraction mechanism was under-specified** — "a class taking the
+   service's collaborators as constructor parameters" is the wrong default for
+   handlers that read and write service state heavily, and re-plumbing that
+   state is precisely where an untested refactor breaks silently.
+
+Changed: Step 5 rewritten with 8 measured seams + `Lexicons.kt`, a per-seam
+mechanism choice, and the verbatim-move rule that makes the diff reviewable.
+Step 6 rewritten with 6 measured seams, plus the two Phase-0 Criticals that
+must survive the move (the `emojiTab` clamp, the `runCatching` around
+`onAccentAlternates`). Steps 7 and 8 corrected. Step 8a added, assigning the
+grandfather retirement to the controller so three parallel splits cannot
+collide in `check.py`.
+
+Verified before writing: all 23 method names the task names exist in the files
+it names (checked by grep, not assumed) — this was the failure mode that cost
+Phase 0 three separate corrections.
+
+Evidence: measured with a brace-matching span count over
+`FeatherKeyImeService.kt`; `wc -l` for the file totals (1290 / 1124 / 641);
+`grep -c "fun <name>"` for symbol existence.
+
+Not yet verified: nothing in Task 8 has been executed. This pass audits the
+task's text, not its product. The task remains 🚧 until its own build,
+gate run and device smoke test are done.
