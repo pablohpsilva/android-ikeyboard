@@ -20,6 +20,41 @@ object KeyboardGeometry {
         contentRows: Int = 3,
     ): Float = (if (stripReserved) stripPx else 0f) + rowPx * contentRows + funcPx + insetPx
 
+    /**
+     * The empty band to reserve below the function row, in px.
+     *
+     * The system paints its own IME navigation bar — hide-keyboard chevron,
+     * gesture pill, IME switcher — *inside* our window, and it centres those
+     * glyphs on the TOP EDGE of the navigation-bar inset rather than within it.
+     * Half of every glyph therefore lands above the inset, on our bottom row.
+     * Measured on a Pixel 8 Pro (Android 17, gesture nav, density 2.25): window
+     * `[0,1623]..[1008,2244]`, `navigationBars().bottom` = 54px, and the switcher
+     * glyph spans y 2172..2208 about the 2190 boundary — 18 of its 37px drawn
+     * over the enter key. Reserving [navInsetPx] verbatim is always one
+     * glyph-radius short, which is why [glyphClearancePx] is added on top.
+     *
+     * None of that applies when the system draws no IME navigation bar into our
+     * window — three-button navigation, or a device with no navigation bar at
+     * all. There [navInsetPx] alone is exactly right, and adding clearance would
+     * be dead space at the bottom of every keyboard. So [imeNavBarPresent]
+     * gates it: the caller detects, this decides.
+     *
+     * [minBandPx] is the floor for the case that motivated all of this — devices
+     * that draw the IME nav bar while reporting an IME *no* inset for it, where
+     * the reported value reserves nothing and the whole bar lands on `123`,
+     * emoji, space and enter.
+     *
+     * A negative inset is treated as zero.
+     */
+    fun bottomBandPx(
+        navInsetPx: Float,
+        imeNavBarPresent: Boolean,
+        minBandPx: Float,
+        glyphClearancePx: Float,
+    ): Float =
+        if (!imeNavBarPresent) navInsetPx.coerceAtLeast(0f)
+        else maxOf(navInsetPx, minBandPx, 0f) + glyphClearancePx
+
     /** The y-offset where the key grid starts: below a reserved strip band, else 0. */
     fun contentTopPx(stripReserved: Boolean, stripPx: Float): Float =
         if (stripReserved) stripPx else 0f

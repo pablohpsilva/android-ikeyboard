@@ -2,6 +2,7 @@ package com.featherkey.keyboard
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeyboardGeometryTest {
@@ -50,6 +51,86 @@ class KeyboardGeometryTest {
             contentRows = 4,
         )
         assertEquals(withFuncRow - 54f, dialpad, 0.001f)
+    }
+
+    // --- The band reserved below the function row (the system's IME nav bar) ---
+    //
+    // Measured on a Pixel 8 Pro (Android 17, gesture nav, density 2.25): the IME
+    // window is [0,1623]..[1008,2244]; navigationBars().bottom = 54px; the system
+    // paints its IME-switcher glyph across y 2172..2208 — centred on 2190, the
+    // TOP EDGE of that 54px band. 18 of its 37px land above the band, on the
+    // enter key. So the reserved band must exceed the reported inset.
+
+    @Test fun bottom_band_adds_clearance_for_a_glyph_centred_on_the_inset_edge() {
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 54f, imeNavBarPresent = true, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(76f, band, 0.001f)
+        // The half-glyph measured 18px; the band must clear it, not merely equal it.
+        assertTrue("band must clear the 18px overhang", band - 54f >= 18f)
+    }
+
+    @Test fun bottom_band_falls_back_to_the_minimum_when_no_inset_is_reported() {
+        // The reported failure: devices that draw the IME nav bar but hand an IME
+        // a zero navigation-bar inset for it. Reserving the inset verbatim
+        // reserves nothing and the whole bar lands on the bottom row.
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 0f, imeNavBarPresent = true, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(76f, band, 0.001f)
+    }
+
+    @Test fun bottom_band_follows_an_inset_larger_than_the_minimum() {
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 120f, imeNavBarPresent = true, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(142f, band, 0.001f)
+    }
+
+    @Test fun bottom_band_ignores_a_negative_inset() {
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = -30f, imeNavBarPresent = true, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(76f, band, 0.001f)
+    }
+
+    // --- No IME nav bar: reserve the inset and not one px more ---------------
+
+    @Test fun bottom_band_is_the_bare_inset_when_no_ime_nav_bar_is_drawn() {
+        // Three-button navigation: the system's own buttons sit in the inset, but
+        // nothing is centred on its top edge, so the clearance would be dead
+        // space at the bottom of every keyboard.
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 120f, imeNavBarPresent = false, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(120f, band, 0.001f)
+    }
+
+    @Test fun bottom_band_is_zero_when_there_is_no_bar_and_no_inset() {
+        // A device with no navigation bar at all pays nothing.
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 0f, imeNavBarPresent = false, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(0f, band, 0.001f)
+    }
+
+    @Test fun bottom_band_does_not_apply_the_floor_when_no_bar_is_drawn() {
+        // The floor exists only to cover a drawn-but-unreported IME nav bar; it
+        // must never inflate a small honest inset.
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 12f, imeNavBarPresent = false, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        assertEquals(12f, band, 0.001f)
+    }
+
+    @Test fun bottom_band_is_what_the_total_height_reserves() {
+        val band = KeyboardGeometry.bottomBandPx(
+            navInsetPx = 54f, imeNavBarPresent = true, minBandPx = 54f, glyphClearancePx = 22f,
+        )
+        val h = KeyboardGeometry.totalHeightPx(
+            stripReserved = true, rowPx = 52f, funcPx = 54f, insetPx = band, stripPx = 42f,
+        )
+        assertEquals(42f + 52f * 3 + 54f + 76f, h, 0.001f)
     }
 
     @Test fun strip_places_square_icons_left_and_right_with_three_middle_cells() {

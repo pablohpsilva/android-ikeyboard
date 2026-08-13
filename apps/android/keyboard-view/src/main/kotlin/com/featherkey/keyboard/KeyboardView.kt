@@ -2,7 +2,7 @@ package com.featherkey.keyboard
 
 /*
  * The keyboard surface (SEDD §5.1). It renders an iOS-style keyboard — a
- * collapsible prediction strip that also hosts the settings (globe) and voice
+ * collapsible prediction strip that also hosts the settings (gear) and voice
  * (mic) icons flanking the three suggestions, letter/number/symbol pages on
  * white keys, a shift / page-switch and backspace flanking the last content row,
  * and a `123|ABC / space / return` row — and captures touch.
@@ -31,8 +31,10 @@ import com.featherkey.keyboard.render.FALLBACK_QWERTY
 import com.featherkey.keyboard.render.KeyPainter
 import com.featherkey.keyboard.render.Page
 import com.featherkey.keyboard.render.Sp
+import com.featherkey.keyboard.render.bottomBand
 import com.featherkey.keyboard.render.handleTouch
 import com.featherkey.keyboard.render.onShiftTap
+import com.featherkey.keyboard.render.seedNavInsetFromRoot
 import com.featherkey.keyboard.render.startAccentMode
 import com.featherkey.keyboard.render.stopBackspaceRepeat
 
@@ -191,11 +193,25 @@ class KeyboardView @JvmOverloads constructor(
     internal var emojiDownInGrid = false
 
     /**
-     * Height of the system navigation bar under us. The globe/mic bar is lifted
-     * by this so it clears the OS IME nav buttons (hide-keyboard + IME switcher)
-     * that the system draws in that region.
+     * The system navigation-bar inset under us, as reported. Raw: everything
+     * that lays out against it uses [bottomBand] instead, which is this plus the
+     * clearance the OS IME nav buttons actually need.
      */
     internal var bottomInset = 0
+
+    /**
+     * Whether the system paints its IME navigation bar — hide-keyboard chevron,
+     * gesture pill, IME switcher — inside our window. Only then is the extra
+     * clearance worth its height; see `KeyboardGeometry.bottomBandPx`.
+     *
+     * Set by the IME service, which reads the navigation style once at service
+     * creation. The view deliberately never reads it itself: a `Settings.Secure`
+     * lookup is a ContentResolver call, and issuing one from the layout path
+     * deadlocks against system_server while it waits on this very IME — the
+     * keyboard then never appears, with no crash and nothing in the log.
+     */
+    var imeNavBarPresent: Boolean = true
+        set(value) { if (value != field) { field = value; requestLayout(); invalidate() } }
 
     init {
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
@@ -208,6 +224,7 @@ class KeyboardView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         ViewCompat.requestApplyInsets(this)
+        seedNavInsetFromRoot()
     }
 
     /** Return to the field-appropriate page (called by the IME when a new field
@@ -323,7 +340,7 @@ class KeyboardView @JvmOverloads constructor(
         val h = KeyboardGeometry.totalHeightPx(
             stripReserved = stripReserved,
             rowPx = rowHeight, funcPx = if (showsFunctionRow) funcRowHeight else 0f,
-            insetPx = bottomInset.toFloat(), stripPx = stripBand,
+            insetPx = bottomBand, stripPx = stripBand,
             contentRows = if (page == Page.PHONE) 4 else 3,
         )
         setMeasuredDimension(w, h.toInt())

@@ -37,9 +37,26 @@ internal val ICON_BACKSPACE: Path = PathParser.createPathFromPathData(
 )
 internal val ICON_RETURN: Path =
     PathParser.createPathFromPathData("M20 4v7a4 4 0 0 1-4 4H4 M9 10L4 15L9 20")
-internal val ICON_GLOBE: Path = PathParser.createPathFromPathData(
-    "M2 12A10 10 0 1 1 22 12A10 10 0 1 1 2 12Z " +
-        "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20 M2 12h20",
+/**
+ * The strip's left key opens FeatherKey's settings, so it draws a gear.
+ *
+ * It used to draw a globe, which was wrong twice over: the key has never
+ * switched keyboards, and the system paints its *own* globe — the real IME
+ * switcher — a few px below ours inside the same window. Two identical glyphs,
+ * two different actions, on one keyboard.
+ *
+ * Lucide's `settings` — the lobed gear and its r=3 hub — so this stays part of
+ * the same icon set as every other glyph here rather than a hand-rolled shape.
+ */
+internal val ICON_GEAR: Path = PathParser.createPathFromPathData(
+    "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 " +
+        "0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 " +
+        "2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 " +
+        "2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 " +
+        "2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 " +
+        "2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 " +
+        "1-1-1.73V4a2 2 0 0 0-2-2z " +
+        "M12 9A3 3 0 1 1 12 15A3 3 0 1 1 12 9Z",
 )
 internal val ICON_MIC: Path = PathParser.createPathFromPathData(
     "M9 5A3 3 0 0 1 15 5V12A3 3 0 0 1 9 12Z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3",
@@ -106,15 +123,15 @@ internal open class KeyIcons {
     }
 
     fun KeyboardView.drawReturn(canvas: Canvas, r: RectF, c: Palette) {
-        // Same colour as the other key icons (backspace/shift/globe) — the return
+        // Same colour as the other key icons (backspace/shift/settings) — the return
         // key is not de-emphasised.
         iconPaint.color = c.icon; iconPaint.strokeWidth = dp(1.7f)
         drawIcon(canvas, ICON_RETURN, r, ICON_FRAC, iconPaint)
     }
 
-    fun KeyboardView.drawGlobe(canvas: Canvas, r: RectF, c: Palette) {
+    fun KeyboardView.drawSettings(canvas: Canvas, r: RectF, c: Palette) {
         iconPaint.color = c.icon; iconPaint.strokeWidth = dp(1.6f)
-        drawIcon(canvas, ICON_GLOBE, r, ICON_FRAC, iconPaint)
+        drawIcon(canvas, ICON_GEAR, r, ICON_FRAC, iconPaint)
     }
 
     fun KeyboardView.drawMic(canvas: Canvas, r: RectF, c: Palette) {

@@ -14,6 +14,9 @@ package com.featherkey.ime
 
 import android.graphics.PointF
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.speech.SpeechRecognizer
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -152,8 +155,49 @@ class FeatherKeyImeService : InputMethodService() {
     // keystroke re-runs rankForStrip once per answering language).
     private val refreshStrip = Runnable { updateSuggestions() }
 
+    /**
+     * Whether the system draws its IME navigation bar inside the keyboard window,
+     * read once here at service creation and pushed into every input view.
+     *
+     * Read here, and only here, on purpose. `Settings.Secure` is a
+     * ContentResolver call; issuing one from the view's layout path deadlocks
+     * against system_server while it is waiting on this IME, and the keyboard
+     * then never appears — no crash, nothing in the log. Service creation
+     * happens before any keyboard window exists, so it is safe.
+     *
+     * The cost is that a navigation-style change is picked up when the IME
+     * process next starts rather than instantly. That is a rare, deliberate
+     * user action, and it restarts the IME anyway.
+     */
+    private var imeNavBarPresent = true
+
+    /**
+     * Read the navigation style once, *after* the current binding completes.
+     *
+     * The post is the whole point. `Settings.Secure` is a ContentResolver call,
+     * and every synchronous place to put one inside an IME turned out to be a
+     * path where system_server is already waiting on this service — the view's
+     * layout pass, and `onCreate` itself. The call then deadlocks and the
+     * keyboard simply never appears: no crash, no log line, nothing. Running it
+     * from a posted message means the bind has returned before the query starts.
+     *
+     * The cost is that a navigation-style change is picked up when the IME
+     * process next starts rather than instantly — a rare, deliberate action that
+     * restarts the IME anyway.
+     */
+    private fun readNavStyleWhenIdle() {
+        Handler(Looper.getMainLooper()).post {
+            val gesture = runCatching {
+                Settings.Secure.getInt(contentResolver, NAVIGATION_MODE, GESTURE_NAVIGATION)
+            }.getOrDefault(GESTURE_NAVIGATION) == GESTURE_NAVIGATION
+            imeNavBarPresent = gesture
+            keyboard?.imeNavBarPresent = gesture
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        readNavStyleWhenIdle()
         langPrefs = LanguagePrefs(this)
         appearancePrefs = KeyboardAppearancePrefs(this)
         typingPrefs = TypingBehaviorPrefs(this)
@@ -225,6 +269,7 @@ class FeatherKeyImeService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         val view = KeyboardView(this)
+        view.imeNavBarPresent = imeNavBarPresent
         view.keys = renderKeys() // fallback QWERTY until the bridge finishes opening
         view.spaceHint = spaceHint(currentTags)
         view.onAccentAlternates = { ch -> runCatching { bridge?.alternatesFor(ch.toString()) }.getOrNull() ?: emptyList() }
@@ -340,6 +385,13 @@ class FeatherKeyImeService : InputMethodService() {
     }
 
     internal companion object {
+        /** `Settings.Secure` key for the device's navigation style. */
+        private const val NAVIGATION_MODE = "navigation_mode"
+
+        /** Gesture navigation (0 = three-button, 1 = two-button) — the only mode
+         *  that draws an IME navigation bar inside the keyboard's own window. */
+        private const val GESTURE_NAVIGATION = 2
+
         const val PERSIST_DEBOUNCE_MS = 3_000L
         const val SUGGESTIONS = 3 // strip capacity
         // A rival key must carry at least this share of the best key's confidence

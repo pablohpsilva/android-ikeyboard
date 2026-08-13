@@ -44,9 +44,11 @@ internal fun KeyboardView.emojiLayout(): EmojiLayout {
     val w = width.toFloat(); val h = height.toFloat()
     val tabCount = 1 + emojiCategories.size
     val tabBottom = emojiTabHeight
-    // A single control bar sits at the bottom (over the nav inset); the grid
-    // fills everything between it and the tab band.
-    val barTop = h - bottomInset - funcRowHeight
+    // A single control bar sits at the bottom, above the band held clear for the
+    // system's IME nav buttons; the grid fills everything between it and the tab
+    // band. Uses the same [bottomBand] as the key grid so the emoji page's
+    // backspace cannot end up under the switcher when the letter page's is clear.
+    val barTop = h - bottomBand - funcRowHeight
     val gridW = w - sideMargin * 2
     val cols = maxOf(1, (gridW / dp(46f)).toInt())
     val cellW = gridW / cols
@@ -57,7 +59,7 @@ internal fun KeyboardView.emojiLayout(): EmojiLayout {
     val baseKeyW = (gridW - keyGap * 9) / 10f
     val fSideW = baseKeyW * 2f
     val barKt = barTop + rowGap / 2f
-    val barKb = h - bottomInset - rowGap / 2f
+    val barKb = h - bottomBand - rowGap / 2f
     val abc = RectF(sideMargin, barKt, sideMargin + fSideW, barKb)
     val recLeft = sideMargin + fSideW + keyGap
     val recents = RectF(recLeft, barKt, recLeft + fSideW, barKb)

@@ -178,7 +178,7 @@ internal class KeyPainter : KeyIcons() {
     fun KeyboardView.drawSpecial(canvas: Canvas, cell: Cell.Special, c: Palette) {
         val r = cell.rect; val p = cell === pressed
         when (cell.kind) {
-            Sp.GLOBE -> drawGlobe(canvas, r, c)
+            Sp.GLOBE -> drawSettings(canvas, r, c)
             Sp.MIC -> drawMic(canvas, r, c)
             Sp.SHIFT -> { keyBg(canvas, r, c, p); drawShift(canvas, r, c) }
             Sp.BACKSPACE -> { keyBg(canvas, r, c, p); drawBackspace(canvas, r, c) }
