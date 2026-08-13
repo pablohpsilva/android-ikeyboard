@@ -71,4 +71,38 @@ class AccentSessionTest {
         s.moveTo(260f, left = 100f, cellW = 40f) // right of band: no-op
         assertEquals(1, s.index)
     }
+
+    // --- Symbol keys (BR-72). AccentSession needed no change to support these:
+    // it takes the variant list as data and has no notion of what a letter is.
+    // These pin that, so a future edit cannot quietly make it letter-specific.
+
+    @Test fun a_symbol_opens_the_popup_exactly_like_a_letter() {
+        val s = AccentSession()
+        assertTrue(s.open('$', listOf("€", "£", "¥")))
+        s.moveTo(15f, left = 0f, cellW = 10f)
+        assertEquals("£", s.release())
+    }
+
+    @Test fun releasing_a_symbol_without_highlighting_commits_the_base_symbol() {
+        // The straight tap-and-hold-then-release case: no slide, so the key's
+        // own character is what lands — not its first variant.
+        val s = AccentSession()
+        s.open('$', listOf("€", "£"))
+        assertEquals("$", s.release())
+    }
+
+    @Test fun a_symbol_with_no_variants_does_not_open() {
+        assertFalse(AccentSession().open('@', emptyList()))
+    }
+
+    @Test fun a_multi_character_variant_commits_whole() {
+        // "R$" and the Bitcoin sign are the two entries that are not a single
+        // char; the session carries strings, so both survive intact.
+        val s = AccentSession()
+        s.open('$', listOf("R$", "₿"))
+        s.moveTo(5f, left = 0f, cellW = 10f)
+        assertEquals("R$", s.release())
+        s.moveTo(15f, left = 0f, cellW = 10f)
+        assertEquals("₿", s.release())
+    }
 }

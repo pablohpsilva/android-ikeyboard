@@ -79,6 +79,16 @@ private fun KeyboardView.onTouchDown(event: MotionEvent): Boolean {
         if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
             postDelayed(longPressRunnable, longPressTimeoutMs())
         }
+    } else if (hit is Cell.Char && hasAlternates(hit)) {
+        // A symbol with long-press variants ('$', '-', '\'', '"' — BR-72).
+        // Its commit is deferred to release for the same reason a letter's is:
+        // a character already inserted cannot be replaced by a variant without
+        // deleting it again. Scoped to the four keys that have variants, so
+        // every other symbol keeps its fire-on-touch feel.
+        gestureCell = null
+        pendingCharCell = hit
+        pressed = hit; invalidate()
+        postDelayed(longPressRunnable, longPressTimeoutMs())
     } else {
         gestureCell = null
         pressed = hit; invalidate()
@@ -89,7 +99,28 @@ private fun KeyboardView.onTouchDown(event: MotionEvent): Boolean {
     return true
 }
 
+/** Does this cell's label have long-press variants? Letters ask the core's
+ *  keymap for accents; symbols ask the same function for their currency/dash/
+ *  quote forms — one table, one ordering rule (featherkey-keymap). */
+internal fun KeyboardView.hasAlternates(cell: Cell): Boolean {
+    val label = when (cell) {
+        is Cell.Letter -> cell.label
+        is Cell.Char -> cell.label
+        else -> return false
+    }
+    return onAccentAlternates(label.firstOrNull() ?: ' ').isNotEmpty()
+}
+
 private fun KeyboardView.onTouchPointerDown(event: MotionEvent): Boolean {
+    // A second finger while a symbol press is still deferred: commit the first
+    // key now and let the new finger be handled as its own press, exactly as
+    // the letter branch below does. The accent popup, once open, owns the
+    // gesture and ignores extra fingers.
+    if (pendingCharCell != null && !accentActive()) {
+        removeCallbacks(longPressRunnable)
+        commitPendingChar()
+        return true
+    }
     // A second finger arrived. A swipe is single-touch: if the first
     // finger is a pending letter that has NOT yet become a glide,
     // commit it as a tap now and hand the press to the new finger
@@ -154,13 +185,33 @@ private fun KeyboardView.onTouchUp(): Boolean {
     if (accentActive()) {
         val chosen = accentSession.release()
         if (chosen != null) {
-            lastShiftTapAt = 0L // a letter: breaks the shift double-tap window
-            onAccentKey?.invoke(chosen)
+            lastShiftTapAt = 0L // breaks the shift double-tap window
+            // Route by what was held, not by what was picked. A symbol variant
+            // must take the symbol path: `handleChar` collapses a preceding
+            // space and clears the pending word, while `handleAccent`
+            // uppercases under shift and appends to the word buffer — correct
+            // for "é", wrong for "€".
+            if (pendingCharCell != null) onCharKey?.invoke(chosen) else onAccentKey?.invoke(chosen)
         }
         resetAccent(); resetGesture()
         return true
     }
+    // A deferred symbol that never became a long-press: commit it now.
+    if (commitPendingChar()) return true
     finalizeGestureOrTap()
+    return true
+}
+
+/** Commit a deferred symbol press as a plain tap, if one is outstanding.
+ *  Returns true when it did. Called both on release and when a second finger
+ *  arrives — without the latter, a two-finger "$ then €" would swallow the
+ *  first key, since every other cell commits on finger-down. */
+private fun KeyboardView.commitPendingChar(): Boolean {
+    val c = pendingCharCell ?: return false
+    pendingCharCell = null
+    pressed = null
+    fire(c, c.rect.centerX(), c.rect.centerY())
+    invalidate()
     return true
 }
 
@@ -219,8 +270,16 @@ internal fun KeyboardView.resetGesture() {
 
 /** Fired by the long-press timer: if the held letter has accents, open the popup. */
 internal fun KeyboardView.startAccentMode() {
-    val base = gestureCell ?: return
-    val ch = base.label.firstOrNull() ?: return
+    // Either a held letter (accents) or a held symbol (currency/dash/quote).
+    // Both reach the same variant table; only the commit route differs, and
+    // that is decided in onTouchUp.
+    val base: Cell = gestureCell ?: pendingCharCell ?: return
+    val label = when (base) {
+        is Cell.Letter -> base.label
+        is Cell.Char -> base.label
+        else -> return
+    }
+    val ch = label.firstOrNull() ?: return
     if (!accentSession.open(ch, onAccentAlternates(ch))) return
     gesturing = false                        // long-press wins over swipe
     accentPopup = accentPopupRect(base, accentSession.variants.size)
@@ -230,7 +289,7 @@ internal fun KeyboardView.startAccentMode() {
 
 /** The popup band above [base]: one key-width cell per variant, centred over the
  *  key and clamped into the view; if it would clip the top, it is pinned to y=0. */
-internal fun KeyboardView.accentPopupRect(base: Cell.Letter, count: Int): RectF {
+internal fun KeyboardView.accentPopupRect(base: Cell, count: Int): RectF {
     // One key-width per cell, but never wider than the view: a large variant
     // set (some vowels have six) shrinks its cells to fit instead of running
     // off-screen. Downstream geometry reads cell width as totalW/count, so the
@@ -254,4 +313,8 @@ internal fun KeyboardView.resetAccent() {
     accentSession.reset()
     accentPopup = null
     pressed = null
+    // A held symbol is cleared here too: every path that resets the popup
+    // (release, cancel, a second finger) must also drop the deferred commit,
+    // or the next UP would insert a character the user already dismissed.
+    pendingCharCell = null
 }

@@ -1,6 +1,6 @@
-//! Long-press accent alternates for the Latin letters (BR-72, BR-18), ported
-//! verbatim from the retired Kotlin `Accents` object: same inventory, same
-//! per-language front-ordering.
+//! Long-press key alternates (BR-72, BR-18): accented Latin letters, ported
+//! verbatim from the retired Kotlin `Accents` object, plus the currency, dash
+//! and typographic-quote variants for the symbol keys.
 //!
 //! [`alternates_for`] orders variants by the first of the caller's active
 //! languages (preference order, primary first) that actually front-orders
@@ -14,7 +14,8 @@ mod priority;
 use inventory::inventory;
 use priority::priority_for;
 
-/// Accent variants for `base`, ordered for the first of `langs` that has a
+/// Variants for `base` (an accented letter, or a symbol's currency/dash/quote
+/// forms), ordered for the first of `langs` that has a
 /// front-ordering for this letter; otherwise the default (acute-first)
 /// inventory order. Never contains duplicates, always spans the full
 /// inventory for the letter, and is empty for a letter with no accents.
@@ -32,7 +33,7 @@ pub fn alternates_for(base: char, langs: &[String]) -> Vec<String> {
     dedupe_front_then_rest(front, inv)
 }
 
-/// Whether `base` has any accent variants at all.
+/// Whether `base` has any long-press variants at all.
 #[must_use]
 pub fn has_alternates(base: char) -> bool {
     inventory(lowercase(base)).is_some()
@@ -194,7 +195,9 @@ mod tests {
             langs(&["es"]),
             langs(&["en", "pt"]),
         ];
-        for base in ['a', 'e', 'i', 'o', 'u', 'c', 'n', 'y', 's'] {
+        for base in [
+            'a', 'e', 'i', 'o', 'u', 'c', 'n', 'y', 's', '$', '-', '\'', '"',
+        ] {
             let mut full = alternates_for(base, &[]);
             full.sort_unstable();
             for set in &lang_sets {
@@ -222,5 +225,97 @@ mod tests {
         assert!(alternates_for('q', &[]).is_empty());
         assert!(!has_alternates('q'));
         assert!(has_alternates('e'));
+    }
+
+    // --- Symbol keys (D4): currency, dash and typographic quotes ------------
+    //
+    // Every base here is a key that actually exists on the Android board —
+    // '-', '$' and '"' in CellLayout.kt's NUMBERS_R2, '\'' in PUNCT_R3. A
+    // variant table for a key nobody can press is dead data.
+
+    #[test]
+    fn currency_offers_the_full_set() {
+        let v = alternates_for('$', &[]);
+        // "\u{20BF}" is the BITCOIN SIGN ₿ — spelled as an escape because it
+        // renders as a placeholder box in many editors and fonts, where a
+        // literal would be indistinguishable from a corrupted one.
+        for want in ["€", "£", "¥", "R$", "\u{20BF}"] {
+            assert!(v.iter().any(|s| s == want), "missing {want} in {v:?}");
+        }
+    }
+
+    #[test]
+    fn bitcoin_is_offered_last_by_default_and_never_leads() {
+        // It is not a national currency, so it must not displace one someone
+        // types daily — in any language, including those with no currency
+        // preference of their own.
+        assert_eq!(alternates_for('$', &[]).last().unwrap(), "\u{20BF}");
+        for tag in ["pt", "de", "fr", "es", "lb", "en"] {
+            let v = alternates_for('$', &langs(&[tag]));
+            assert_ne!(v.first().unwrap(), "\u{20BF}", "{tag} must not lead with ₿");
+            assert!(
+                v.iter().any(|s| s == "\u{20BF}"),
+                "{tag} must still offer ₿"
+            );
+        }
+    }
+
+    #[test]
+    fn portuguese_leads_the_currency_with_the_real() {
+        assert_eq!(alternates_for('$', &langs(&["pt"])).first().unwrap(), "R$");
+    }
+
+    #[test]
+    fn euro_area_languages_lead_the_currency_with_the_euro() {
+        for tag in ["de", "fr", "es", "lb"] {
+            assert_eq!(
+                alternates_for('$', &langs(&[tag])).first().unwrap(),
+                "€",
+                "{tag} should lead with the euro"
+            );
+        }
+    }
+
+    #[test]
+    fn hyphen_offers_the_dashes() {
+        assert_eq!(alternates_for('-', &[]), vec!["–", "—", "•"]);
+    }
+
+    #[test]
+    fn quotes_offer_the_typographic_forms() {
+        assert_eq!(
+            alternates_for('"', &[]),
+            vec!["\u{201C}", "\u{201D}", "\u{201E}", "«", "»"]
+        );
+        assert_eq!(
+            alternates_for('\'', &[]),
+            vec!["\u{2018}", "\u{2019}", "\u{201A}"]
+        );
+    }
+
+    #[test]
+    fn a_symbol_without_variants_is_still_empty() {
+        // The keys next to the four that gained variants must not gain any: an
+        // over-broad inventory would arm a long-press (and so defer the commit
+        // to release) on keys that should fire immediately.
+        for base in ['@', '#', '&', '*', '/', '(', ')', ':', ';', '%'] {
+            assert!(
+                alternates_for(base, &[]).is_empty(),
+                "'{base}' must offer nothing"
+            );
+            assert!(!has_alternates(base));
+        }
+    }
+
+    #[test]
+    fn the_deferred_punctuation_keys_have_no_variants_yet() {
+        // '.', '?' and '!' are deliberately out of scope: arming a long-press
+        // changes WHEN the key commits, and '.' drives double-space-period,
+        // sentence detection and auto-capitalization. Recorded as deferred in
+        // the crate README; this test is what makes the deferral visible if
+        // someone adds them without reading it.
+        for base in ['.', '?', '!'] {
+            assert!(alternates_for(base, &[]).is_empty());
+        }
     }
 }

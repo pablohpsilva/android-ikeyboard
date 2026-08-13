@@ -1,7 +1,8 @@
-//! Per-language front-ordering: which of a letter's inventory a given
-//! language's typists reach for most, listed first. A straight port of the
+//! Per-language front-ordering: which of a key's inventory a given
+//! language's typists reach for most, listed first. Covers the accented
+//! letters and the currency key. A straight port of the
 //! retired Kotlin `Accents.PRIORITY`. Every entry here must be a member of
-//! the letter's `inventory` set (asserted by
+//! the key's `inventory` set (asserted by
 //! `ordering_never_drops_or_duplicates_a_variant` in `lib.rs`).
 //!
 //! One function per language (rather than a nested match) to stay under the
@@ -30,6 +31,7 @@ fn portuguese(base: char) -> Option<&'static [&'static str]> {
         'o' => Some(&["ó", "õ", "ô", "ò"]),
         'u' => Some(&["ú"]),
         'c' => Some(&["ç"]),
+        '$' => Some(&["R$"]),
         _ => None,
     }
 }
@@ -44,6 +46,7 @@ fn luxembourgish(base: char) -> Option<&'static [&'static str]> {
         'u' => Some(&["ü", "ù", "û"]),
         'c' => Some(&["ç"]),
         'n' => Some(&["ñ"]),
+        '$' => Some(&["€"]),
         _ => None,
     }
 }
@@ -58,6 +61,7 @@ fn french(base: char) -> Option<&'static [&'static str]> {
         'u' => Some(&["ù", "û", "ü"]),
         'c' => Some(&["ç"]),
         'y' => Some(&["ÿ"]),
+        '$' => Some(&["€"]),
         _ => None,
     }
 }
@@ -69,6 +73,7 @@ fn german(base: char) -> Option<&'static [&'static str]> {
         'o' => Some(&["ö"]),
         'u' => Some(&["ü"]),
         's' => Some(&["ß"]),
+        '$' => Some(&["€"]),
         _ => None,
     }
 }
@@ -82,6 +87,7 @@ fn spanish(base: char) -> Option<&'static [&'static str]> {
         'o' => Some(&["ó"]),
         'u' => Some(&["ú", "ü"]),
         'n' => Some(&["ñ"]),
+        '$' => Some(&["€"]),
         _ => None,
     }
 }

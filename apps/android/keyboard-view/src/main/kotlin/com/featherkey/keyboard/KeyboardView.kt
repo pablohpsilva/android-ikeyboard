@@ -271,6 +271,17 @@ class KeyboardView @JvmOverloads constructor(
     // bogus glide onto it (BR-41 — swipe must not conflict with quick taps).
     internal var gesturePointerId = MotionEvent.INVALID_POINTER_ID
 
+    // A symbol key that HAS long-press variants ('$', '-', '\'', '"' — BR-72),
+    // pressed but not yet committed. Every other non-letter cell still fires on
+    // finger-down; these four cannot, because a key that has already inserted
+    // its character has nothing left to offer a variant for.
+    //
+    // Deliberately separate from [gestureCell] rather than widening it: that
+    // field drives the swipe machinery (trail, threshold, onGesture), and a
+    // symbol key must never start a glide. Keeping them apart means the swipe
+    // path is untouched by this feature.
+    internal var pendingCharCell: Cell.Char? = null
+
     // --- Long-press accent popup state ---
     internal val accentSession = AccentSession()
     internal var accentPopup: RectF? = null       // popup band in view pixels

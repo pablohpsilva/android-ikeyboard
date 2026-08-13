@@ -5,10 +5,11 @@
 # crates/featherkey-core/src/ffi/tests.rs (keymap_parity_tests); as the cucumber
 # harness is wired up (SEDD §12), these steps bind directly to those.
 
-Feature: Long-press accent alternates
+Feature: Long-press key alternates
   As a person typing on FeatherKey
-  I want holding a letter to offer the accented variants my language actually uses
-  So that a straight-down slide lands on the accent I meant (BR-72, BR-18)
+  I want holding a key to offer the variants my language actually uses —
+  accented letters, and the currency, dash and quote forms
+  So that a straight-down slide lands on the character I meant (BR-72, BR-18)
 
   @BR-72
   Scenario: Holding a letter with accents offers its full variant set
@@ -39,3 +40,51 @@ Feature: Long-press accent alternates
     Given English is the primary active language and Portuguese is also active
     When I hold "a"
     Then the offered variants match Portuguese's ordering alone
+
+  # --- Symbol keys (D4). Same lookup, same ordering rule: a symbol is a base
+  # key like any other, so `alternates_for` answers for it without a second
+  # table or a second FFI method.
+
+  @BR-72
+  Scenario: Holding the currency key offers the other currencies
+    Given no active languages have been set
+    When I hold "$"
+    Then "€" is offered
+    And "£" is offered
+
+  @BR-18
+  Scenario: The active language orders the currencies
+    Given Portuguese is the active language
+    When I hold "$"
+    Then "R$" is offered first
+
+  @BR-18
+  Scenario: A euro-area language leads the currencies with the euro
+    Given German is the active language
+    When I hold "$"
+    Then "€" is offered first
+
+  @BR-72
+  Scenario: Bitcoin is reachable but never leads
+    Given no active languages have been set
+    When I hold "$"
+    Then the Bitcoin sign is offered last
+    And no active language ever offers it first
+
+  @BR-72
+  Scenario: Holding the hyphen offers the dashes
+    Given no active languages have been set
+    When I hold "-"
+    Then the offered variants are "–", "—", "•"
+
+  @BR-72
+  Scenario: Holding a quote offers the typographic quotes
+    Given no active languages have been set
+    When I hold a double quote
+    Then the offered variants are the curly quotes and the guillemets
+
+  @BR-72
+  Scenario: A symbol with no variants offers nothing
+    Given no active languages have been set
+    When I hold "@"
+    Then no variants are offered

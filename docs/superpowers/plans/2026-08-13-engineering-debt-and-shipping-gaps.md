@@ -1491,6 +1491,45 @@ recovery (2), `decode.rs`'s `i32::MAX` saturation arms (3), `diagnostics.rs` (1)
 **Full gate:** `ci-local.sh` → **ALL GATES PASSED**. Rust tests 193 in
 featherkey-core alone (was 149).
 
+### Task 4 (D3) — ✅ Complete and verified
+
+Four behaviours proven by running them, not by reading the code:
+
+| Condition | Result |
+|---|---|
+| library absent, not required | 2 skipped, build green |
+| library absent, `FEATHERKEY_REQUIRE_NATIVE=1` | 2 failed, message names the exact cargo command |
+| library present | 2 passed — the real core loaded through the real bindings |
+| one checksum constant altered (38328 → 12345) | 2 failed: **"API checksum mismatch"** |
+
+The last row is the whole justification for the task. Without it the test would
+be unproven — it would demonstrate only that a working system works.
+
+**Two decisions the plan did not anticipate:**
+
+1. **The test goes through `FeatherKeyBridge`, not the generated `KeyboardCore`.**
+   Same checksum protection, and it additionally covers the hand-written wrapper
+   — the one layer in the FFI path with no other test.
+2. **A second test asserts `layoutKeys()` and `decode()` agree about the
+   coordinate space.** No pure-Rust test can see a marshalling bug that only
+   appears across the boundary, and if those two ever disagree every keystroke
+   lands on the wrong key.
+
+**A bug found while proving it:** the presence check matched
+`libfeatherkey_core.a`, `.d` and `.rlib` — which `cargo build` leaves beside the
+shared object — so a directory JNA cannot load from reported "present", the skip
+path was never taken, and a missing library surfaced as an `UnsatisfiedLinkError`
+instead of the clear message. Now matches only `.dylib`/`.so`. This is exactly
+the class of defect that "run all four cases" exists to catch: the happy path
+and the required-and-present path both passed with the bug in place.
+
+**Wiring:** `ci-local.sh` and `.github/workflows/ci.yml` each build the host
+cdylib (no NDK needed — it is the host target) and export
+`FEATHERKEY_REQUIRE_NATIVE=1`. A bare `./gradlew test` still works without cargo.
+`core/target/` is git-ignored, so no binary is committed.
+
+**Full gate:** `ci-local.sh` → **ALL GATES PASSED**.
+
 ### Pass 1 — 🚧 Incomplete
 
 Audited against the design (the plan's own product is audited against the design,

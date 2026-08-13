@@ -542,7 +542,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `gesture.feature` | FeatherKey decodes swipe gestures in the shared core | 3 | BR-41, BR-70 |
 | `input-decoder.feature` | Model-biased keystroke decoding | 3 | BR-6, BR-7, BR-46 |
 | `ios_keyboard.feature` | FeatherKey types on iOS through the shared core | 4 | BR-10, BR-12, BR-47, BR-69, BR-70 |
-| `keymap.feature` | Long-press accent alternates | 5 | BR-18, BR-72 |
+| `keymap.feature` | Long-press key alternates | 12 | BR-18, BR-72 |
 | `keystroke_decoding.feature` | Keystroke decoding accuracy | 3 | BR-5, BR-6 |
 | `language-momentum.feature` | Language momentum across concurrent languages | 6 | BR-10, BR-12, BR-18, BR-19 |
 | `layout-engine.feature` | Non-alphabetic pages and RTL-ready layouts | 6 | BR-47, BR-53, BR-68 |

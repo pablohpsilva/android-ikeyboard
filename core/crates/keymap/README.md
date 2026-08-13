@@ -29,13 +29,35 @@ languages).
 Inline unit tests in `src/lib.rs`, ported case-for-case from the retired
 Kotlin `AccentsTest.kt`; BDD spec in `core/features/keymap.feature`.
 
+## Symbol keys
+
+Currency (`$`), dash (`-`) and typographic quotes (`'`, `"`) go through the
+same `alternates_for` with the same per-language ordering — a symbol is a
+base key like any other, so there is no second table and no second FFI
+method. Each of the four is a key that actually exists on the Android board
+(`CellLayout.kt`: `-`, `$`, `"` in `NUMBERS_R2`, `'` in `PUNCT_R3`); a
+variant table for a key nobody can press would be dead data.
+
+Currency ordering follows the primary language (`pt` → `R$` first, euro-area
+languages → `€` first). The Bitcoin sign `₿` is offered last by default and
+never leads: it is the one entry that is not a national currency, so it
+should not displace one someone types daily.
+
+**Region is not distinguishable.** `alternates_for` keys priority on the
+primary subtag (`pt-BR` → `pt`), so `en-GB` and `en-US` get the same order.
+Widening the signature to take a region would change the FFI surface; the
+full set is reachable either way.
+
 ## Deferred
 
-- Currency (`$`), dash (`-`) and typographic-quote (`'`/`"`) long-press
-  variants: a genuine iOS-parity gap, but there is no existing spec or
-  oracle to port (verified: no such table exists anywhere in the Kotlin
-  app). Tracked separately; needs its own symbol-set/ordering decision
-  before it can be built.
+- Long-press variants for `.` (ellipsis), `?` (`¿`) and `!` (`¡`). The
+  variants are real, but arming a long-press on a key changes **when that
+  key commits** — from finger-down to release — and `.` is the most
+  timing-sensitive key on the board: it drives double-space-period, sentence
+  detection and auto-capitalization. Changing its commit moment as a side
+  effect of adding an ellipsis is a bad trade. A test in `lib.rs`
+  (`the_deferred_punctuation_keys_have_no_variants_yet`) makes this deferral
+  visible if someone adds them without reading this.
 - The popup pixel hit-test (`variantIndexAt` in the retired `Accents.kt`)
   stays platform-side (`AccentSession.kt` / its Swift equivalent): it is
   geometry, not language data, and has no bearing on which variants exist.
