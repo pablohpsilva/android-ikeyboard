@@ -48,5 +48,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The off-device dictation disclosure (BR-21, BR-22, BR-43). Not
+             exported: only the keyboard opens it, and only from the mic key.
+             An IME has no Activity window, so this is how a consent gate is
+             shown without grafting the IME's token onto a Dialog. -->
+        <activity
+            android:name="com.featherkey.onboarding.DictationNoticeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.FeatherKey.Notice" />
     </application>
 </manifest>

@@ -3,4 +3,12 @@
     <!-- Compose supplies its own Material3 theming; this app theme only needs a
          sane window baseline. -->
     <style name="Theme.FeatherKey" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- The dictation notice (BR-21/BR-22/BR-43): a dialog-shaped window rather
+         than a full screen, so it reads as an interruption of typing that the
+         user can decline, not as leaving the app they were writing in. -->
+    <style name="Theme.FeatherKey.Notice" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
+    </style>
 </resources>

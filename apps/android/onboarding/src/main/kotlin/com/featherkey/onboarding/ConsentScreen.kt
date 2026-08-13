@@ -111,6 +111,35 @@ fun ConsentScreen(onContinue: (learningEnabled: Boolean) -> Unit) {
     }
 }
 
+/** The opt-in itself, raised into a card so the one thing being asked for reads
+ *  as a distinct decision rather than another line of body text. */
+@Composable
+private fun LearningOptIn(learningEnabled: Boolean, onLearningChanged: (Boolean) -> Unit) {
+    ElevatedCard {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Learn from what I type", style = MaterialTheme.typography.titleMedium)
+                // This said "Off by default" while the switch beside it defaults
+                // to ON (ConsentStore's learningEnabled defaults true, and
+                // OnboardingFlow seeds the switch true) — a false statement on
+                // the consent screen of a privacy-first keyboard. Corrected to
+                // describe what the switch actually does.
+                Text(
+                    "On by default. You can turn it off here or later, and " +
+                        "the keyboard works fully without it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.size(12.dp))
+            Switch(checked = learningEnabled, onCheckedChange = onLearningChanged)
+        }
+    }
+}
+
 @Composable
 private fun ConsentStep(
     learningEnabled: Boolean,
@@ -131,25 +160,19 @@ private fun ConsentStep(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // The opt-in itself, raised into a card so the one thing being asked for
-        // reads as a distinct decision rather than another line of body text.
-        ElevatedCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Learn from what I type", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Off by default. The keyboard works fully without it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.size(12.dp))
-                Switch(checked = learningEnabled, onCheckedChange = onLearningChanged)
-            }
-        }
+        // The one exception, stated up front rather than discovered later
+        // (BR-21, BR-22). The headline above promises typing never leaves the
+        // device; voice is not typing, but a reader will not draw that line for
+        // us, so we draw it here.
+        Text(
+            "One exception: voice typing. FeatherKey doesn’t do speech " +
+                "recognition itself — tapping the microphone sends your audio " +
+                "to your device’s speech service, usually Google’s. It asks " +
+                "before the first time, and you never have to use it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LearningOptIn(learningEnabled, onLearningChanged)
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
             Text("Continue")
         }

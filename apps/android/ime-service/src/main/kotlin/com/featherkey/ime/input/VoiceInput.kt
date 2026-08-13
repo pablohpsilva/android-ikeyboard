@@ -20,6 +20,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Toast
 import com.featherkey.ime.FeatherKeyImeService
+import com.featherkey.onboarding.DictationAction
+import com.featherkey.onboarding.dictationAction
 
 /**
  * Globe: open FeatherKey's own preferences — the keyboard's settings screen,
@@ -35,15 +37,28 @@ internal fun FeatherKeyImeService.openKeyboardPreferences() {
     runCatching { startActivity(intent) }
 }
 
-/** Mic: system voice typing via [SpeechRecognizer], committed into the field. */
+/**
+ * Mic: system voice typing via [SpeechRecognizer], committed into the field.
+ *
+ * ⚠️ This is the ONE part of FeatherKey that is not on-device. [SpeechRecognizer]
+ * hands the audio to the platform's recognition service — Google's, on a stock
+ * phone. BR-43 permits dictation only under the same privacy guarantees as
+ * typing, and BR-21/BR-22 (both Musts) require explicit consent and plain-
+ * language visibility for anything collected. Hence the gate below, and hence
+ * its position: BEFORE the permission check, so the user learns where their
+ * audio goes before being asked for access to it.
+ */
 internal fun FeatherKeyImeService.startVoiceInput() {
-    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-        Toast.makeText(this, "Enable microphone access for FeatherKey to use voice typing", Toast.LENGTH_LONG).show()
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(Uri.fromParts("package", packageName, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(intent) }
-        return
+    when (dictationAction(dictationDisclosed, micGranted())) {
+        DictationAction.SHOW_NOTICE -> {
+            showDictationNotice()
+            return
+        }
+        DictationAction.REQUEST_PERMISSION -> {
+            requestMicrophoneAccess()
+            return
+        }
+        DictationAction.START -> Unit
     }
     if (!SpeechRecognizer.isRecognitionAvailable(this)) {
         Toast.makeText(this, "Voice typing isn't available on this device", Toast.LENGTH_SHORT).show()
@@ -57,6 +72,34 @@ internal fun FeatherKeyImeService.startVoiceInput() {
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         runCatching { sr.startListening(intent) }
     }
+}
+
+internal fun FeatherKeyImeService.micGranted(): Boolean =
+    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+/** Hand off to system app settings, where the microphone permission lives. An
+ *  IME cannot request a runtime permission itself — it has no Activity. */
+internal fun FeatherKeyImeService.requestMicrophoneAccess() {
+    Toast.makeText(this, "Enable microphone access for FeatherKey to use voice typing", Toast.LENGTH_LONG).show()
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData(Uri.fromParts("package", packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { startActivity(intent) }
+}
+
+/**
+ * Show the off-device disclosure (BR-21, BR-22, BR-43). Addressed by class name
+ * so this module needs no compile dependency on :onboarding's Activity, the
+ * same way [openKeyboardPreferences] reaches settings-ui.
+ *
+ * Nothing is recorded and no recognizer is constructed on this path — the
+ * refusal case must touch the microphone in no way at all.
+ */
+internal fun FeatherKeyImeService.showDictationNotice() {
+    val intent = Intent()
+        .setClassName(packageName, "com.featherkey.onboarding.DictationNoticeActivity")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { startActivity(intent) }
 }
 
 internal fun FeatherKeyImeService.voiceListener() = object : RecognitionListener {

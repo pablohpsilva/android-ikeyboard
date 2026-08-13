@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,10 @@ internal fun PrivacySection(
 
     Section("Privacy & data") {
         LearningCard(learningEnabled, onLearningChanged)
+
+        Spacer(Modifier.size(12.dp))
+
+        DictationDisclosure()
 
         Spacer(Modifier.size(12.dp))
 
@@ -95,6 +100,40 @@ private fun LearningCard(learningEnabled: Boolean, onLearningChanged: (Boolean) 
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The one exception to the on-device promise, stated where someone looking for
+ * it will find it (BR-22).
+ *
+ * This is deliberately not a toggle. Voice typing is already opt-in per use —
+ * it happens only when the mic key is pressed, and the first press asks. A
+ * switch here would imply the feature does something in the background, which
+ * it does not.
+ */
+@Composable
+private fun DictationDisclosure() {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Voice typing", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Voice typing is the one part of FeatherKey that is not " +
+                    "on-device. FeatherKey does not do speech recognition " +
+                    "itself: when you tap the microphone, your audio is sent " +
+                    "to your device's speech recognition service — on most " +
+                    "phones that is Google — and their privacy policy applies " +
+                    "to it, not ours.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "The first time you tap the microphone, FeatherKey asks. " +
+                    "Everything else the keyboard does stays on this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

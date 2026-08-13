@@ -28,6 +28,7 @@ class ConsentStore(private val context: Context) {
 
     private val learningEnabledKey = booleanPreferencesKey("learning_enabled")
     private val onboardingCompleteKey = booleanPreferencesKey("onboarding_complete")
+    private val dictationDisclosedKey = booleanPreferencesKey("dictation_disclosed")
 
     /** Whether on-device learning is enabled. Default: true (learn by default). */
     val learningEnabled: Flow<Boolean> =
@@ -49,5 +50,24 @@ class ConsentStore(private val context: Context) {
 
     suspend fun setOnboardingComplete(complete: Boolean) {
         context.dataStore.edit { it[onboardingCompleteKey] = complete }
+    }
+
+    /**
+     * Whether the user has been shown the dictation notice **and accepted it**
+     * (BR-21, BR-22, BR-43). Default: false.
+     *
+     * Default-false is load-bearing rather than incidental: 0.3.0 shipped
+     * dictation with no disclosure at all, so an existing install has never seen
+     * the notice and must see it on the next mic press. There is no migration
+     * that could set this true honestly.
+     *
+     * Declining leaves it false, so "Not now" re-offers on the next press
+     * instead of being remembered as a refusal — see [dictationAction].
+     */
+    val dictationDisclosed: Flow<Boolean> =
+        context.dataStore.data.map { it[dictationDisclosedKey] ?: false }
+
+    suspend fun setDictationDisclosed(disclosed: Boolean) {
+        context.dataStore.edit { it[dictationDisclosedKey] = disclosed }
     }
 }
