@@ -45,58 +45,11 @@ internal fun PrivacySection(
     var dataPresent by remember { mutableStateOf(hasLearnedData) }
 
     Section("Privacy & data") {
-        // The learning opt-in, raised into a primary-tinted card: the strongest
-        // trust control shouldn't read as quiet helper text (a brief "known gap").
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Learn from what I type", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Learned words stay on this device. Nothing is uploaded, ever.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Spacer(Modifier.size(12.dp))
-                    Switch(checked = learningEnabled, onCheckedChange = onLearningChanged)
-                }
-                if (!learningEnabled) {
-                    Text(
-                        "FeatherKey isn’t learning anything right now. Turn this on for " +
-                            "suggestions that adapt to how you write.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        }
+        LearningCard(learningEnabled, onLearningChanged)
 
         Spacer(Modifier.size(12.dp))
 
-        // Clear learned data — guarded. Disabled (with an honest empty state) when
-        // there is nothing to clear.
-        if (dataPresent) {
-            OutlinedButton(
-                onClick = { confirmClear = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
-            ) { Text("Clear learned data") }
-        } else {
-            Text(
-                "Nothing learned yet — as you type, your common words will start " +
-                    "appearing sooner.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+        ClearDataControl(dataPresent, onClear = { confirmClear = true })
     }
 
     if (confirmClear) {
@@ -108,6 +61,63 @@ internal fun PrivacySection(
                 onCleared()
             },
             onDismiss = { confirmClear = false },
+        )
+    }
+}
+
+/** The learning opt-in, raised into a primary-tinted card: the strongest trust
+ *  control shouldn't read as quiet helper text (a brief "known gap"). */
+@Composable
+private fun LearningCard(learningEnabled: Boolean, onLearningChanged: (Boolean) -> Unit) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Learn from what I type", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Learned words stay on this device. Nothing is uploaded, ever.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Spacer(Modifier.size(12.dp))
+                Switch(checked = learningEnabled, onCheckedChange = onLearningChanged)
+            }
+            if (!learningEnabled) {
+                Text(
+                    "FeatherKey isn’t learning anything right now. Turn this on for " +
+                        "suggestions that adapt to how you write.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+/** Clear learned data — guarded. Replaced by an honest empty state (rather than
+ *  a disabled button) when there is nothing to clear. */
+@Composable
+private fun ClearDataControl(dataPresent: Boolean, onClear: () -> Unit) {
+    if (dataPresent) {
+        OutlinedButton(
+            onClick = onClear,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+        ) { Text("Clear learned data") }
+    } else {
+        Text(
+            "Nothing learned yet — as you type, your common words will start " +
+                "appearing sooner.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
         )
     }
 }

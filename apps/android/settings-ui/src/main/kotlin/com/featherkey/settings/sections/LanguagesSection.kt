@@ -47,38 +47,7 @@ internal fun LanguagesSection(
     val available = languages.filter { it.tag !in active }
 
     Section("Languages") {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                Text(
-                    "Active",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
-                )
-                activeLangs.forEachIndexed { index, lang ->
-                    LanguageRow(
-                        lang = lang,
-                        isPrimary = index == 0,
-                        canRemove = activeLangs.size > 1,
-                        onMakePrimary = { update(listOf(lang.tag) + active.filter { it != lang.tag }) },
-                        onRemove = { update(active.filter { it != lang.tag }) },
-                    )
-                }
-
-                if (available.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                    Text(
-                        "Add a language",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 20.dp, bottom = 4.dp),
-                    )
-                    available.forEach { lang ->
-                        AvailableLanguageRow(lang = lang, onAdd = { update(active + lang.tag) })
-                    }
-                }
-            }
-        }
+        LanguageCard(active, activeLangs, available, onUpdate = ::update)
         Text(
             "Several languages can be active at once — the keyboard blends them and " +
                 "follows what you’re writing in. The primary language leads the space bar.",
@@ -86,6 +55,50 @@ internal fun LanguagesSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp),
         )
+    }
+}
+
+/** The card itself: the active languages, then the ones that can be added.
+ *  Split out of [LanguagesSection] only for length; it holds no state of its
+ *  own and every edit still goes through the caller's `update`. */
+@Composable
+private fun LanguageCard(
+    active: List<String>,
+    activeLangs: List<KeyboardLanguage>,
+    available: List<KeyboardLanguage>,
+    onUpdate: (List<String>) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+            Text(
+                "Active",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
+            )
+            activeLangs.forEachIndexed { index, lang ->
+                LanguageRow(
+                    lang = lang,
+                    isPrimary = index == 0,
+                    canRemove = activeLangs.size > 1,
+                    onMakePrimary = { onUpdate(listOf(lang.tag) + active.filter { it != lang.tag }) },
+                    onRemove = { onUpdate(active.filter { it != lang.tag }) },
+                )
+            }
+
+            if (available.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                Text(
+                    "Add a language",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, bottom = 4.dp),
+                )
+                available.forEach { lang ->
+                    AvailableLanguageRow(lang = lang, onAdd = { onUpdate(active + lang.tag) })
+                }
+            }
+        }
     }
 }
 

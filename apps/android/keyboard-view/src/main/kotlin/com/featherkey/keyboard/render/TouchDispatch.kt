@@ -42,115 +42,131 @@ internal fun KeyboardView.handleTouch(event: MotionEvent): Boolean {
     // The emoji page has its own tap-vs-drag scroll model; keep it off the
     // letter/gesture path entirely.
     if (page == Page.EMOJI) return onEmojiTouch(event)
-    when (event.actionMasked) {
-        MotionEvent.ACTION_DOWN -> {
-            // A finger between keys lands in the small gap between two rects and
-            // used to hit nothing — the tap vanished ("I typed but got nothing").
-            // Fall back to the nearest cell so no in-area tap is ever dropped;
-            // for letters, decode + the per-user tap model then resolve which
-            // key was meant. The threshold keeps a tap on the empty strip (a
-            // whole row away) from snapping to a letter.
-            val hit = cells.firstOrNull { it.rect.contains(event.x, event.y) }
-                ?: nearestCell(event.x, event.y)
-            if (hit != null) keyPressFeedback()
-            // A letter press may become a swipe: defer its commit to UP and
-            // start tracking a path. Everything else fires immediately.
-            if (page == Page.ALPHA && hit is Cell.Letter) {
-                gestureCell = hit
-                gesturePointerId = event.getPointerId(0)
-                gesturing = false
-                trailLen = 0f
-                trail.clear(); trail.add(PointF(event.x, event.y))
-                pressed = hit; invalidate()
-                if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
-                    postDelayed(longPressRunnable, longPressTimeoutMs())
-                }
-            } else {
-                gestureCell = null
-                pressed = hit; invalidate()
-                if (hit != null) fire(hit, event.x, event.y)
-                // Holding backspace repeats the delete until the finger lifts.
-                if (hit is Cell.Special && hit.kind == Sp.BACKSPACE) startBackspaceRepeat()
-            }
-            return true
+    // `else -> false` is the branch that reaches `super.onTouchEvent` (see the
+    // doc comment above): an actionMasked matching none of the six below —
+    // ACTION_OUTSIDE, hover and button events. It is NOT the emoji page, which
+    // returns above on both of `onEmojiTouch`'s paths.
+    return when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> onTouchDown(event)
+        MotionEvent.ACTION_POINTER_DOWN -> onTouchPointerDown(event)
+        MotionEvent.ACTION_MOVE -> onTouchMove(event)
+        MotionEvent.ACTION_POINTER_UP -> onTouchPointerUp(event)
+        MotionEvent.ACTION_UP -> onTouchUp()
+        MotionEvent.ACTION_CANCEL -> onTouchCancel()
+        else -> false
+    }
+}
+
+private fun KeyboardView.onTouchDown(event: MotionEvent): Boolean {
+    // A finger between keys lands in the small gap between two rects and
+    // used to hit nothing — the tap vanished ("I typed but got nothing").
+    // Fall back to the nearest cell so no in-area tap is ever dropped;
+    // for letters, decode + the per-user tap model then resolve which
+    // key was meant. The threshold keeps a tap on the empty strip (a
+    // whole row away) from snapping to a letter.
+    val hit = cells.firstOrNull { it.rect.contains(event.x, event.y) }
+        ?: nearestCell(event.x, event.y)
+    if (hit != null) keyPressFeedback()
+    // A letter press may become a swipe: defer its commit to UP and
+    // start tracking a path. Everything else fires immediately.
+    if (page == Page.ALPHA && hit is Cell.Letter) {
+        gestureCell = hit
+        gesturePointerId = event.getPointerId(0)
+        gesturing = false
+        trailLen = 0f
+        trail.clear(); trail.add(PointF(event.x, event.y))
+        pressed = hit; invalidate()
+        if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
+            postDelayed(longPressRunnable, longPressTimeoutMs())
         }
-        MotionEvent.ACTION_POINTER_DOWN -> {
-            // A second finger arrived. A swipe is single-touch: if the first
-            // finger is a pending letter that has NOT yet become a glide,
-            // commit it as a tap now and hand the press to the new finger
-            // (true two-finger fast typing). If a glide is already under way,
-            // or the accent popup is open, ignore the extra finger.
-            val g = gestureCell
-            if (page == Page.ALPHA && g != null && !gesturing && !accentActive()) {
-                val down = trail.firstOrNull()
-                removeCallbacks(longPressRunnable)
-                fire(g, down?.x ?: g.rect.centerX(), down?.y ?: g.rect.centerY())
-                val ai = event.actionIndex
-                val nx = event.getX(ai); val ny = event.getY(ai)
-                val hit = cells.firstOrNull { it.rect.contains(nx, ny) } ?: nearestCell(nx, ny)
-                if (hit is Cell.Letter) {
-                    keyPressFeedback()
-                    gestureCell = hit
-                    gesturePointerId = event.getPointerId(ai)
-                    gesturing = false; trailLen = 0f
-                    trail.clear(); trail.add(PointF(nx, ny))
-                    pressed = hit; invalidate()
-                    if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
-                        postDelayed(longPressRunnable, longPressTimeoutMs())
-                    }
-                } else {
-                    resetGesture()
-                }
+    } else {
+        gestureCell = null
+        pressed = hit; invalidate()
+        if (hit != null) fire(hit, event.x, event.y)
+        // Holding backspace repeats the delete until the finger lifts.
+        if (hit is Cell.Special && hit.kind == Sp.BACKSPACE) startBackspaceRepeat()
+    }
+    return true
+}
+
+private fun KeyboardView.onTouchPointerDown(event: MotionEvent): Boolean {
+    // A second finger arrived. A swipe is single-touch: if the first
+    // finger is a pending letter that has NOT yet become a glide,
+    // commit it as a tap now and hand the press to the new finger
+    // (true two-finger fast typing). If a glide is already under way,
+    // or the accent popup is open, ignore the extra finger.
+    val g = gestureCell
+    if (page == Page.ALPHA && g != null && !gesturing && !accentActive()) {
+        val down = trail.firstOrNull()
+        removeCallbacks(longPressRunnable)
+        fire(g, down?.x ?: g.rect.centerX(), down?.y ?: g.rect.centerY())
+        val ai = event.actionIndex
+        val nx = event.getX(ai); val ny = event.getY(ai)
+        val hit = cells.firstOrNull { it.rect.contains(nx, ny) } ?: nearestCell(nx, ny)
+        if (hit is Cell.Letter) {
+            keyPressFeedback()
+            gestureCell = hit
+            gesturePointerId = event.getPointerId(ai)
+            gesturing = false; trailLen = 0f
+            trail.clear(); trail.add(PointF(nx, ny))
+            pressed = hit; invalidate()
+            if (onAccentAlternates(hit.label.firstOrNull() ?: ' ').isNotEmpty()) {
+                postDelayed(longPressRunnable, longPressTimeoutMs())
             }
-            return true
-        }
-        MotionEvent.ACTION_MOVE -> {
-            if (accentActive()) { updateAccentSelection(event.x); return true }
-            val g = gestureCell ?: return true
-            val idx = event.findPointerIndex(gesturePointerId)
-            if (idx < 0) return true // the owning finger isn't in this event
-            val p = PointF(event.getX(idx), event.getY(idx))
-            val last = trail.lastOrNull()
-            if (last != null) trailLen += kotlin.math.hypot(p.x - last.x, p.y - last.y)
-            trail.add(p)
-            if (!gesturing && trailLen > gestureStartThreshold()) {
-                gesturing = true; pressed = null
-                removeCallbacks(longPressRunnable) // finger moved: it's a swipe
-            }
-            if (gesturing) invalidate()
-            return true
-        }
-        MotionEvent.ACTION_POINTER_UP -> {
-            // The finger that owns the current press lifted: finalize it now.
-            // A non-owning finger lifting (e.g. one already committed as a
-            // tap) is a no-op — only the owner drives the gesture.
-            if (event.getPointerId(event.actionIndex) == gesturePointerId) {
-                removeCallbacks(longPressRunnable)
-                finalizeGestureOrTap()
-            }
-            return true
-        }
-        MotionEvent.ACTION_UP -> {
-            removeCallbacks(longPressRunnable)
-            stopBackspaceRepeat()
-            if (accentActive()) {
-                val chosen = accentSession.release()
-                if (chosen != null) {
-                    lastShiftTapAt = 0L // a letter: breaks the shift double-tap window
-                    onAccentKey?.invoke(chosen)
-                }
-                resetAccent(); resetGesture()
-                return true
-            }
-            finalizeGestureOrTap()
-            return true
-        }
-        MotionEvent.ACTION_CANCEL -> {
-            removeCallbacks(longPressRunnable); stopBackspaceRepeat()
-            resetAccent(); resetGesture(); return true
+        } else {
+            resetGesture()
         }
     }
-    return false
+    return true
+}
+
+private fun KeyboardView.onTouchMove(event: MotionEvent): Boolean {
+    if (accentActive()) { updateAccentSelection(event.x); return true }
+    val g = gestureCell ?: return true
+    val idx = event.findPointerIndex(gesturePointerId)
+    if (idx < 0) return true // the owning finger isn't in this event
+    val p = PointF(event.getX(idx), event.getY(idx))
+    val last = trail.lastOrNull()
+    if (last != null) trailLen += kotlin.math.hypot(p.x - last.x, p.y - last.y)
+    trail.add(p)
+    if (!gesturing && trailLen > gestureStartThreshold()) {
+        gesturing = true; pressed = null
+        removeCallbacks(longPressRunnable) // finger moved: it's a swipe
+    }
+    if (gesturing) invalidate()
+    return true
+}
+
+private fun KeyboardView.onTouchPointerUp(event: MotionEvent): Boolean {
+    // The finger that owns the current press lifted: finalize it now.
+    // A non-owning finger lifting (e.g. one already committed as a
+    // tap) is a no-op — only the owner drives the gesture.
+    if (event.getPointerId(event.actionIndex) == gesturePointerId) {
+        removeCallbacks(longPressRunnable)
+        finalizeGestureOrTap()
+    }
+    return true
+}
+
+private fun KeyboardView.onTouchUp(): Boolean {
+    removeCallbacks(longPressRunnable)
+    stopBackspaceRepeat()
+    if (accentActive()) {
+        val chosen = accentSession.release()
+        if (chosen != null) {
+            lastShiftTapAt = 0L // a letter: breaks the shift double-tap window
+            onAccentKey?.invoke(chosen)
+        }
+        resetAccent(); resetGesture()
+        return true
+    }
+    finalizeGestureOrTap()
+    return true
+}
+
+private fun KeyboardView.onTouchCancel(): Boolean {
+    removeCallbacks(longPressRunnable); stopBackspaceRepeat()
+    resetAccent(); resetGesture(); return true
 }
 
 /** Commit the current press: a glide of ≥3 points fires a swipe; anything

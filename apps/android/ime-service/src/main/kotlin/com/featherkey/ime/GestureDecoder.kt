@@ -129,21 +129,59 @@ object GestureDecoder {
         limit: Int = 4,
     ): List<String> {
         if (path.size < 3 || centers.isEmpty()) return emptyList()
-        val step = avgKeyStep(centers)
-        val pruneR = step * 1.7f
+        val g = prepareGesture(path, avgKeyStep(centers)) ?: return emptyList()
 
-        // The gesture path, resampled once into reused arrays, then normalised.
-        val pathX = FloatArray(path.size) { path[it].x }
-        val pathY = FloatArray(path.size) { path[it].y }
+        val scored = scoreCandidates(g, centers, index, rankOf, learned)
+        scored.sortBy { it.second }
+        val out = ArrayList<String>(limit)
+        for ((w, _) in scored) {
+            if (w !in out) out.add(w)
+            if (out.size >= limit) break
+        }
+        return out
+    }
+
+    /** The gesture path resampled to [SAMPLES] points and normalised, plus the
+     *  derived constants every candidate is compared against. Fields, not locals,
+     *  so [scoreCandidates] can be its own function without a fifteen-argument
+     *  signature — the buffers themselves are still allocated once per decode,
+     *  which is the property the allocation-free inner loop depends on. */
+    private class Gesture(val step: Float) {
         val gx = FloatArray(SAMPLES)
         val gy = FloatArray(SAMPLES)
-        if (!resampleInto(pathX, pathY, path.size, FloatArray(path.size), gx, gy)) return emptyList()
         val ngx = FloatArray(SAMPLES)
         val ngy = FloatArray(SAMPLES)
-        normalizeInto(gx, gy, SAMPLES, ngx, ngy)
-        val startX = gx[0]; val startY = gy[0]
-        val endX = gx[SAMPLES - 1]; val endY = gy[SAMPLES - 1]
+        val pruneR = step * 1.7f
+        val startX: Float get() = gx[0]
+        val startY: Float get() = gy[0]
+        val endX: Float get() = gx[SAMPLES - 1]
+        val endY: Float get() = gy[SAMPLES - 1]
+    }
 
+    /** Resample the path once into reused arrays, then normalise. Null for a
+     *  degenerate (zero-length) path. */
+    private fun prepareGesture(path: List<PointF>, step: Float): Gesture? {
+        val g = Gesture(step)
+        val pathX = FloatArray(path.size) { path[it].x }
+        val pathY = FloatArray(path.size) { path[it].y }
+        if (!resampleInto(pathX, pathY, path.size, FloatArray(path.size), g.gx, g.gy)) return null
+        normalizeInto(g.gx, g.gy, SAMPLES, g.ngx, g.ngy)
+        return g
+    }
+
+    /** Score every vocabulary word that survives the start/end-key prune.
+     *
+     * Only words whose first key lies within the prune radius of the gesture
+     * start can match, so scan just those buckets rather than every word. The
+     * end-key prune and the per-key centre lookups below reproduce the old
+     * whole-vocabulary scan's accept condition exactly. */
+    private fun scoreCandidates(
+        g: Gesture,
+        centers: Map<Char, PointF>,
+        index: Index,
+        rankOf: (String) -> Int,
+        learned: Map<String, Int>,
+    ): ArrayList<Pair<String, Float>> {
         // Per-candidate scratch, reused across every word.
         val polyX = FloatArray(MAX_KEYS)
         val polyY = FloatArray(MAX_KEYS)
@@ -152,15 +190,11 @@ object GestureDecoder {
         val nix = FloatArray(SAMPLES); val niy = FloatArray(SAMPLES)
 
         val scored = ArrayList<Pair<String, Float>>()
-        // Only words whose first key lies within the prune radius of the gesture
-        // start can match, so scan just those buckets rather than every word. The
-        // end-key prune and the per-key centre lookups below reproduce the old
-        // whole-vocabulary scan's accept condition exactly.
         for ((firstKey, firstC) in centers) {
-            if (hypot(startX - firstC.x, startY - firstC.y) > pruneR) continue
+            if (hypot(g.startX - firstC.x, g.startY - firstC.y) > g.pruneR) continue
             for (e in index.bucket(firstKey)) {
                 val lastC = centers[e.last] ?: continue
-                if (hypot(endX - lastC.x, endY - lastC.y) > pruneR) continue
+                if (hypot(g.endX - lastC.x, g.endY - lastC.y) > g.pruneR) continue
                 // Fold the word's characters straight into the poly buffer: accents
                 // fold to their base key ('é'→'e'), non-key characters (apostrophe)
                 // are dropped — exactly [keyPath], but without allocating a list.
@@ -176,12 +210,12 @@ object GestureDecoder {
                 var loc = 0f
                 var shape = 0f
                 for (i in 0 until SAMPLES) {
-                    loc += hypot(gx[i] - ix[i], gy[i] - iy[i])
-                    shape += hypot(ngx[i] - nix[i], ngy[i] - niy[i])
+                    loc += hypot(g.gx[i] - ix[i], g.gy[i] - iy[i])
+                    shape += hypot(g.ngx[i] - nix[i], g.ngy[i] - niy[i])
                 }
                 loc /= SAMPLES
                 shape /= SAMPLES
-                var score = loc + SHAPE_WEIGHT * step * shape
+                var score = loc + SHAPE_WEIGHT * g.step * shape
                 score *= when {
                     learned.containsKey(e.word) -> LEARNED_BOOST
                     else -> {
@@ -193,13 +227,7 @@ object GestureDecoder {
                 scored.add(e.word to score)
             }
         }
-        scored.sortBy { it.second }
-        val out = ArrayList<String>(limit)
-        for ((w, _) in scored) {
-            if (w !in out) out.add(w)
-            if (out.size >= limit) break
-        }
-        return out
+        return scored
     }
 
     /** Arc-length resample the polyline in `xs`/`ys[0 until n]` to [SAMPLES] evenly

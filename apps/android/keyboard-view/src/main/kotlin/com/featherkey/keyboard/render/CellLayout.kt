@@ -56,42 +56,30 @@ internal fun KeyboardView.layoutCells(): List<Cell> {
     return built
 }
 
-internal fun KeyboardView.buildCells(w: Int, h: Int): List<Cell> {
-    // The emoji page draws and hit-tests itself (its grid is far too many keys
-    // to model as [Cell]s), so it contributes no cells to the standard grid.
-    if (page == Page.EMOJI) return emptyList()
+/**
+ * The board geometry for one layout pass, plus the row builders that consume it.
+ *
+ * These were local `fun`s closing over `buildCells`'s locals. Promoting the
+ * locals to fields is what lets the builders become methods — the arithmetic in
+ * each is unchanged, and `top` still advances as a single running cursor down
+ * the board, which is why it is a `var` here rather than a parameter.
+ */
+private class Grid(
+    val w: Int,
+    val sideMargin: Float,
+    val contentW: Float,
+    val baseKeyW: Float,
+    val sideW: Float,
+    val keyGap: Float,
+    val rowHeight: Float,
+    val rowGap: Float,
+    var top: Float,
+) {
     val out = ArrayList<Cell>()
-    val contentW = w - sideMargin * 2
-    // Letter-key width adapts to the widest alpha row so a 12-column Cyrillic
-    // block fits; number/symbol pages keep their fixed 10 columns. A bottom
-    // alpha row of `n` letters plus the two 1.5-width side keys spans `n + 3`
-    // columns, so the widest row (max 12) sets the count and everything else
-    // fits within it.
-    val cols = if (page == Page.ALPHA) {
-        maxOf(10, renderKeys.groupBy { it.y }.values.maxOfOrNull { it.size } ?: 10)
-    } else {
-        10
-    }
-    val baseKeyW = (contentW - keyGap * (cols - 1)) / cols
-    val sideW = baseKeyW * 1.5f
 
     fun rowStart(n: Int) = sideMargin + (contentW - (n * baseKeyW + (n - 1) * keyGap)) / 2f
 
-    // The suggestion band occupies the top [stripBand] px (a constant height)
-    // and the key grid starts just below it. The three Suggest cells span the
-    // band; they take taps only where a suggestion is actually drawn.
-    val band = stripBand
-    // Strip band: [settings] [sugg0] [sugg1] [sugg2] [voice]. iconW = band →
-    // square icons. The globe/mic reuse Sp.GLOBE/Sp.MIC, so their draw and
-    // onFunctionKey wiring is unchanged (globe → Settings, mic → voice).
-    val strip = KeyboardGeometry.stripSubRects(w.toFloat(), band, band)
-    fun rf(r: Rect4) = RectF(r.left, r.top, r.right, r.bottom)
-    out += Cell.Special(rf(strip.settings), Sp.GLOBE)
-    strip.suggestions.forEachIndexed { i, r -> out += Cell.Suggest(rf(r), i) }
-    out += Cell.Special(rf(strip.voice), Sp.MIC)
-    var top = KeyboardGeometry.contentTopPx(stripReserved = true, stripPx = band)
-
-    // A char/letter row of equal-width keys, centred.
+    /** A char/letter row of equal-width keys, centred. */
     fun charRow(labels: List<String>, decodeKeys: List<RenderKey>?) {
         val n = labels.size
         var x = rowStart(n)
@@ -107,9 +95,9 @@ internal fun KeyboardView.buildCells(w: Int, h: Int): List<Cell> {
         top += rowHeight
     }
 
-    // Last content row: [left special] middle [backspace]. `fill` spreads the
-    // middle keys edge-to-edge (number/symbol pages); otherwise they are
-    // centred at their natural width (letter page).
+    /** Last content row: [left special] middle [backspace]. `fill` spreads the
+     *  middle keys edge-to-edge (number/symbol pages); otherwise they are
+     *  centred at their natural width (letter page). */
     fun lastRow(left: Sp, middleLabels: List<String>, decodeKeys: List<RenderKey>?, fill: Boolean) {
         val kt = top + rowGap / 2f; val kb = top + rowHeight - rowGap / 2f
         out += Cell.Special(RectF(sideMargin, kt, sideMargin + sideW, kb), left)
@@ -137,76 +125,132 @@ internal fun KeyboardView.buildCells(w: Int, h: Int): List<Cell> {
         top += rowHeight
     }
 
+    fun dialRow(keys: List<DialKey>, cols: Int, backspace: Boolean) {
+        val kt = top + rowGap / 2f; val kb = top + rowHeight - rowGap / 2f
+        val kw = (contentW - keyGap * (cols - 1)) / cols
+        var x = sideMargin
+        for (k in keys) {
+            out += Cell.Char(RectF(x, kt, x + kw, kb), k.label, k.sub); x += kw + keyGap
+        }
+        if (backspace) { out += Cell.Special(RectF(x, kt, x + kw, kb), Sp.BACKSPACE) }
+        top += rowHeight
+    }
+}
+
+internal fun KeyboardView.buildCells(w: Int, h: Int): List<Cell> {
+    // The emoji page draws and hit-tests itself (its grid is far too many keys
+    // to model as [Cell]s), so it contributes no cells to the standard grid.
+    if (page == Page.EMOJI) return emptyList()
+    val g = newGrid(w)
+    addStripCells(g)
+    addPageRows(g)
+    addFunctionRow(g)
+    return g.out
+}
+
+private fun KeyboardView.newGrid(w: Int): Grid {
+    val contentW = w - sideMargin * 2
+    // Letter-key width adapts to the widest alpha row so a 12-column Cyrillic
+    // block fits; number/symbol pages keep their fixed 10 columns. A bottom
+    // alpha row of `n` letters plus the two 1.5-width side keys spans `n + 3`
+    // columns, so the widest row (max 12) sets the count and everything else
+    // fits within it.
+    val cols = if (page == Page.ALPHA) {
+        maxOf(10, renderKeys.groupBy { it.y }.values.maxOfOrNull { it.size } ?: 10)
+    } else {
+        10
+    }
+    val baseKeyW = (contentW - keyGap * (cols - 1)) / cols
+    return Grid(
+        w = w,
+        sideMargin = sideMargin,
+        contentW = contentW,
+        baseKeyW = baseKeyW,
+        sideW = baseKeyW * 1.5f,
+        keyGap = keyGap,
+        rowHeight = rowHeight,
+        rowGap = rowGap,
+        // The suggestion band occupies the top [stripBand] px (a constant
+        // height) and the key grid starts just below it.
+        top = KeyboardGeometry.contentTopPx(stripReserved = true, stripPx = stripBand),
+    )
+}
+
+/** Strip band: [settings] [sugg0] [sugg1] [sugg2] [voice]. iconW = band →
+ *  square icons. The globe/mic reuse Sp.GLOBE/Sp.MIC, so their draw and
+ *  onFunctionKey wiring is unchanged (globe → Settings, mic → voice). The three
+ *  Suggest cells span the band; they take taps only where a suggestion is
+ *  actually drawn. */
+private fun KeyboardView.addStripCells(g: Grid) {
+    val band = stripBand
+    val strip = KeyboardGeometry.stripSubRects(g.w.toFloat(), band, band)
+    fun rf(r: Rect4) = RectF(r.left, r.top, r.right, r.bottom)
+    g.out += Cell.Special(rf(strip.settings), Sp.GLOBE)
+    strip.suggestions.forEachIndexed { i, r -> g.out += Cell.Suggest(rf(r), i) }
+    g.out += Cell.Special(rf(strip.voice), Sp.MIC)
+}
+
+private fun KeyboardView.addPageRows(g: Grid) {
     when (page) {
         Page.ALPHA -> {
             val rows = renderKeys.groupBy { it.y }.toSortedMap().values.map { it.sortedBy { k -> k.x } }
             val r1 = rows.getOrElse(0) { emptyList() }
             val r2 = rows.getOrElse(1) { emptyList() }
             val r3 = rows.getOrElse(2) { emptyList() }
-            charRow(r1.map { it.label }, r1)
-            charRow(r2.map { it.label }, r2)
-            lastRow(Sp.SHIFT, r3.map { it.label }, r3, fill = false)
+            g.charRow(r1.map { it.label }, r1)
+            g.charRow(r2.map { it.label }, r2)
+            g.lastRow(Sp.SHIFT, r3.map { it.label }, r3, fill = false)
         }
         Page.NUMBERS -> {
-            charRow(NUMBERS_R1, null)
-            charRow(NUMBERS_R2, null)
-            lastRow(Sp.TO_SYMBOLS, PUNCT_R3, null, fill = true)
+            g.charRow(NUMBERS_R1, null)
+            g.charRow(NUMBERS_R2, null)
+            g.lastRow(Sp.TO_SYMBOLS, PUNCT_R3, null, fill = true)
         }
         Page.SYMBOLS -> {
-            charRow(SYMBOLS_R1, null)
-            charRow(SYMBOLS_R2, null)
-            lastRow(Sp.TO_NUMBERS, PUNCT_R3, null, fill = true)
+            g.charRow(SYMBOLS_R1, null)
+            g.charRow(SYMBOLS_R2, null)
+            g.lastRow(Sp.TO_NUMBERS, PUNCT_R3, null, fill = true)
         }
         Page.EMOJI -> Unit // handled by the early return above; builds no cells
         Page.PHONE -> {
-            // `contentW` is already defined above in buildCells; reuse it.
-            fun dialRow(keys: List<DialKey>, cols: Int, backspace: Boolean) {
-                val kt = top + rowGap / 2f; val kb = top + rowHeight - rowGap / 2f
-                val kw = (contentW - keyGap * (cols - 1)) / cols
-                var x = sideMargin
-                for (k in keys) {
-                    out += Cell.Char(RectF(x, kt, x + kw, kb), k.label, k.sub); x += kw + keyGap
-                }
-                if (backspace) { out += Cell.Special(RectF(x, kt, x + kw, kb), Sp.BACKSPACE) }
-                top += rowHeight
-            }
-            dialRow(Dialpad.ROWS[0], cols = 3, backspace = false)
-            dialRow(Dialpad.ROWS[1], cols = 3, backspace = false)
-            dialRow(Dialpad.ROWS[2], cols = 3, backspace = false)
-            dialRow(Dialpad.ROWS[3], cols = 4, backspace = true) // ". , 0 ⌫"
+            g.dialRow(Dialpad.ROWS[0], cols = 3, backspace = false)
+            g.dialRow(Dialpad.ROWS[1], cols = 3, backspace = false)
+            g.dialRow(Dialpad.ROWS[2], cols = 3, backspace = false)
+            g.dialRow(Dialpad.ROWS[3], cols = 4, backspace = true) // ". , 0 ⌫"
         }
     }
+}
 
-    // Function row: [123|ABC] [emoji] [affix?] [ space ] [affix?] [ return ].
-    // The emoji key sits between the page-switch key and the space bar
-    // (iOS-style). On the letter page, email/URL fields insert one affix key on
-    // each side of the space bar (email → "@" | space | "." ; URL → "." | space
-    // | "/"); the space bar shrinks to fit. Other pages carry these characters
-    // already, so no affixes are added there. The dialpad (numeric-only fields)
-    // is fully numeric and omits this row entirely.
-    if (showsFunctionRow) run {
-        val kt = top + rowGap / 2f; val kb = top + funcRowHeight - rowGap / 2f
-        val fSideW = baseKeyW * 2f
-        val leftKind = if (page == Page.ALPHA) Sp.TO_NUMBERS else Sp.TO_ALPHA
-        out += Cell.Special(RectF(sideMargin, kt, sideMargin + fSideW, kb), leftKind)
-        val retLeft = w - sideMargin - fSideW
-        out += Cell.Special(RectF(retLeft, kt, w - sideMargin, kb), Sp.ENTER)
-        val emojiLeft = sideMargin + fSideW + keyGap
-        val emojiW = baseKeyW * 1.2f
-        out += Cell.Special(RectF(emojiLeft, kt, emojiLeft + emojiW, kb), Sp.TO_EMOJI)
+/**
+ * Function row: [123|ABC] [emoji] [affix?] [ space ] [affix?] [ return ].
+ * The emoji key sits between the page-switch key and the space bar
+ * (iOS-style). On the letter page, email/URL fields insert one affix key on
+ * each side of the space bar (email → "@" | space | "." ; URL → "." | space
+ * | "/"); the space bar shrinks to fit. Other pages carry these characters
+ * already, so no affixes are added there. The dialpad (numeric-only fields)
+ * is fully numeric and omits this row entirely.
+ */
+private fun KeyboardView.addFunctionRow(g: Grid) {
+    if (!showsFunctionRow) return
+    val kt = g.top + g.rowGap / 2f; val kb = g.top + funcRowHeight - g.rowGap / 2f
+    val fSideW = g.baseKeyW * 2f
+    val leftKind = if (page == Page.ALPHA) Sp.TO_NUMBERS else Sp.TO_ALPHA
+    g.out += Cell.Special(RectF(g.sideMargin, kt, g.sideMargin + fSideW, kb), leftKind)
+    val retLeft = g.w - g.sideMargin - fSideW
+    g.out += Cell.Special(RectF(retLeft, kt, g.w - g.sideMargin, kb), Sp.ENTER)
+    val emojiLeft = g.sideMargin + fSideW + g.keyGap
+    val emojiW = g.baseKeyW * 1.2f
+    g.out += Cell.Special(RectF(emojiLeft, kt, emojiLeft + emojiW, kb), Sp.TO_EMOJI)
 
-        var spaceLeft = emojiLeft + emojiW + keyGap
-        var spaceRight = retLeft - keyGap
-        if (page == Page.ALPHA && affixKeys.size == 2) {
-            val aw = baseKeyW
-            out += Cell.Char(RectF(spaceLeft, kt, spaceLeft + aw, kb), affixKeys[0])
-            spaceLeft += aw + keyGap
-            out += Cell.Char(RectF(spaceRight - aw, kt, spaceRight, kb), affixKeys[1])
-            spaceRight -= aw + keyGap
-        }
-        out += Cell.Special(RectF(spaceLeft, kt, spaceRight, kb), Sp.SPACE)
-        top += funcRowHeight
+    var spaceLeft = emojiLeft + emojiW + g.keyGap
+    var spaceRight = retLeft - g.keyGap
+    if (page == Page.ALPHA && affixKeys.size == 2) {
+        val aw = g.baseKeyW
+        g.out += Cell.Char(RectF(spaceLeft, kt, spaceLeft + aw, kb), affixKeys[0])
+        spaceLeft += aw + g.keyGap
+        g.out += Cell.Char(RectF(spaceRight - aw, kt, spaceRight, kb), affixKeys[1])
+        spaceRight -= aw + g.keyGap
     }
-
-    return out
+    g.out += Cell.Special(RectF(spaceLeft, kt, spaceRight, kb), Sp.SPACE)
+    g.top += funcRowHeight
 }

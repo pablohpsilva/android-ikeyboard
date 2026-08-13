@@ -63,25 +63,34 @@ internal class KeyPainter : KeyIcons() {
 
         cells = layoutCells()
 
-        // Suggestion strip. The band is a constant height; only its contents (the
-        // words and the dividers between them) come and go, so nothing here resizes
-        // the view.
-        if (suggestions.isNotEmpty()) {
-            val band = stripBand
-            labelPaint.color = c.suggestion
-            labelPaint.textSize = stripHeight * 0.42f
-            for (cell in cells.filterIsInstance<Cell.Suggest>()) {
-                val word = suggestions.getOrNull(cell.index) ?: continue
-                val cy = cell.rect.centerY() - (labelPaint.ascent() + labelPaint.descent()) / 2
-                canvas.drawText(word, cell.rect.centerX(), cy, labelPaint)
-            }
-            for (i in 1 until 3) if (i < suggestions.size) {
-                val x = width / 3f * i
-                canvas.drawLine(x, band * 0.28f, x, band * 0.72f, dividerPaint)
-            }
-            labelPaint.color = c.label
-        }
+        drawStrip(canvas, c)
+        drawKeys(canvas, c)
+        drawTrail(canvas, c)
 
+        if (accentActive()) drawAccentPopup(canvas, c)
+    }
+
+    /** Suggestion strip. The band is a constant height; only its contents (the
+     *  words and the dividers between them) come and go, so nothing here resizes
+     *  the view. */
+    private fun KeyboardView.drawStrip(canvas: Canvas, c: Palette) {
+        if (suggestions.isEmpty()) return
+        val band = stripBand
+        labelPaint.color = c.suggestion
+        labelPaint.textSize = stripHeight * 0.42f
+        for (cell in cells.filterIsInstance<Cell.Suggest>()) {
+            val word = suggestions.getOrNull(cell.index) ?: continue
+            val cy = cell.rect.centerY() - (labelPaint.ascent() + labelPaint.descent()) / 2
+            canvas.drawText(word, cell.rect.centerX(), cy, labelPaint)
+        }
+        for (i in 1 until 3) if (i < suggestions.size) {
+            val x = width / 3f * i
+            canvas.drawLine(x, band * 0.28f, x, band * 0.72f, dividerPaint)
+        }
+        labelPaint.color = c.label
+    }
+
+    private fun KeyboardView.drawKeys(canvas: Canvas, c: Palette) {
         for (cell in cells) when (cell) {
             is Cell.Letter -> drawTextKey(canvas, cell.rect, c, cell === pressed,
                 if (cell.label.length == 1) cell.label.uppercase() else cell.label, rowHeight * 0.44f)
@@ -94,18 +103,17 @@ internal class KeyPainter : KeyIcons() {
             is Cell.Special -> drawSpecial(canvas, cell, c)
             is Cell.Suggest -> Unit
         }
+    }
 
-        if (gesturing && trail.size > 1) {
-            trailPaint.color = c.accent
-            trailPaint.alpha = 150
-            trailPaint.strokeWidth = dp(5f)
-            path.reset()
-            path.moveTo(trail[0].x, trail[0].y)
-            for (i in 1 until trail.size) path.lineTo(trail[i].x, trail[i].y)
-            canvas.drawPath(path, trailPaint)
-        }
-
-        if (accentActive()) drawAccentPopup(canvas, c)
+    private fun KeyboardView.drawTrail(canvas: Canvas, c: Palette) {
+        if (!gesturing || trail.size <= 1) return
+        trailPaint.color = c.accent
+        trailPaint.alpha = 150
+        trailPaint.strokeWidth = dp(5f)
+        path.reset()
+        path.moveTo(trail[0].x, trail[0].y)
+        for (i in 1 until trail.size) path.lineTo(trail[i].x, trail[i].y)
+        canvas.drawPath(path, trailPaint)
     }
 
     fun KeyboardView.keyBg(canvas: Canvas, r: RectF, c: Palette, isPressed: Boolean) {

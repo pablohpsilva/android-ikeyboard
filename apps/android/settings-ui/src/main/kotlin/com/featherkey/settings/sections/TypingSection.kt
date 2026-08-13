@@ -41,40 +41,9 @@ internal fun TypingSection(appearance: KeyboardAppearancePrefs, layoutPrefs: Key
     Section("Typing") {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Text("Keyboard height", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeightOption("Compact", height == KeyboardHeight.COMPACT) {
-                        height = KeyboardHeight.COMPACT; appearance.setHeight(height)
-                    }
-                    HeightOption("Standard", height == KeyboardHeight.STANDARD) {
-                        height = KeyboardHeight.STANDARD; appearance.setHeight(height)
-                    }
-                    HeightOption("Tall", height == KeyboardHeight.TALL) {
-                        height = KeyboardHeight.TALL; appearance.setHeight(height)
-                    }
-                }
+                HeightPicker(height) { height = it; appearance.setHeight(it) }
                 HorizontalDivider()
-                Text("Keyboard layout", style = MaterialTheme.typography.titleMedium)
-                // FlowRow (not Row): four chips overflow one line on narrow screens —
-                // on-device the AZERTY chip clipped into a vertical column. FlowRow
-                // wraps the overflow chip onto a second line instead.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LayoutOption("Auto", layout == KeyboardLayoutChoice.AUTO) {
-                        layout = KeyboardLayoutChoice.AUTO; layoutPrefs.setChoice(layout)
-                    }
-                    LayoutOption("QWERTY", layout == KeyboardLayoutChoice.QWERTY) {
-                        layout = KeyboardLayoutChoice.QWERTY; layoutPrefs.setChoice(layout)
-                    }
-                    LayoutOption("QWERTZ", layout == KeyboardLayoutChoice.QWERTZ) {
-                        layout = KeyboardLayoutChoice.QWERTZ; layoutPrefs.setChoice(layout)
-                    }
-                    LayoutOption("AZERTY", layout == KeyboardLayoutChoice.AZERTY) {
-                        layout = KeyboardLayoutChoice.AZERTY; layoutPrefs.setChoice(layout)
-                    }
-                }
+                LayoutPicker(layout) { layout = it; layoutPrefs.setChoice(it) }
                 HorizontalDivider()
                 ToggleRow(
                     title = "Key outlines",
@@ -95,6 +64,34 @@ internal fun TypingSection(appearance: KeyboardAppearancePrefs, layoutPrefs: Key
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun HeightPicker(height: KeyboardHeight, onPick: (KeyboardHeight) -> Unit) {
+    Text("Keyboard height", style = MaterialTheme.typography.titleMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HeightOption("Compact", height == KeyboardHeight.COMPACT) { onPick(KeyboardHeight.COMPACT) }
+        HeightOption("Standard", height == KeyboardHeight.STANDARD) { onPick(KeyboardHeight.STANDARD) }
+        HeightOption("Tall", height == KeyboardHeight.TALL) { onPick(KeyboardHeight.TALL) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LayoutPicker(layout: KeyboardLayoutChoice, onPick: (KeyboardLayoutChoice) -> Unit) {
+    Text("Keyboard layout", style = MaterialTheme.typography.titleMedium)
+    // FlowRow (not Row): four chips overflow one line on narrow screens —
+    // on-device the AZERTY chip clipped into a vertical column. FlowRow
+    // wraps the overflow chip onto a second line instead.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LayoutOption("Auto", layout == KeyboardLayoutChoice.AUTO) { onPick(KeyboardLayoutChoice.AUTO) }
+        LayoutOption("QWERTY", layout == KeyboardLayoutChoice.QWERTY) { onPick(KeyboardLayoutChoice.QWERTY) }
+        LayoutOption("QWERTZ", layout == KeyboardLayoutChoice.QWERTZ) { onPick(KeyboardLayoutChoice.QWERTZ) }
+        LayoutOption("AZERTY", layout == KeyboardLayoutChoice.AZERTY) { onPick(KeyboardLayoutChoice.AZERTY) }
     }
 }
 
