@@ -361,6 +361,19 @@ class KeyboardView @JvmOverloads constructor(
 
     // ---- Touch --------------------------------------------------------------
 
+    /*
+     * Split note (P0-A3): the pointer handling lives in render/TouchDispatch.kt,
+     * which cannot reach `super`. Where the original method ended in
+     * `return super.onTouchEvent(event)`, `handleTouch` returns false and the
+     * call is made here instead.
+     *
+     * That is equivalent ONLY while this view is non-clickable, which makes
+     * `super.onTouchEvent` return false — the value the original returned
+     * outright on its emoji-page path. Nothing sets isClickable/isFocusable
+     * today (the view is constructed bare, in FeatherKeyImeService), so the
+     * behaviour matches. Making this view clickable would silently change what
+     * an unhandled emoji-page touch reports, and no test would catch it.
+     */
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (handleTouch(event)) return true
         return super.onTouchEvent(event)

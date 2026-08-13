@@ -1830,7 +1830,13 @@ land (Step 8a).
 | `EmojiPage.kt` | `EmojiLayout`, `emojiList`, `emojiTabGlyph`, `emojiLayout`, `drawEmojiPage`, `onEmojiTouch`, `onEmojiTap`, and the `emoji*` scroll state | ~180 |
 | `Palette.kt` | the `Palette` class and theme resolution | ~84 |
 
-`KeyPainter` and `KeyIcons` are the two seams where a **class owning its own state** is clearly right: the ~14 `Paint` objects are used by nothing else, so they move with the drawing code rather than being widened to `internal`. That should leave `KeyboardView` near 440 lines — under the cap.
+`KeyPainter` and `KeyIcons` are the two seams where a **class owning its own state** is clearly right: the ~14 `Paint` objects belong with the drawing code rather than being widened to `internal`.
+
+> **Corrected 2026-08-13 after execution.** This step originally justified that
+> by claiming the paints "are used by nothing else". That is **false** —
+> `drawEmojiPage` uses four of them. The real shape is `KeyPainter : KeyIcons`,
+> with `drawEmojiPage` wrapped in `with(painter)` to reach them. The conclusion
+> stands; the stated reason did not. That should leave `KeyboardView` near 440 lines — under the cap.
 
 Two hazards specific to this file, both already paid for once in Phase 0:
 
