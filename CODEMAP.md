@@ -90,11 +90,11 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:accessibility-adapter` | `com.featherkey.a11y` | 1 | 0 |
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 0 |
-| `:ime-service` | `com.featherkey.ime` | 10 | 9 |
+| `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 19 | 9 |
 | `:keyboard-view` | `com.featherkey.keyboard` | 7 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 2 | 0 |
 | `:platform-services` | `com.featherkey.platform` | 11 | 6 |
-| `:settings-ui` | `com.featherkey.settings` | 2 | 0 |
+| `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 9 | 0 |
 
 ## 3. Rust crates — public surface
 
@@ -453,12 +453,21 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `Diacritics.kt` — `object Diacritics` — fun `Diacritics.fold`, `Diacritics.foldChar`
 - `EditorDecoration.kt` — `interface Decoration`; `class EditorDecoration` — fun `EditorDecoration.clearCorrection`, `EditorDecoration.clearInlinePrediction`, `EditorDecoration.resolve`, `EditorDecoration.setCorrectionUnderline`, `EditorDecoration.setInlinePrediction`, `EditorDecoration.setSwipeSpanActive`
 - `EmojiRecentsMigration.kt` — `object EmojiRecentsMigration` — fun `EmojiRecentsMigration.isPending`, `EmojiRecentsMigration.migrate`, `EmojiRecentsMigration.parseRecents`
-- `FeatherKeyImeService.kt` — `class FeatherKeyImeService`; `object Lexicons` — fun `FeatherKeyImeService.onCreate`, `FeatherKeyImeService.onCreateInputView`, `FeatherKeyImeService.onDestroy`, `FeatherKeyImeService.onFinishInput`, `FeatherKeyImeService.onStartInput`, `FeatherKeyImeService.onStartInputView`, `Lexicons.load`
+- `FeatherKeyImeService.kt` — `class FeatherKeyImeService` — fun `FeatherKeyImeService.onCreate`, `FeatherKeyImeService.onCreateInputView`, `FeatherKeyImeService.onDestroy`, `FeatherKeyImeService.onFinishInput`, `FeatherKeyImeService.onStartInput`, `FeatherKeyImeService.onStartInputView`
 - `GestureDecoder.kt` — `object GestureDecoder` — fun `GestureDecoder.decode`, `GestureDecoder.keyPath`
 - `GestureGeometry.kt` — `object GestureGeometry` — fun `GestureGeometry.shiftCenters`
 - `LegacyMigration.kt` — `object LegacyMigration` — fun `LegacyMigration.isPending`, `LegacyMigration.migrate`, `LegacyMigration.parseContext`, `LegacyMigration.parseUsage`
+- `Lexicons.kt` — `object Lexicons` — fun `Lexicons.load`
 - `TypingRules.kt` — `object AutoCaps`; `object FieldLayout`; `object EnterKey`; `object TapDisambiguator`; `object SuggestionStrip`; `object GraphemeDeletion` — fun `AutoCaps.isCapitalizableTextField`, `EnterKey.insertsNewline`, `FieldLayout.affixKeys`, `FieldLayout.initialPage`, `GraphemeDeletion.lastClusterLength`, `SuggestionStrip.withGuaranteedVariant`, `TapDisambiguator.choose`
 - `Vocabulary.kt` — `class Vocabulary` — fun `Vocabulary.accentVariantsOf`, `Vocabulary.accentedCanonical`, `Vocabulary.empty`, `Vocabulary.forTest`, `Vocabulary.hasWordPrefix`, `Vocabulary.languagesOf`, `Vocabulary.load`, `Vocabulary.rankOf` — val/var `Vocabulary.words`
+- `CommitEngine.kt` — *(no public declarations)*
+- `FieldHandler.kt` — *(no public declarations)*
+- `GestureHandler.kt` — *(no public declarations)*
+- `KeyHandler.kt` — *(no public declarations)*
+- `LearningHandler.kt` — *(no public declarations)*
+- `StripPresenter.kt` — *(no public declarations)*
+- `TouchHandler.kt` — *(no public declarations)*
+- `VoiceInput.kt` — *(no public declarations)*
 - **Tests:** 9 file(s) — `CorrectionDetectorTest.kt`, `DiacriticsTest.kt`, `EditorDecorationTest.kt`, `EmojiRecentsMigrationTest.kt`, `GestureDecoderTest.kt`, `GestureGeometryTest.kt`, `LegacyMigrationTest.kt`, `TypingRulesTest.kt`, `VocabularyAccentTest.kt`
 
 ### :keyboard-view
@@ -500,6 +509,13 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Path:** `apps/android/settings-ui`
 - `SettingsActivity.kt` — `class SettingsActivity` — fun `SettingsActivity.onCreate`, `SettingsActivity.onResume`
 - `Theme.kt` — fun `FeatherKeyTheme`
+- `LanguagesSection.kt` — *(no public declarations)*
+- `PrivacySection.kt` — *(no public declarations)*
+- `SettingsComponents.kt` — *(no public declarations)*
+- `SettingsRegistry.kt` — `object SettingsRegistry` — val/var `SettingsRegistry.sections`
+- `SettingsState.kt` — `class SettingsState` — val/var `SettingsState.appearance`, `SettingsState.hasLearnedData`, `SettingsState.initialActive`, `SettingsState.isDefaultKeyboard`, `SettingsState.languages`, `SettingsState.layoutPrefs`, `SettingsState.learningEnabled`, `SettingsState.onActiveChanged`, `SettingsState.onClearLearned`, `SettingsState.onCleared`, `SettingsState.onEnableKeyboard`, `SettingsState.onLearningChanged`
+- `SetupSection.kt` — *(no public declarations)*
+- `TypingSection.kt` — *(no public declarations)*
 
 ## 5. BDD features (Gherkin)
 
@@ -1155,6 +1171,21 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `SettingsActivity` | kotlin class — `:settings-ui` |
 | `SettingsActivity.onCreate` | kotlin fun — `:settings-ui` |
 | `SettingsActivity.onResume` | kotlin fun — `:settings-ui` |
+| `SettingsRegistry` | kotlin object — `:settings-ui` |
+| `SettingsRegistry.sections` | kotlin val/var — `:settings-ui` |
+| `SettingsState` | kotlin class — `:settings-ui` |
+| `SettingsState.appearance` | kotlin val/var — `:settings-ui` |
+| `SettingsState.hasLearnedData` | kotlin val/var — `:settings-ui` |
+| `SettingsState.initialActive` | kotlin val/var — `:settings-ui` |
+| `SettingsState.isDefaultKeyboard` | kotlin val/var — `:settings-ui` |
+| `SettingsState.languages` | kotlin val/var — `:settings-ui` |
+| `SettingsState.layoutPrefs` | kotlin val/var — `:settings-ui` |
+| `SettingsState.learningEnabled` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onActiveChanged` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onCleared` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onClearLearned` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onEnableKeyboard` | kotlin val/var — `:settings-ui` |
+| `SettingsState.onLearningChanged` | kotlin val/var — `:settings-ui` |
 | `ShiftKey` | kotlin object — `:keyboard-view` |
 | `ShiftKey.afterAutoCaps` | kotlin fun — `:keyboard-view` |
 | `ShiftKey.afterLetter` | kotlin fun — `:keyboard-view` |
