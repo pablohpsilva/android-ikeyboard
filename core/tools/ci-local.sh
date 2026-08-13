@@ -76,10 +76,18 @@ run python3 tools/bindings_check.py --check
 # here) against a denominator that silently excluded all of src/ffi/. That
 # correction first measured 96.52% (2026-08-12) and set the floor to 96.
 # Subsequent Phase 0 work (P0-B..F) raised it; measured honestly, against the
-# whole surface, LINE coverage is 97.30% today (2026-08-13, ios-parity Phase
-# 0 final fix wave). 97 is that measurement rounded down, not a relaxed
-# target. This number may only move UP — never lower it to make a future
-# drop green.
+# whole surface, LINE coverage is 97.03% today (2026-08-13, ios-parity Phase
+# 0, confirmed by two independent runs). 97 is that measurement rounded down,
+# not a relaxed target. This number may only move UP — never lower it to make
+# a future drop green.
+#
+# The margin is 0.03 points — roughly 25 uncovered lines out of ~8,500 — so a
+# task that lands a hundred lines at 70% coverage WILL trip this. That is the
+# gate working, not the gate being wrong: it has already forced real tests
+# twice. (A 97.30% figure appeared in one Phase 0 report and briefly set this
+# comment; it was an erroneous reading, not run-to-run variance — coverage
+# here is deterministic. Never set this threshold from a number quoted in a
+# report without measuring it yourself.)
 #
 # The specific debt that buys the point(s) back, all in src/ffi/, all
 # pre-existing and all real (`cargo llvm-cov --workspace --features
