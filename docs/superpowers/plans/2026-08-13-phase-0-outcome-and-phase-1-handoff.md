@@ -74,6 +74,10 @@ mismatch), and uninstalling would wipe the learned dictionary and emoji recents 
 the evidence item 5 exists to check. Build a **release** APK (`:app:assembleRelease`, signed
 from `apps/android/keystore.properties`) and `adb install -r` it.
 
+### The list that was exercised
+
+Keep it: a future change to these paths should be re-checked against the same seven items.
+
 1. **Typing basics** — auto-capitalisation, double-space-period, smart quotes still behave.
 2. **Auto-caps in a `TYPE_TEXT_FLAG_CAP_WORDS` field.** This had a passing unit test before
    Phase 0 and has none now: the `declaredCapsMode` branch moved inline and is untestable
