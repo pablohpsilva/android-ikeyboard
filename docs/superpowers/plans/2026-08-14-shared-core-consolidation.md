@@ -306,6 +306,43 @@ Changed: goal restated with the honest figure; design §2 corrected to match;
 Task 6b added; rollback added to Tasks 3/5; Task 6 contradiction removed; the
 stale-`.so` window recorded in Task 7.
 
+### Pass 4 — ✅ Complete and verified (device)
+
+Galaxy A16 (SM-A166B), Android 15, density 450 → `metricScale` 1.0.
+`verify-on-device.sh` PASSED on the **control** (master build, before install)
+and again on the **treatment** (branch build), `mCurImeId` asserted both times.
+
+Behaviour exercised by typing and read back from the focused field — not
+screenshots:
+
+| Check | Evidence |
+|---|---|
+| One-shot shift | `a` → `aA` → `aAa` — capitalized once, then spent |
+| Caps lock | double-tap → `ASDF`, lock held across four letters |
+| Lock release | one further tap → `ASDFa` |
+| Auto-caps | `Teh` capitalized at field start (`shift_after_auto_caps`) |
+| Dialpad digits | `1`,`5`,`9` at the 3-column grid positions → `159` |
+| Dialpad separator | `.` (period-decimal), then `0` → `159.0` |
+| Dialpad long-press | `0` → `+`, separator → `,` → `159.0+,` |
+| Page switch | IME window 1447 ↔ 1323 px top — the 1.25× dialpad rows |
+| Accent long-press | slide from `e` → `è` (keymap path intact) |
+
+**Autocorrect did not fire** for `xat ` or `teh `. A/B'd properly before drawing
+a conclusion: master was rebuilt (`.so` + APK), installed, and given the
+identical input — **it does not correct either**. Pre-existing on this device,
+not caused by this branch. Cause not diagnosed here; it is outside this plan's
+scope and wants its own investigation.
+
+**Separate defect found while diagnosing, NOT fixed here:** the device's primary
+language is Lëtzebuergesch, and the dialpad showed `.`. `"lb"` is absent from
+`COMMA_DECIMAL` in `layout-engine/src/separator.rs`, so Luxembourgish falls back
+to the period form — but Luxembourg writes `1,5`. Pre-existing from the BR-74
+work, and a one-entry fix, but this plan's §5.5 forbids behaviour changes, so it
+is reported rather than smuggled in.
+
+Device state was restored: the primary language was temporarily switched to
+English during diagnosis and has been set back to Lëtzebuergesch.
+
 ### Pass 3 — ⚠️ Done but unverified (build phase)
 
 All eight code tasks are complete. Host evidence, run rather than recalled:
