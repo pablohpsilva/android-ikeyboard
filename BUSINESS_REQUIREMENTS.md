@@ -298,6 +298,7 @@ Users report that current Android keyboards suffer from the following recurring 
 | BR-72 | Key interactions must support slide-to-select: holding a key and sliding to one of its alternates inserts that alternate on release without a second tap, and sliding from Shift capitalizes a single character. | C | P-10, OBJ-6 |
 | BR-73 | The keyboard must present the same physical key size and proportions on every device, independent of the device's declared display density. A key's shape must not vary with the screen's dp width. | M | P-10, OBJ-6 |
 | BR-74 | The numeric/telephone layout must be legible and locale-correct: keys tall enough to read their E.161 letters, a decimal-separator key whose character follows the user's primary language, and long-press access to the alternate separator and to `+`. | M | P-10, OBJ-6 |
+| BR-75 | The settings screen must carry a hidden reveal: seven taps on the "Voice typing" card show a fixed message dialog, repeating on every further seventh tap. The tap threshold and the message text must be owned by the shared core, so that the shell only forwards taps and renders the result. | C | OBJ-7 |
 
 ### 8.12 Script & Language Coverage
 

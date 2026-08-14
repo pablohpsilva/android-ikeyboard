@@ -7,6 +7,8 @@ package com.featherkey.settings.sections
  * PrivacySection ("Privacy & data"), which this file keeps.
  */
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.featherkey.ffi.generated.EasterEgg
 
 @Composable
 internal fun PrivacySection(
@@ -112,10 +116,34 @@ private fun LearningCard(learningEnabled: Boolean, onLearningChanged: (Boolean) 
  * it happens only when the mic key is pressed, and the first press asks. A
  * switch here would imply the feature does something in the background, which
  * it does not.
+ *
+ * This card also carries the BR-75 reveal. Everything about it — how many taps,
+ * what the message is, when it fires — belongs to the Rust core; this composable
+ * only forwards a tap and renders whatever comes back. There is no counter and
+ * no message text in Kotlin, so an iOS shell gets the same behaviour from the
+ * same rule.
+ *
+ * `indication = null` is deliberate: the card must not look tappable. An easter
+ * egg that advertises itself is a button.
  */
 @Composable
 private fun DictationDisclosure() {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    // Never let an easter egg take the privacy screen down with it: if the
+    // native library cannot load here, `egg` is null and the card is simply
+    // inert — exactly the behaviour before this existed.
+    val egg = remember { runCatching { EasterEgg() }.getOrNull() }
+    var revealed by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(egg) { onDispose { runCatching { egg?.close() } } }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = egg != null,
+            ) { revealed = runCatching { egg?.tap() }.getOrNull() },
+    ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Voice typing", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -136,6 +164,20 @@ private fun DictationDisclosure() {
             )
         }
     }
+
+    revealed?.let { message -> RevealDialog(message) { revealed = null } }
+}
+
+/** The BR-75 reveal. [message] comes from the core verbatim and is never
+ *  edited, truncated or localized here. Its own composable so that
+ *  [DictationDisclosure] stays inside the 60-line function cap. */
+@Composable
+private fun RevealDialog(message: String, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(message, style = MaterialTheme.typography.bodyLarge) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Amen") } },
+    )
 }
 
 /** Clear learned data — guarded. Replaced by an honest empty state (rather than

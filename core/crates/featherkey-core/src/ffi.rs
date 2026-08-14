@@ -23,6 +23,7 @@ mod correct;
 mod correction_events;
 mod decode;
 mod diagnostics;
+mod easter_egg;
 mod editing;
 mod emoji;
 mod ffi_types;

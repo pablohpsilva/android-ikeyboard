@@ -127,12 +127,23 @@ fi
 
 step "supply-chain (cargo-deny)"
 if cargo deny --version >/dev/null 2>&1; then
+    # `generate-lockfile` may refresh Cargo.lock, and the lock is committed (the
+    # supply-chain gate depends on it), so it has to be put back afterwards.
+    #
+    # Put back the WORKING-TREE copy, not the committed one. `git checkout --
+    # Cargo.lock` here restored the committed lock, which silently discarded the
+    # lock update made by any task that adds a crate or a dependency — and it ran
+    # *after* the `--locked` test step had already passed on the good lock. The
+    # result was a tree that printed ALL GATES PASSED and would then fail
+    # `cargo test --locked` on the first CI run: precisely the failure the
+    # --locked flag was added to prevent, reintroduced by the gate itself.
+    # Observed while adding featherkey-easter-egg (BR-75).
+    lock_backup="$(mktemp)"
+    cp Cargo.lock "$lock_backup"
     cargo generate-lockfile >/dev/null 2>&1
     run cargo deny check
-    # Restore the committed lockfile rather than deleting it: `generate-lockfile`
-    # above may have refreshed it, and `Cargo.lock` is committed (the supply-chain
-    # gate depends on it) — a bare `rm` left the working tree missing a tracked file.
-    git checkout -- Cargo.lock 2>/dev/null || true
+    cp "$lock_backup" Cargo.lock
+    rm -f "$lock_backup"
 else
     echo "   SKIPPED (cargo-deny not installed) — CI installs it"
 fi
