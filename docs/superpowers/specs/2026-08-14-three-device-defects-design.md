@@ -105,11 +105,21 @@ is available.
 > **RESOLVED 2026-08-14 — the suspicion above was WRONG, and this paragraph is
 > kept as written so the correction is legible.**
 >
-> Measured on an API 35 emulator (Android 15, density 2.625, gesture navigation),
-> which needed no physical device: the view requested **749px** and `dumpsys
-> window` reported the IME window as `[0,1651][1080,2400]` — **also 749px**. The
-> framework did **not** grow the window, so there is nothing double-counted and
-> the gesture branch is correct as shipped.
+> Measured twice — first on an API 35 emulator (Android 15, density 2.625,
+> gesture navigation), which needed no physical device, and then confirmed on the
+> **real Pixel 8 Pro** the original suspicion was about:
+>
+> | | requested | IME window | grown? |
+> |---|---|---|---|
+> | Emulator, API 35, gesture | 749px | `[0,1651][1080,2400]` = 749px | **no** |
+> | Pixel 8 Pro, Android 17, gesture | 769px | `[0,1475][1008,2244]` = 769px | **no** |
+> | Galaxy A16, Android 15, 3-button | 758px | 893px | **yes, +135** |
+>
+> The framework did **not** grow the window in either gesture-nav case, so there
+> is nothing double-counted and the gesture branch is correct as shipped. On the
+> Pixel, with `mInputShown=true`, the bottom key row ends at y≈2128 while the
+> system chevron, IME-switcher globe and gesture pill render at y≈2190..2218 —
+> inside the reserved band, clear of the keys.
 >
 > The framework addition *is* conditional: it grows the IME window only when it
 > draws no IME navigation bar into it. When it does draw one (gesture nav), the

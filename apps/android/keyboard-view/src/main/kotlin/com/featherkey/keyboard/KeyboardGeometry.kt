@@ -51,14 +51,21 @@ object KeyboardGeometry {
      *
      * **The two branches are not symmetric, and that asymmetry is measured, not
      * assumed.** After the three-button fix above it was suspected that the
-     * gesture branch double-counted the inset the same way. It does not.
-     * Measured on an API 35 emulator (Android 15, density 2.625, gesture nav):
-     * the view asked for **749px** and `dumpsys window` reported the IME window
-     * as `[0,1651][1080,2400]` — **also 749px, not grown** — with the
-     * `navigationBars` inset source at `[0,2337][1080,2400]`. The window
-     * therefore spans straight through the navigation-bar region, and the system
-     * draws its chevron, switcher and gesture pill inside it (confirmed on
-     * screen at y≈2320..2380, against a reserved band ending at y=2274).
+     * gesture branch double-counted the inset the same way. It does not —
+     * confirmed twice, on an emulator and then on the real device:
+     *
+     * * API 35 emulator (Android 15, density 2.625, gesture nav): requested
+     *   **749px**, IME window `[0,1651][1080,2400]` = **also 749px, not grown**;
+     *   `navigationBars` source `[0,2337][1080,2400]`.
+     * * Pixel 8 Pro (Android 17, density 2.25, gesture nav, `mInputShown=true`):
+     *   requested **769px**, IME window `[0,1475][1008,2244]` = **also 769px,
+     *   not grown**; `navigationBars` source `[0,2190][1008,2244]`. On screen the
+     *   bottom row ends at y≈2128 and the system's chevron, IME-switcher globe
+     *   and gesture pill render at y≈2190..2218 — inside the reserved band,
+     *   clear of the keys.
+     *
+     * The window therefore spans straight through the navigation-bar region, and
+     * the system draws its own IME chrome inside it.
      *
      * The framework grows the IME window only when it draws **no** IME
      * navigation bar into it. When it does draw one, the keyboard must reserve
