@@ -62,7 +62,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-fold` | domain | Match-folding (lowercase, strip diacritics + apostrophes): the Rust twin of the Kotlin Diacritics object. | — |
 | `featherkey-gesture` | domain | Decode a swipe/glide path into ranked words — SHARK²-style location+shape scoring over a prebuilt vocabulary index. | fold |
 | `featherkey-input-decoder` | domain | Map touch coordinates + key geometry + touch-model into the intended key and a ranked candidate set — the accuracy engine. | kernel, layout-engine, touch-model |
-| `featherkey-keymap` | domain | Long-press accent alternates for the Latin letters, ordered by the active languages — the single source for both the long-press popup and slide-to-select (BR-72). | — |
+| `featherkey-keymap` | domain | Long-press accent alternates for the Latin letters, ordered by the active languages — the single source of which variants a key offers (BR-72). | — |
 | `featherkey-language-momentum` | domain | Recency-weighted per-language momentum: which language the user is writing in now. | — |
 | `featherkey-layout-engine` | domain | Provide keyboard-key layout geometry (alpha/numeric/symbol pages, key rectangles and centers) with an RTL-ready direction marker (ADR-16). | kernel |
 | `featherkey-locale-manager` | domain | Track the ordered set of active languages and identify, per word, which active language it belongs to (lightweight statistical language-ID). | dictionary |
@@ -272,7 +272,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 ### featherkey-keymap
 
 - **Path:** `core/crates/keymap` — **Layer:** domain
-- **One job:** Long-press accent alternates for the Latin letters, ordered by the active languages — the single source for both the long-press popup and slide-to-select (BR-72).
+- **One job:** Long-press accent alternates for the Latin letters, ordered by the active languages — the single source of which variants a key offers (BR-72).
 - **Depends on:** nothing (leaf)
 - **Serves:** BR-18, BR-72
 - **Free functions:** `alternates_for`, `has_alternates`
