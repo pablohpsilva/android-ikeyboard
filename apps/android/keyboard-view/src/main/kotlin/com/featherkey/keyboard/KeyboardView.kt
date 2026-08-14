@@ -15,6 +15,7 @@ package com.featherkey.keyboard
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.graphics.RectF
@@ -32,6 +33,7 @@ import com.featherkey.keyboard.render.KeyPainter
 import com.featherkey.keyboard.render.Page
 import com.featherkey.keyboard.render.Sp
 import com.featherkey.keyboard.render.bottomBand
+import com.featherkey.keyboard.render.computeMetricScale
 import com.featherkey.keyboard.render.handleTouch
 import com.featherkey.keyboard.render.onShiftTap
 import com.featherkey.keyboard.render.seedNavInsetFromRoot
@@ -227,6 +229,14 @@ class KeyboardView @JvmOverloads constructor(
         seedNavInsetFromRoot()
     }
 
+    /** A configuration change is the only thing that moves [metricScale] — the
+     *  screen's dp dimensions, e.g. a display-size change or a fold. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val s = computeMetricScale()
+        if (s != metricScale) { metricScale = s; requestLayout(); invalidate() }
+    }
+
     /** Return to the field-appropriate page (called by the IME when a new field
      *  starts): dialpad for number/phone, 123 page for date/time, letters
      *  otherwise. A new field always starts unshifted and unlocked. */
@@ -261,9 +271,14 @@ class KeyboardView @JvmOverloads constructor(
     // The vertical bands scale with [animatedHeightScale] (the eased "Keyboard
     // height" setting); horizontal spacing (margins, gaps, radius) is left fixed
     // so the board grows in height without the keys drifting apart.
-    internal val stripHeight get() = dp(42f) * animatedHeightScale
-    internal val rowHeight get() = dp(52f) * animatedHeightScale
-    internal val funcRowHeight get() = dp(54f) * animatedHeightScale
+    // Cached rather than a `get()`: the three band getters below are read many
+    // times per measure and per draw, and each read would otherwise walk
+    // Resources -> Configuration. Only a configuration change moves it.
+    internal var metricScale = computeMetricScale()
+
+    internal val stripHeight get() = dp(42f) * animatedHeightScale * metricScale
+    internal val rowHeight get() = dp(52f) * animatedHeightScale * metricScale
+    internal val funcRowHeight get() = dp(54f) * animatedHeightScale * metricScale
     /** The reserved suggestion band's height — constant while a standard page is
      *  shown, so the keys stay put as suggestions come and go (they only repaint). */
     internal val stripBand get() = stripHeight
