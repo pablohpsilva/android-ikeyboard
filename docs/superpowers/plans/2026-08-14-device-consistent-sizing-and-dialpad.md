@@ -1369,3 +1369,60 @@ untouched, which was the whole point of choosing it as the reference.
 **Verdict:** ⚠️ **Done but unverified.** The work is complete and every host gate
 passes, but two of the three device claims have no hardware evidence and must not
 be reported as working until they do.
+
+### Pass 4 — ✅ Complete and verified
+
+Both outstanding device claims closed on hardware 2026-08-14.
+
+**BR-74 — dialpad.** Accepted by the user on the Galaxy A16 by using it
+("numeric keypad is awesome"). This is behavioural acceptance of the taller rows,
+the legible E.161 letters and the rebuilt last row, from the person who reported
+the defect.
+
+**BR-73 — device-consistent sizing.** Measured on both devices, both arms:
+
+```
+Galaxy A16 (control, metricScale = 1.0)
+  before 758 px   after 758 px    unchanged, as required
+
+Pixel 8 Pro (treatment, metricScale = 1.167)
+  before 675 px   after 769 px    predicted ~770 px
+  Requested w=1008 h=675  ->  Requested w=1008 h=769
+  verify-on-device.sh PASSED on BOTH builds, mCurImeId asserted each time
+```
+
+The 675 px "before" matters as much as the 769 px "after": design §1.1 carried it
+as a *derived* figure after the audit found the recorded 621 px was pre-fix, and
+§8 required confirming it on the same visit rather than trusting the arithmetic.
+It came back at exactly 675.
+
+Physical parity, the actual BR-73 requirement:
+
+| | bands excl. nav | inches |
+|---|---|---|
+| A16 | 252.0 dp | **1.804″** |
+| Pixel 8 Pro | 293.8 dp | **1.801″** |
+
+0.2% apart, from 14.4% apart before. Key aspect 1.390 vs 1.384, inside the ±2%
+the §6 invariant allows.
+
+**A harness bug found and fixed during this pass.**
+`verify-on-device.sh` matched the IME window with `'Window #.*u0 InputMethod}'`.
+The Pixel is a multi-user device and runs the IME as the **foreground** user, so
+its window is `Window{... u11 InputMethod}` and the lookup found nothing. The
+script reported
+
+```
+FAIL: could not locate the IME window — typing is UNVERIFIED (do not report success)
+```
+
+on a build that was fine. That is the correct failure mode — it refused to pass
+rather than guess a coordinate — but the pattern is now `u[0-9]+`, and the run
+passes on both devices. Worth noting the design of the script held up under the
+exact condition it was written for: a check that could not measure did not go
+green.
+
+**Verdict:** ✅ **Complete and verified.** BR-73 and BR-74 are both closed with
+host gates green, behavioural device verification on two devices with the IME's
+identity asserted, and the predicted measurement confirmed on hardware. Remaining
+deferred items are recorded in design §7 and are unchanged by this work.

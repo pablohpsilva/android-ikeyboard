@@ -80,7 +80,12 @@ esac
 # Key position is derived from the IME window, not hard-coded: the middle letter
 # row sits below the suggestion strip (42dp) and one and a half rows (52dp) down.
 # The `Frames:` line sits ~30 lines below the window header, not 2.
-frame=$(a shell dumpsys window windows 2>/dev/null | grep -A40 'Window #.*u0 InputMethod}' | grep -m1 -oE 'frame=\[0,[0-9]+\]')
+#
+# `u[0-9]+`, not `u0`: on a multi-user device the IME runs as the foreground
+# user, which is not user 0. A Pixel 8 Pro with work/secondary profiles reports
+# `Window{... u11 InputMethod}`, and hardcoding u0 made this lookup find nothing
+# and fail the whole run — on a build that was fine.
+frame=$(a shell dumpsys window windows 2>/dev/null | grep -A40 -E 'Window #.*u[0-9]+ InputMethod\}' | grep -m1 -oE 'frame=\[0,[0-9]+\]')
 # frame=[0,1569] -> 1569 (the SECOND number; the first is the x origin)
 top=$(printf '%s' "$frame" | sed 's/.*,\([0-9]*\)\]/\1/')
 dens=$(a shell wm density 2>/dev/null | grep -oE '[0-9]+' | head -1)
