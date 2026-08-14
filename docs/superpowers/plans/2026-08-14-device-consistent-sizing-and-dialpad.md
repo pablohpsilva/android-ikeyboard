@@ -1279,3 +1279,93 @@ phase, and Task 10 is where evidence is produced.
 
 **Verdict:** the plan is complete and executable. Proceeding to the build phase,
 which is gated separately.
+
+### Pass 3 — ⚠️ Done but unverified (build phase)
+
+All eleven tasks implemented. Host verification is complete and passing; one
+device claim is confirmed on hardware and two are not.
+
+**Host evidence, run 2026-08-14:**
+
+```
+bash core/tools/ci-local.sh
+==> rustfmt                                            OK
+==> clippy — library/bins (strict: no-panic invariant)  OK
+==> clippy — tests                                      OK
+==> tests                                               OK      (760 Rust tests)
+==> host native library (JVM <-> core smoke test)       OK
+==> Kotlin shell tests (apps/android)                   OK
+==> architectural fitness functions                     OK
+==> BDD traceability                                    OK      (30 feature files)
+==> tooling unit tests                                  OK
+==> CODEMAP freshness                                   OK
+==> lexicon frequency order                             OK
+==> UniFFI bindings freshness                           OK
+==> coverage gate (line >= 99%)                         OK
+==> supply-chain (cargo-deny)                           OK
+ci-local: ALL GATES PASSED
+```
+
+Run counts were read from the JUnit XML, not inferred from `BUILD SUCCESSFUL`:
+`KeyboardGeometryTest` 25, `DialpadTest` 4, `AlternatesTest` 4,
+`AccentSessionTest` 12, `ShiftKeyTest` 11, `KeyRepeatTest` 4, and
+`NativeCoreSmokeTest` 2 with **skipped=0** under `FEATHERKEY_REQUIRE_NATIVE=1`,
+which is what proves the rebuilt `.so` and the regenerated bindings agree.
+
+**Device evidence (Galaxy A16, `RZCY51D0T1K`, release APK):**
+
+```
+bash apps/android/tools/verify-on-device.sh RZCY51D0T1K
+  ok   current IME is the one under test
+  ok   IME window is shown
+  ok   a key tap changed the focused field
+verify-on-device: PASSED
+
+adb shell dumpsys window windows | grep -A40 'u0 InputMethod}' | grep Requested
+    Requested w=1080 h=758        # letter page — identical to master
+```
+
+**BR-73 is confirmed on the reference device**: 758 px before and after, so
+`metricScale` = 1.0 at 384 dp holds on real hardware and the A16's appearance is
+untouched, which was the whole point of choosing it as the reference.
+
+**Three problems found during the build, each fixed rather than worked around:**
+
+1. **The plan's DRY premise for Task 4 was false.** It claimed
+   `featherkey-core::packs::primary_tag` normalizes "pt-BR" to "pt"; reading the
+   source showed it returns the first pack's tag verbatim. The regional-tag test
+   went red and exposed it. Fixed by resolving through
+   `layout-engine`'s own `primary_subtag` — which `script_of` and
+   `default_latin_for` already use — so the crate still gains no second copy of
+   the rule, and by adding regional-tag and tag-case tests that did not exist.
+   The crate README's rationale was corrected to match.
+2. **The first dialpad-height test could not fail.** It only did arithmetic over
+   the existing `totalHeightPx`, so it would have passed with no implementation
+   at all — a test that has never failed proves nothing (`CLAUDE.md` §3).
+   Rewritten against a new `KeyboardGeometry.dialRowPx`, which then went
+   genuinely red on `Unresolved reference`. `DIAL_ROW_FACTOR` consequently lives
+   in the pure, testable layer rather than the view's companion.
+3. **`KeyboardView.kt` hit 511/500 lines** and the fitness gate failed — as §6.1
+   predicted, at the size it predicted. Resolved by the split §6.1 named, moving
+   the height-animation ease to `render/HeightAnimation.kt`; the file is now 486.
+   The commit that had already been made with the gate failing was amended rather
+   than left in history as a green-looking failure.
+
+**What is NOT verified, stated plainly:**
+
+- **The dialpad has no device evidence at all.** Every attempt to reach a
+  `TYPE_CLASS_PHONE`/`NUMBER` field by adb failed: the Messages recipient field
+  is a *text* field ("Type name, phone number, or email"), `file://` is blocked
+  by scoped storage, and Chrome would not foreground for a `data:` or `https:`
+  form. So the taller rows, the 3-column last row, the `+` under `0`, the
+  long-press alternates and the locale rule are **host-verified only**. A
+  screenshot of the letter page is not evidence for the dialpad, and none is
+  offered as such.
+- **BR-73's cross-device claim is unverified.** The Pixel 8 Pro is not connected.
+  The A16 proves only that the reference device did not move — which is the
+  control, not the treatment. Confirming the fix requires the Pixel's
+  `Requested h` moving 675 → ≈770 px.
+
+**Verdict:** ⚠️ **Done but unverified.** The work is complete and every host gate
+passes, but two of the three device claims have no hardware evidence and must not
+be reported as working until they do.
