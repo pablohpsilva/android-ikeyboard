@@ -402,6 +402,65 @@ satisfies `from_sorted_words`; `"the"` is a *transposition* of `"teh"`, so it is
 genuine edit-distance-1 neighbour and the fixture can actually produce the
 asserted winner.
 
-### Pass 2 — pending
-To be completed during the build, carrying the real Increment 0.2 failure output
-and the final gate results.
+### Pass 2 — ✅ Complete and verified
+
+**Red before green (Increment 0.2), actual output:**
+
+```
+running 4 tests
+test a_prefix_of_a_word_in_another_language_is_still_corrected ... FAILED
+test an_unobserved_language_withholds_rather_than_applies ... ok
+test a_real_word_in_any_active_language_is_never_clobbered ... ok
+test a_typo_in_a_non_primary_language_is_corrected_once_that_language_is_observed ... ok
+
+panicked at crates/featherkey-core/tests/real_lexicons.rs:69:5:
+a prefix is not a word: Correction { primary: "teh", alternatives: [],
+applied: false, withheld: None }
+test result: FAILED. 3 passed; 1 failed
+```
+
+**Finding that corrected the design's scope:** the non-primary-language test
+**passed before any change**. One `observe_language(["en"])` is enough to clear
+`AUTOCORRECT_FLOOR`, so Defect 2 needed **no core change at all** — it lives
+entirely in the shell. The design's §3 fix was already shell-only, so the plan
+stood, but the claim "two defects, one core one shell" is more precisely "one
+core defect (the prefix veto) plus one shell defect (momentum gating)".
+
+**Green after (Increment 3.1):** `test result: ok. 4 passed; 0 failed`.
+
+**Gates:** `cargo test --workspace --all-features` → **923 passed, 0 failed**.
+`ci-local.sh` → **ALL GATES PASSED** (16 stages). Android unit tests → **354 run,
+0 failed**, counts read from JUnit XML with all 36 files freshly written, not
+inferred from `BUILD SUCCESSFUL`.
+
+One gate caught real breakage mid-build: the doc comments pushed
+`autocorrect/src/lib.rs` to **512 > 500** lines. Fixed by the `src/tests.rs`
+split (the `correction-events` pattern), test counts unchanged (14/5/7).
+
+**Device acceptance — Galaxy A16, release build, `.so` rebuilt first.**
+`verify-on-device.sh` PASSED (asserts `mCurImeId` is FeatherKey). Settings
+confirmed on screen: **Auto-correction ON, Lëtzebuergesch primary + en/pt/de/fr**
+— and **"Learn from what I type" is ON**, not off as
+`autocorrect-dead-on-a16` recorded. Instrumented `chooseCorrectionFor`
+temporarily; results (instrumentation reverted and a clean APK reinstalled,
+verified 0 `FKDIAG` lines afterwards):
+
+```
+word=waht deviceKnown=[] deviceCands=0 primary=what applied=true alts=[want, wahl]
+word=cax  deviceKnown=[] deviceCands=0 primary=can  applied=true alts=[max, ca]
+word=thsi deviceKnown=[] deviceCands=0 primary=this applied=true alts=[thai]
+```
+
+Field read back: `"... what can this"`. **`cax` is the decisive one** — it was
+vetoed by Portuguese `caxias` before this change. `deviceKnown=[]` also confirms
+the earlier `SpellVerdict` fix still holds.
+
+**`teh` does NOT correct on this device, and that is correct behaviour.**
+`Personalization::is_known` is true after a word is observed **once**, and `teh`
+was typed repeatedly here during earlier debugging with learning on. It is now a
+learned word, so BR-12 protects it. Verified by using typos never typed on this
+device (`waht`, `cax`, `thsi`), all of which correct.
+
+**Follow-up this exposed (not built):** one observation making a word permanently
+uncorrectable is aggressive — a user who fumbles a word once inoculates that
+misspelling against correction forever. Recorded in the design's §7.

@@ -292,6 +292,17 @@ recurrence.
 3. **Lexicon hygiene:** `lb` carries `teheran` and `pt` carries `caxias` as
    lowercase common words. Proper nouns in the common-word lexicons cost both
    correction quality and language detection.
+4. **A word becomes permanently uncorrectable after ONE observation.**
+   `Personalization::is_known` is `frequencies.contains_key(word) || whitelist`,
+   and `observe` inserts on the first sighting — so with learning on, typing a
+   misspelling once makes BR-12 protect it forever. Found on device: `teh` will
+   not correct on the reporting phone because it was typed during earlier
+   debugging, while `waht`/`cax`/`thsi` (never typed there) all correct. This is
+   BR-12 behaving as specified, but the threshold means a single fumble
+   inoculates a typo against the very feature meant to fix it. Worth a
+   count threshold, or excluding words that were immediately corrected/deleted.
+   Deliberately **not** changed here: it is a policy question, not a defect in
+   the reported fault.
 
 ## 8. Audit log
 
