@@ -254,7 +254,10 @@ mod tests {
         // ...even though `detect` still attributes it, which is `detect`'s job
         // (ADR-10: prefix breadth places an in-progress token). The two questions
         // are different, and conflating them vetoed real corrections (BR-12).
-        assert!(m.detect("teh").is_some(), "detect keeps its prefix behaviour");
+        assert!(
+            m.detect("teh").is_some(),
+            "detect keeps its prefix behaviour"
+        );
     }
 
     #[test]

@@ -157,7 +157,11 @@ fn br12_a_typo_that_only_prefixes_a_word_in_another_language_is_corrected() {
         locales,
         Momentum::new("en", &["en".to_owned(), "lb".to_owned()]),
     );
-    let got = c.correct(&tok("teh"), &TypingContext::default(), &DeviceHints::default());
+    let got = c.correct(
+        &tok("teh"),
+        &TypingContext::default(),
+        &DeviceHints::default(),
+    );
     assert!(got.applied, "a prefix is not a word: {got:?}");
     assert_eq!(got.primary, "the");
 }
@@ -178,7 +182,14 @@ fn br18_an_exact_word_in_a_non_pack_language_is_still_never_clobbered() {
         locales,
         Momentum::new("en", &["en".to_owned(), "fr".to_owned()]),
     );
-    let got = c.correct(&tok("adn"), &TypingContext::default(), &DeviceHints::default());
-    assert!(!got.applied, "a real word in any active language is intended");
+    let got = c.correct(
+        &tok("adn"),
+        &TypingContext::default(),
+        &DeviceHints::default(),
+    );
+    assert!(
+        !got.applied,
+        "a real word in any active language is intended"
+    );
     assert_eq!(got.primary, "adn");
 }
