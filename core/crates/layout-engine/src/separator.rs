@@ -8,13 +8,13 @@
 use crate::scripts::primary_subtag;
 
 /// Primary language subtags that write the decimal separator as a comma (the
-/// CLDR `decimal` symbol). Lowercase, primary subtag only — the caller
-/// normalizes (see [`decimal_separator_for`]).
+/// CLDR `decimal` symbol). Lowercase, primary subtag only —
+/// [`decimal_separator_for`] normalizes the caller's tag down to this shape
+/// before matching, and a test enforces the table stays in it.
 const COMMA_DECIMAL: &[&str] = &[
-    "af", "az", "be", "bg", "ca", "cs", "da", "de", "el", "es", "et", "eu",
-    "fi", "fr", "hr", "hu", "hy", "id", "is", "it", "ka", "kk", "lt", "lv",
-    "mk", "nb", "nl", "nn", "no", "pl", "pt", "ro", "ru", "sk", "sl", "sq",
-    "sr", "sv", "tr", "uk", "uz", "vi",
+    "af", "az", "be", "bg", "ca", "cs", "da", "de", "el", "es", "et", "eu", "fi", "fr", "hr", "hu",
+    "hy", "id", "is", "it", "ka", "kk", "lt", "lv", "mk", "nb", "nl", "nn", "no", "pl", "pt", "ro",
+    "ru", "sk", "sl", "sq", "sr", "sv", "tr", "uk", "uz", "vi",
 ];
 
 /// The dialpad's separator key for the BCP-47 language `tag`: the character the
