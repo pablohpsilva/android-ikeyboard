@@ -1,6 +1,18 @@
 # featherkey-smart-typing
 
-**Its ONE job:** Apply auto-capitalization, double-space-period, and smart-quote punctuation as pure, deterministic functions of the text preceding the caret and the character just typed.
+**Its ONE job:** Decide capitalization and punctuation as pure, deterministic
+functions of the text preceding the caret and the character just typed.
+
+That covers both halves of capitalization, which is why they live together
+rather than in two crates: `auto_capitalize` decides whether the *caret* wants a
+capital, and `shift_on_tap` / `shift_after_letter` / `shift_after_auto_caps`
+decide what the shift *key* is asking for. They meet in `shift_after_auto_caps`,
+which takes the first as its input — splitting them would put one rule's output
+permanently across a crate boundary from its only consumer.
+
+The shift transitions are pure `(state, input) -> state`: the mode itself stays
+with the shell, which already stores it to draw the key. Holding a second copy
+here would mean keeping two in sync across an FFI boundary for no gain.
 
 ## Layer
 

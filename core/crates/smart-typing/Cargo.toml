@@ -5,7 +5,7 @@ publish = false
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Auto-capitalization, double-space-period, smart punctuation."
+description = "Capitalization and punctuation as pure functions: auto-caps, the shift/caps-lock transitions, double-space-period and smart quotes."
 
 [package.metadata.featherkey]
 layer = "domain"
