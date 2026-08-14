@@ -49,6 +49,21 @@ object KeyboardGeometry {
      * So do not reserve it here. [imeNavBarPresent] gates the difference: the
      * caller detects, this decides.
      *
+     * **The two branches are not symmetric, and that asymmetry is measured, not
+     * assumed.** After the three-button fix above it was suspected that the
+     * gesture branch double-counted the inset the same way. It does not.
+     * Measured on an API 35 emulator (Android 15, density 2.625, gesture nav):
+     * the view asked for **749px** and `dumpsys window` reported the IME window
+     * as `[0,1651][1080,2400]` — **also 749px, not grown** — with the
+     * `navigationBars` inset source at `[0,2337][1080,2400]`. The window
+     * therefore spans straight through the navigation-bar region, and the system
+     * draws its chevron, switcher and gesture pill inside it (confirmed on
+     * screen at y≈2320..2380, against a reserved band ending at y=2274).
+     *
+     * The framework grows the IME window only when it draws **no** IME
+     * navigation bar into it. When it does draw one, the keyboard must reserve
+     * the room itself — which is exactly what these two branches do.
+     *
      * [minBandPx] is the floor for the case that motivated all of this — devices
      * that draw the IME nav bar while reporting an IME *no* inset for it, where
      * the reported value reserves nothing and the whole bar lands on `123`,

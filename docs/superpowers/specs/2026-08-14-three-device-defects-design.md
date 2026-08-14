@@ -102,6 +102,29 @@ So: fix what is measured, leave what is not, and record the suspicion. Recorded
 in §7 as the follow-up, to be verified the next time a gesture-navigation device
 is available.
 
+> **RESOLVED 2026-08-14 — the suspicion above was WRONG, and this paragraph is
+> kept as written so the correction is legible.**
+>
+> Measured on an API 35 emulator (Android 15, density 2.625, gesture navigation),
+> which needed no physical device: the view requested **749px** and `dumpsys
+> window` reported the IME window as `[0,1651][1080,2400]` — **also 749px**. The
+> framework did **not** grow the window, so there is nothing double-counted and
+> the gesture branch is correct as shipped.
+>
+> The framework addition *is* conditional: it grows the IME window only when it
+> draws no IME navigation bar into it. When it does draw one (gesture nav), the
+> window spans through the navigation region — `navigationBars` inset source
+> `[0,2337][1080,2400]` — and the keyboard must reserve that room itself.
+> Confirmed on screen: the system's chevron, switcher and gesture pill render at
+> y≈2320..2380, inside the band our content ends above at y=2274.
+>
+> A "self-measuring" replacement for the `imeNavBarPresent` branch was considered
+> and **rejected**: both branches are now measured correct, and deriving the
+> answer by comparing requested-to-actual window height is inherently a
+> measure→observe→re-layout feedback loop on the synchronous IME path — the exact
+> path whose layout requests broke the IME show handshake twice before. The
+> branch stays.
+
 ---
 
 ## 2. Luxembourgish shows the wrong decimal separator (BR-74)
@@ -277,7 +300,7 @@ Device (A16, the machine all three were found on):
 
 | Item | Why | Revisit |
 |---|---|---|
-| The gesture-navigation branch of `bottomBandPx` likely over-reserves by one nav inset too | No gesture-navigation device attached; blind change risks the overlap regression | Next time a Pixel (or any gesture-nav device) is available: log `measure h` and compare to `Requested h` |
+| ~~The gesture-navigation branch of `bottomBandPx` likely over-reserves by one nav inset too~~ | **CLOSED 2026-08-14 — the suspicion was wrong.** Measured on an API 35 emulator in gesture nav: requested 749px, IME window 749px — not grown, so nothing is double-counted and the branch is correct as shipped. See §"What is deliberately NOT changed" | Done. No physical gesture-nav device was needed; the emulator settled it |
 | Auditing `COMMA_DECIMAL` against full CLDR | `lb` was found by chance; others are likely missing | A dedicated pass, ideally generated from CLDR rather than hand-listed |
 | The device dictionary contributes nothing useful on this device | Its suggestions are all empty, so it is dead weight here | If a broader survey shows this is common, consider a health check that disables the source entirely |
 
