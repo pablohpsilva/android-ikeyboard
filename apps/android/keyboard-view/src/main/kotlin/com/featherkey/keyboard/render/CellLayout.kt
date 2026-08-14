@@ -48,7 +48,11 @@ internal val FALLBACK_QWERTY: List<RenderKey> = buildList {
 }
 
 internal fun KeyboardView.layoutCells(): List<Cell> {
-    val key = CellLayoutKey(width, height, page.ordinal, keysVersion, affixKeys)
+    // The separator is included on every page, not only the dialpad: a language
+    // change is rare and rebuilding the alpha cells costs one layout pass,
+    // whereas a page conditional here is a second place that has to know which
+    // page uses it.
+    val key = CellLayoutKey(width, height, page.ordinal, keysVersion, affixKeys, sepLabel)
     val hit = cachedCells
     if (hit != null && key == cachedKey) return hit
     val built = buildCells(width, height)
@@ -213,10 +217,11 @@ private fun KeyboardView.addPageRows(g: Grid) {
         }
         Page.EMOJI -> Unit // handled by the early return above; builds no cells
         Page.PHONE -> {
-            g.dialRow(Dialpad.ROWS[0], cols = 3, backspace = false)
-            g.dialRow(Dialpad.ROWS[1], cols = 3, backspace = false)
-            g.dialRow(Dialpad.ROWS[2], cols = 3, backspace = false)
-            g.dialRow(Dialpad.ROWS[3], cols = 4, backspace = true) // ". , 0 ⌫"
+            // Row 4 is two DialKeys plus the view's backspace = three cells, so
+            // all four rows share one 3-column grid.
+            Dialpad.rows(sepLabel, sepAlt).forEachIndexed { i, r ->
+                g.dialRow(r, cols = 3, backspace = i == 3)
+            }
         }
     }
 }

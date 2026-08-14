@@ -81,6 +81,20 @@ class KeyboardView @JvmOverloads constructor(
     var keys: List<RenderKey> = emptyList()
         set(value) { field = value; keysVersion++; requestLayout(); invalidate() }
 
+    // The dialpad's separator key and its long-press alternate, from the core's
+    // locale rule (BR-74). Defaults to the period form so a view that is never
+    // told still renders a working key.
+    internal var sepLabel = "."
+    internal var sepAlt = ","
+
+    /** Set the dialpad's separator key and its long-press alternate. One call
+     *  rather than two properties, so a change costs a single relayout. */
+    fun setDecimalSeparator(label: String, alternate: String) {
+        if (label == sepLabel && alternate == sepAlt) return
+        sepLabel = label; sepAlt = alternate
+        requestLayout(); invalidate()
+    }
+
     /** Punctuation keys flanking the space bar (email/URL fields); empty otherwise. */
     var affixKeys: List<String> = emptyList()
         set(value) { if (field != value) { field = value; requestLayout(); invalidate() } }
