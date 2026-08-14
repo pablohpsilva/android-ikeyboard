@@ -14,6 +14,7 @@ Feature: No-clobber autocorrect
     Given English and Portuguese are both active
     And the English lexicon contains "cat", "cot", and "hat"
     And the Portuguese lexicon contains "mundo"
+    And Luxembourgish is also active with the word "teheran"
 
   @BR-12 @mvp
   Scenario: A real word is never clobbered
@@ -33,6 +34,22 @@ Feature: No-clobber autocorrect
     Then a correction is applied
     And the primary candidate is "cat"
     And "cot" is offered as an alternative
+
+  @BR-12 @mvp
+  Scenario: A typo that merely prefixes a word in another language is still corrected
+    # "teh" is a word in no active language; it only prefixes Luxembourgish
+    # "teheran". A prefix is not a word, so no-clobber must not veto here.
+    When I finish typing the token "teh"
+    Then a correction is applied
+    And the primary candidate is "the"
+
+  @BR-18 @mvp
+  Scenario: A real word in a non-correcting active language keeps its veto
+    # The control for the rule above: validity narrowed to exact membership must
+    # not narrow so far that a genuine word loses protection.
+    When I finish typing the token "mundo"
+    Then the committed word is "mundo"
+    And no correction is applied
 
   @BR-12 @mvp
   Scenario: A non-word with no near neighbours is left untouched

@@ -12,27 +12,43 @@ package com.featherkey.ime.input
 
 import com.featherkey.ffi.AutocorrectOutcome
 import com.featherkey.ime.FeatherKeyImeService
+import com.featherkey.platform.TypingSignals
 
 /**
- * Learn a committed word into the core (frequency + next-word context +
- * autocorrect protection) — gated by consent (BR-22) and field sensitivity
- * (E-2/BR-26), so password/secure fields are never learned.
+ * Feed a committed word to the core: language momentum always, and the learned
+ * vocabulary only with consent.
+ *
+ * The two signals carry different gates, and [TypingSignals] is where that
+ * asymmetry is stated and tested. **Sensitivity (E-2/BR-26) binds both** — a
+ * password field feeds nothing. **Consent (BR-22) binds only learning**, because
+ * only learning collects anything: momentum is an in-memory, continuously decayed
+ * per-language weight that is never persisted.
+ *
+ * Gating momentum on consent (as this function used to, by putting
+ * `!learningEnabled` in the same early-return) left every non-primary language
+ * pinned at the momentum floor for users with learning off. The correction
+ * ranker scores `ln(weight)`, so those languages sat ~2.6 below the autocorrect
+ * threshold — beyond the neural gate's ±1.5 authority — and autocorrect was
+ * unreachable rather than merely cold.
  */
 internal fun FeatherKeyImeService.learnWord(word: String) {
-    if (word.isEmpty() || field.isSensitive() || !learningEnabled) return
-    // The core owns frequency + next-word (bigram) learning: pass the preceding
-    // committed word so it records the transition. `preceding` must be read
-    // BEFORE lastWord is advanced below.
-    val preceding = lastWord ?: ""
-    runCatching { bridge?.learnWord(preceding, word, field) }
+    val sensitive = field.isSensitive()
+    if (!TypingSignals.mayObserveLanguage(word, sensitive)) return
     val w = word.lowercase()
+    if (TypingSignals.mayLearn(word, sensitive, learningEnabled)) {
+        // The core owns frequency + next-word (bigram) learning: pass the
+        // preceding committed word so it records the transition. `preceding`
+        // must be read BEFORE lastWord is advanced.
+        val preceding = lastWord ?: ""
+        runCatching { bridge?.learnWord(preceding, word, field) }
+        lastWord = w
+    }
     // Fold the committing word's recogniser languages into core momentum. The
-    // device dictionary is only consulted when the field is not sensitive
-    // (E-2/BR-26); this whole method is already gated on consent + sensitivity.
-    val recognizers = (vocab.languagesOf(w) +
-        (if (!field.isSensitive()) deviceDict.knownLanguages(w) else emptySet())).toList()
+    // device dictionary may be consulted here because a sensitive field already
+    // returned above — that guard is now this function's precondition rather
+    // than an inline check.
+    val recognizers = (vocab.languagesOf(w) + deviceDict.knownLanguages(w)).toList()
     runCatching { bridge?.observeLanguage(recognizers) }
-    lastWord = w
 }
 
 /** True when learning may be recorded: consent is on and the field is not

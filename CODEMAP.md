@@ -94,7 +94,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 20 | 9 |
 | `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 17 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 4 | 1 |
-| `:platform-services` | `com.featherkey.platform` | 13 | 7 |
+| `:platform-services` | `com.featherkey.platform` | 14 | 8 |
 | `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 10 | 0 |
 
 ## 3. Rust crates — public surface
@@ -161,7 +161,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Enums:** `AutocorrectOutcome`, `FeatherKeyError`, `FfiAutocorrectOutcome` *(internal)*, `FfiCorrectionSignal` *(internal)*, `FfiError` *(internal)*, `FfiLatinLayout` *(internal)*, `FfiShiftMode` *(internal)*, `FfiSource` *(internal)*
 - **Free functions:** `map_latin` *(internal)*
 - **Methods:** `FeatherKeyCore::active_languages`, `FeatherKeyCore::add_to_dictionary`, `FeatherKeyCore::alternates_for`, `FeatherKeyCore::auto_capitalize`, `FeatherKeyCore::buffered_taps`, `FeatherKeyCore::choose_correction`, `FeatherKeyCore::collapses_preceding_space`, `FeatherKeyCore::context_next_words`, `FeatherKeyCore::correction_clear`, `FeatherKeyCore::correction_expire_withheld`, `FeatherKeyCore::correction_note_withheld`, `FeatherKeyCore::correction_on_autocorrect`, `FeatherKeyCore::correction_on_backspace_undo`, `FeatherKeyCore::correction_on_delete_retype`, `FeatherKeyCore::correction_on_manual_word`, `FeatherKeyCore::correction_on_suggestion_picked`, `FeatherKeyCore::correction_pref_count`, `FeatherKeyCore::correction_reset`, `FeatherKeyCore::correction_unwanted_count`, `FeatherKeyCore::cursor_left`, `FeatherKeyCore::cursor_right`, `FeatherKeyCore::cursor_word_left`, `FeatherKeyCore::cursor_word_right`, `FeatherKeyCore::decimal_separator`, `FeatherKeyCore::decode`, `FeatherKeyCore::decode_gesture`, `FeatherKeyCore::diagnostics_snapshot`, `FeatherKeyCore::dialpad_rows`, `FeatherKeyCore::double_space_period`, `FeatherKeyCore::emoji_categories`, `FeatherKeyCore::emoji_recents`, `FeatherKeyCore::import_context`, `FeatherKeyCore::import_emoji_recents`, `FeatherKeyCore::import_frequencies`, `FeatherKeyCore::knows_word`, `FeatherKeyCore::language_weight`, `FeatherKeyCore::layout_keys`, `FeatherKeyCore::learn_word`, `FeatherKeyCore::learned_frequencies`, `FeatherKeyCore::match_case`, `FeatherKeyCore::new`, `FeatherKeyCore::observe_autocorrect_outcome`, `FeatherKeyCore::observe_delete_retype`, `FeatherKeyCore::observe_language`, `FeatherKeyCore::observe_strip_pick`, `FeatherKeyCore::observe_tap`, `FeatherKeyCore::persist`, `FeatherKeyCore::preceding_word_starts_sentence`, `FeatherKeyCore::rank_candidates`, `FeatherKeyCore::rank_suggestions`, `FeatherKeyCore::record_emoji_use`, `FeatherKeyCore::restore`, `FeatherKeyCore::select_word_at`, `FeatherKeyCore::set_active_languages`, `FeatherKeyCore::set_diagnostics_enabled`, `FeatherKeyCore::set_latin_layout`, `FeatherKeyCore::set_layout`, `FeatherKeyCore::smart_quote`, `FeatherKeyCore::suggest`, `FeatherKeyCore::tap_offsets`, `FeatherKeyCore::use_alpha_layout`, `FeatherKeyCore::use_numeric_layout`, `FeatherKeyCore::use_symbols_layout`, `FeatherKeyCore::word_frequency`, `KeyboardCore::active_languages` *(internal)*, `KeyboardCore::add_to_dictionary` *(internal)*, `KeyboardCore::alternates_for` *(internal)*, `KeyboardCore::auto_capitalize` *(internal)*, `KeyboardCore::choose_correction` *(internal)*, `KeyboardCore::collapses_preceding_space` *(internal)*, `KeyboardCore::correct` *(internal)*, `KeyboardCore::correction_clear` *(internal)*, `KeyboardCore::correction_expire_withheld` *(internal)*, `KeyboardCore::correction_note_withheld` *(internal)*, `KeyboardCore::correction_on_autocorrect` *(internal)*, `KeyboardCore::correction_on_backspace_undo` *(internal)*, `KeyboardCore::correction_on_delete_retype` *(internal)*, `KeyboardCore::correction_on_manual_word` *(internal)*, `KeyboardCore::correction_on_suggestion_picked` *(internal)*, `KeyboardCore::correction_reset` *(internal)*, `KeyboardCore::cursor_left` *(internal)*, `KeyboardCore::cursor_right` *(internal)*, `KeyboardCore::cursor_word_left` *(internal)*, `KeyboardCore::cursor_word_right` *(internal)*, `KeyboardCore::decimal_separator` *(internal)*, `KeyboardCore::decode` *(internal)*, `KeyboardCore::decode_gesture` *(internal)*, `KeyboardCore::diagnostics_snapshot` *(internal)*, `KeyboardCore::dialpad_keys` *(internal)*, `KeyboardCore::double_space_period` *(internal)*, `KeyboardCore::emoji_categories` *(internal)*, `KeyboardCore::emoji_recents` *(internal)*, `KeyboardCore::import_context` *(internal)*, `KeyboardCore::import_emoji_recents` *(internal)*, `KeyboardCore::import_frequencies` *(internal)*, `KeyboardCore::layout_keys` *(internal)*, `KeyboardCore::learn_word` *(internal)*, `KeyboardCore::learned_frequencies` *(internal)*, `KeyboardCore::match_case` *(internal)*, `KeyboardCore::observe_autocorrect_outcome` *(internal)*, `KeyboardCore::observe_delete_retype` *(internal)*, `KeyboardCore::observe_language` *(internal)*, `KeyboardCore::observe_proper_noun` *(internal)*, `KeyboardCore::observe_strip_pick` *(internal)*, `KeyboardCore::observe_tap` *(internal)*, `KeyboardCore::open` *(internal)*, `KeyboardCore::persist` *(internal)*, `KeyboardCore::preceding_word_starts_sentence` *(internal)*, `KeyboardCore::proper_case` *(internal)*, `KeyboardCore::rank` *(internal)*, `KeyboardCore::rank_suggestions` *(internal)*, `KeyboardCore::record_emoji_use` *(internal)*, `KeyboardCore::select_word_at` *(internal)*, `KeyboardCore::set_active_languages` *(internal)*, `KeyboardCore::set_diagnostics_enabled` *(internal)*, `KeyboardCore::set_latin_layout` *(internal)*, `KeyboardCore::shift_after_auto_caps` *(internal)*, `KeyboardCore::shift_after_letter` *(internal)*, `KeyboardCore::shift_on_tap` *(internal)*, `KeyboardCore::smart_quote` *(internal)*, `KeyboardCore::suggest` *(internal)*, `KeyboardCore::tap_offsets` *(internal)*, `KeyboardCore::use_alpha_layout` *(internal)*, `KeyboardCore::use_numeric_layout` *(internal)*, `KeyboardCore::use_symbols_layout` *(internal)*, `RecentWords::new` *(internal)*, `RecentWords::push` *(internal)*, `RecentWords::two_word_context` *(internal)*, `SensitiveField::is_sensitive` *(internal)*, `crate::observe_proper_noun` *(internal)*, `crate::proper_case` *(internal)*
-- **Integration tests:** `tests/autocorrect_gate.rs`, `tests/composition.rs`, `tests/e2_sensitive_ordering.rs`, `tests/neural_learning.rs`, `tests/neural_persistence.rs`, `tests/w6b_ranking_reflects_learning.rs`
+- **Integration tests:** `tests/autocorrect_gate.rs`, `tests/composition.rs`, `tests/e2_sensitive_ordering.rs`, `tests/neural_learning.rs`, `tests/neural_persistence.rs`, `tests/real_lexicons.rs`, `tests/w6b_ranking_reflects_learning.rs`
 
 ### featherkey-correction-events
 
@@ -306,7 +306,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Serves:** BR-16, BR-17, BR-18, BR-19
 - **Structs:** `LangId`, `LocaleManager`
 - **Enums:** `LocaleError`
-- **Methods:** `LangId::as_str`, `LangId::new`, `LocaleManager::active`, `LocaleManager::detect`, `LocaleManager::new`, `LocaleManager::set_active`
+- **Methods:** `LangId::as_str`, `LangId::new`, `LocaleManager::active`, `LocaleManager::detect`, `LocaleManager::new`, `LocaleManager::recognizes`, `LocaleManager::set_active`
 - **Integration tests:** `tests/detection.rs`
 
 ### featherkey-neural-lm
@@ -531,7 +531,8 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `SessionPlan.kt` — `class SessionPlan` — fun `SessionPlan.of` — val/var `SessionPlan.close`, `SessionPlan.open`, `SessionPlan.order`
 - `SpellVerdict.kt` — `object SpellVerdict` — fun `SpellVerdict.assertsKnown`, `SpellVerdict.usableSuggestions`
 - `TypingBehaviorPrefs.kt` — `class TypingBehavior`; `class TypingBehaviorPrefs` — fun `TypingBehaviorPrefs.autoCapitalize`, `TypingBehaviorPrefs.autoCorrect`, `TypingBehaviorPrefs.periodShortcut`, `TypingBehaviorPrefs.predictions`, `TypingBehaviorPrefs.setAutoCapitalize`, `TypingBehaviorPrefs.setAutoCorrect`, `TypingBehaviorPrefs.setPeriodShortcut`, `TypingBehaviorPrefs.setPredictions`, `TypingBehaviorPrefs.snapshot` — val/var `TypingBehavior.autoCapitalize`, `TypingBehavior.autoCorrect`, `TypingBehavior.periodShortcut`, `TypingBehavior.predictions`
-- **Tests:** 7 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`, `SpellVerdictTest.kt`
+- `TypingSignals.kt` — `object TypingSignals` — fun `TypingSignals.mayLearn`, `TypingSignals.mayObserveLanguage`
+- **Tests:** 8 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`, `SpellVerdictTest.kt`, `TypingSignalsTest.kt`
 
 ### :settings-ui
 
@@ -555,7 +556,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | Feature file | Title | Scenarios | Requirements |
 |---|---|---|---|
 | `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 4 | BR-12 |
-| `autocorrect.feature` | No-clobber autocorrect | 4 | BR-12, BR-18 |
+| `autocorrect.feature` | No-clobber autocorrect | 6 | BR-12, BR-18 |
 | `correction-events.feature` | Correction signals from the user's own behaviour | 8 | BR-12, BR-26 |
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |
 | `diagnostics.feature` | Content-free diagnostics ring buffer | 4 | BR-21, BR-22, BR-60, BR-61 |
@@ -571,7 +572,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `keystroke_decoding.feature` | Keystroke decoding accuracy | 3 | BR-5, BR-6 |
 | `language-momentum.feature` | Language momentum across concurrent languages | 6 | BR-10, BR-12, BR-18, BR-19 |
 | `layout-engine.feature` | Non-alphabetic pages and RTL-ready layouts | 10 | BR-47, BR-53, BR-68, BR-74 |
-| `locale-manager.feature` | Concurrent multilingual typing with automatic per-word detection | 5 | BR-16, BR-17, BR-18, BR-19 |
+| `locale-manager.feature` | Concurrent multilingual typing with automatic per-word detection | 6 | BR-16, BR-17, BR-18, BR-19 |
 | `neural-reranker.feature` | The suggestion strip learns which word I mean | 1 | BR-11 |
 | `neural-tap-decoder.feature` | The tap decoder learns the user's systematic aim and generalizes it | 4 | BR-7 |
 | `neural_lm.feature` | On-device neural next-word language model (foundation) | 4 | BR-10, BR-11 |
@@ -1143,6 +1144,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `LocaleManager::active` | method — `featherkey-locale-manager` |
 | `LocaleManager::detect` | method — `featherkey-locale-manager` |
 | `LocaleManager::new` | method — `featherkey-locale-manager` |
+| `LocaleManager::recognizes` | method — `featherkey-locale-manager` |
 | `LocaleManager::set_active` | method — `featherkey-locale-manager` |
 | `map_latin` | fn — `featherkey-core::ffi::ffi_types` *(internal)* |
 | `match_case` | fn — `featherkey-smart-typing` |
@@ -1365,6 +1367,9 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `TypingBehaviorPrefs.snapshot` | kotlin fun — `:platform-services` |
 | `TypingContext` | struct — `featherkey-contracts` |
 | `TypingError` | enum — `featherkey-smart-typing` |
+| `TypingSignals` | kotlin object — `:platform-services` |
+| `TypingSignals.mayLearn` | kotlin fun — `:platform-services` |
+| `TypingSignals.mayObserveLanguage` | kotlin fun — `:platform-services` |
 | `UNK` | const — `featherkey-neural-lm::vocab` *(internal)* |
 | `Vocab` | struct — `featherkey-neural-lm::vocab` |
 | `Vocab::index_of` | method — `featherkey-neural-lm` |

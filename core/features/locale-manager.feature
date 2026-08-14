@@ -35,6 +35,13 @@ Feature: Concurrent multilingual typing with automatic per-word detection
     When I type gibberish in no active language
     Then no language is detected
 
+  @BR-18 @mvp @multilingual
+  Scenario: A token that merely prefixes a word is recognised by no language
+    Given the English lexicon also contains "teheran"
+    When I ask whether any active language recognises "teh"
+    Then no active language recognises it
+    But the detected language is still "en", because attribution places an in-progress token
+
   @BR-17 @mvp @multilingual
   Scenario: A manual switch takes effect instantly and flips the hysteresis winner
     When I switch the active order to Portuguese then English
