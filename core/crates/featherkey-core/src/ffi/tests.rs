@@ -489,6 +489,7 @@ mod correct_tests;
 mod correction_event_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod decode_tests;
+mod easter_egg_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod layout_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

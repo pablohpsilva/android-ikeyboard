@@ -1,0 +1,19 @@
+[package]
+name = "featherkey-easter-egg"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Latch a repeating count of user taps and reveal a fixed message on every seventh (BR-75)."
+
+[package.metadata.featherkey]
+layer = "domain"
+
+[dependencies]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+proptest = "1.11.0"

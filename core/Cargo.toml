@@ -49,6 +49,7 @@ members = [
     "tools/uniffi-bindgen-tool",
     "crates/emoji",
     "crates/keymap",
+    "crates/easter-egg",
 ]
 
 [workspace.package]

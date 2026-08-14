@@ -48,6 +48,7 @@ featherkey-smart-typing = { path = "../smart-typing" }
 featherkey-editing = { path = "../editing" }
 featherkey-emoji = { path = "../emoji" }
 featherkey-keymap = { path = "../keymap" }
+featherkey-easter-egg = { path = "../easter-egg" }
 featherkey-diagnostics = { path = "../diagnostics" }
 
 [lints.rust]

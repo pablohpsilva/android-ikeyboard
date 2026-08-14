@@ -413,6 +413,7 @@ dependencies = [
  "featherkey-corrections",
  "featherkey-diagnostics",
  "featherkey-dictionary",
+ "featherkey-easter-egg",
  "featherkey-editing",
  "featherkey-emoji",
  "featherkey-fold",
@@ -469,6 +470,13 @@ version = "0.0.0"
 dependencies = [
  "featherkey-fold",
  "fst",
+]
+
+[[package]]
+name = "featherkey-easter-egg"
+version = "0.0.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]
