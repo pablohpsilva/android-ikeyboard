@@ -21,6 +21,7 @@ package com.featherkey.platform
  */
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
@@ -97,15 +98,32 @@ class KeystoreKeyProvider(private val context: Context) {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
         // Prefer hardware-backed StrongBox; fall back if the device lacks it.
-        runCatching { builder.setIsStrongBoxBacked(true) }
+        //
+        // setIsStrongBoxBacked is API 28+, and minSdk here is 26. On 27 and
+        // below the method does not exist, so calling it is not a no-op — it is
+        // a NoSuchMethodError. This used to read
+        // `runCatching { builder.setIsStrongBoxBacked(true) }`, which hid that
+        // on the happy path (runCatching catches Throwable) but NOT in the retry
+        // below: `catch (e: Exception)` does not catch an Error, so on API 26–27
+        // any genuine init failure crashed with a linkage error instead of
+        // retrying. Guard the calls instead of swallowing them.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            builder.setIsStrongBoxBacked(true)
+        }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
         return try {
             gen.init(builder.build())
             gen.generateKey()
         } catch (e: Exception) {
-            // StrongBox unavailable on this device — retry without it.
-            gen.init(builder.setIsStrongBoxBacked(false).build())
-            gen.generateKey()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                // StrongBox unavailable on this device — retry without it.
+                gen.init(builder.setIsStrongBoxBacked(false).build())
+                gen.generateKey()
+            } else {
+                // StrongBox was never requested, so there is nothing to retry
+                // without: this failure is something else and must surface.
+                throw e
+            }
         }
     }
 
