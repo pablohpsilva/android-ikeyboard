@@ -279,8 +279,50 @@ python3 tools/fitness/check.py            # architectural rules
 python3 tools/bdd_check.py                # BDD ↔ requirement traceability
 python3 -m unittest discover -s tools/tests   # the tooling's own tests
 python3 tools/codemap.py --check          # code index freshness
+python3 tools/workflow_check.py           # .github workflows are valid
 bash tools/ci-local.sh                    # all of the above, in CI order
 ```
+
+### Gates are read-only
+
+**A gate must leave the working tree byte-identical to how it found it.** Its
+verdict is a statement about the tree *as it exists when it exits* — a gate that
+writes to a tracked file has invalidated its own result.
+
+The distinction to keep straight:
+
+| | Examples | Rule |
+|---|---|---|
+| **Gate** — run to be believed | `ci-local.sh`, `fitness/check.py`, `*_check.py --check` | Never writes a tracked file |
+| **Generator** — run deliberately by a person | `codemap.py`, `bindings_check.py`, `cargo fmt` | Writes; its `--check` mode is the gate form |
+
+This is not hypothetical. `ci-local.sh`'s supply-chain step ran
+`cargo generate-lockfile` and then restored `Cargo.lock` **from HEAD**, throwing
+away the lock update of any task that added a crate — and it ran *last*, after
+the `--locked` test had already passed. The script printed `ALL GATES PASSED`,
+exit 0, over a tree that would fail `cargo test --locked` on the first CI run.
+Green, silent, wrong.
+
+Three enforcers, because the failure mode is silence and a single net that is
+itself buggy reproduces the original problem:
+
+- **Authoring time** — `check_tools_do_not_mutate_the_tree` in
+  `tools/fitness/check.py` fails the build if any tool under `tools/` runs a git
+  command that writes to the tree or the index. There is no opt-out marker, on
+  purpose.
+- **Run time** — `ci-local.sh` fingerprints tracked files before its first step
+  and after its last, and reports failure if they differ *regardless of how the
+  steps fared*.
+- **Exit time** — a final `cargo metadata --locked` describes the tree about to
+  be committed, not the tree at the moment the tests ran. The incident lived in
+  the gap between those two.
+
+Related: an **invalid** `.github/workflows/*.yml` means no CI runs at all, with
+no red X to notice — `tools/workflow_check.py` is the local net for that.
+
+**When a tracked file's dirty/clean state flips without you touching it, stop
+and find out what wrote it.** That anomaly in `git status` was the only signal
+the original defect ever gave.
 
 ---
 

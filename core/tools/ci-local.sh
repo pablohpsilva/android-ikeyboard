@@ -10,6 +10,25 @@ fail=0
 step() { echo; echo "==> $1"; }
 run()  { if "$@"; then echo "   OK"; else echo "   FAIL"; fail=1; fi; }
 
+# ---- Gates are read-only (postcondition, checked at the bottom) --------------
+#
+# A gate's verdict is a statement about the tree as it exists when the gate
+# exits. This script once broke that: its last step refreshed Cargo.lock and
+# then restored it from HEAD, discarding the lock update of any task that added
+# a crate — after the --locked test step had already passed on the good lock. It
+# printed ALL GATES PASSED over a tree that would fail on the first CI run.
+#
+# So fingerprint the TRACKED files before the first step and again after the
+# last. --untracked-files=no is deliberate: gates legitimately create untracked
+# build output (target/, build/, coverage data); what they may never do is
+# change a tracked file. Comparing porcelain status rather than mtimes means a
+# write that restores identical bytes is correctly treated as harmless.
+#
+# The static counterpart, which catches it at authoring time instead, is
+# `check_tools_do_not_mutate_the_tree` in tools/fitness/check.py.
+tree_fingerprint() { git status --porcelain --untracked-files=no 2>/dev/null; }
+tree_before="$(tree_fingerprint)"
+
 step "rustfmt (formatting)"
 run cargo fmt --all --check
 
@@ -72,6 +91,13 @@ run python3 tools/bdd_check.py
 step "tooling unit tests (extraction rules for the code index)"
 run python3 -m unittest discover -s tools/tests
 
+# An invalid workflow file is the quietest failure there is: GitHub rejects it
+# and NO CI runs at all, with no red X to notice. `ci.yml` sat invalid with a
+# job-level hashFiles() call, so pushes went unverified while every local gate
+# was green. This is the only check that would have caught it before pushing.
+step "GitHub workflow validity (an invalid file means no CI runs at all)"
+run python3 tools/workflow_check.py
+
 step "CODEMAP freshness (generated code index vs. the code)"
 run python3 tools/codemap.py --check
 
@@ -127,25 +153,55 @@ fi
 
 step "supply-chain (cargo-deny)"
 if cargo deny --version >/dev/null 2>&1; then
-    # `generate-lockfile` may refresh Cargo.lock, and the lock is committed (the
-    # supply-chain gate depends on it), so it has to be put back afterwards.
+    # Exactly what .github/workflows/ci.yml runs — no more. This step used to
+    # call `cargo generate-lockfile` first and then "restore" the lock with
+    # `git checkout -- Cargo.lock`, which restored the COMMITTED lock rather than
+    # the working tree's, silently discarding the lock update of any task that
+    # added a crate. It ran last, after the --locked test step had already passed,
+    # so the script printed ALL GATES PASSED over a tree that would fail
+    # `cargo test --locked` on the first CI run.
     #
-    # Put back the WORKING-TREE copy, not the committed one. `git checkout --
-    # Cargo.lock` here restored the committed lock, which silently discarded the
-    # lock update made by any task that adds a crate or a dependency — and it ran
-    # *after* the `--locked` test step had already passed on the good lock. The
-    # result was a tree that printed ALL GATES PASSED and would then fail
-    # `cargo test --locked` on the first CI run: precisely the failure the
-    # --locked flag was added to prevent, reintroduced by the gate itself.
-    # Observed while adding featherkey-easter-egg (BR-75).
-    lock_backup="$(mktemp)"
-    cp Cargo.lock "$lock_backup"
-    cargo generate-lockfile >/dev/null 2>&1
+    # cargo-deny needs no generated lockfile: Cargo.lock is committed, and CI has
+    # always invoked it bare. A gate does not write to the tree it is judging —
+    # see the "Gates are read-only" rule in CLAUDE.md §6, enforced by
+    # `check_tools_do_not_mutate_the_tree` (authoring time) and by this script's
+    # own tree-fingerprint postcondition (run time).
     run cargo deny check
-    cp "$lock_backup" Cargo.lock
-    rm -f "$lock_backup"
 else
     echo "   SKIPPED (cargo-deny not installed) — CI installs it"
+fi
+
+step "lockfile consistency (Cargo.lock vs. the manifests, at exit)"
+# The tests step already passes --locked, but that describes the tree at THAT
+# moment. This one describes the tree that is about to be committed. The whole
+# incident this guardrail exists for lived in the gap between the two: the lock
+# was valid when the tests ran and stale by the time the verdict printed.
+# `cargo metadata` resolves without building, so this costs seconds.
+#
+# Wrapped in a function rather than written as `run cargo metadata ... >/dev/null`:
+# that redirect applies to the whole `run` invocation, so it swallowed run()'s own
+# "OK"/"FAIL" line and this step reported nothing at all. Caught by the
+# behavioural proof below — a gate whose result is invisible is the exact defect
+# this whole change is about, and it very nearly shipped inside the fix for it.
+lock_consistent() { cargo metadata --locked --format-version 1 >/dev/null; }
+run lock_consistent
+
+step "the gates did not modify the tree (postcondition)"
+tree_after="$(tree_fingerprint)"
+if [ "$tree_before" = "$tree_after" ]; then
+    echo "   OK"
+else
+    echo "   FAIL"
+    echo
+    echo "   A gate wrote to a TRACKED file. A gate's verdict is a statement"
+    echo "   about the tree as it exists when it exits, so this run's result"
+    echo "   cannot be trusted and is reported as a failure regardless of how"
+    echo "   the individual steps fared. See CLAUDE.md §6 'Gates are read-only'."
+    echo
+    echo "   before -> after:"
+    diff <(printf '%s\n' "$tree_before") <(printf '%s\n' "$tree_after") \
+        | sed 's/^/     /'
+    fail=1
 fi
 
 echo
