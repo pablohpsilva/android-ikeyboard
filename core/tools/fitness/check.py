@@ -103,6 +103,76 @@ def kotlin_sources() -> list[Path]:
     )
 
 
+# ---- Gates are read-only -----------------------------------------------------
+#
+# A verification gate must leave the working tree byte-identical to how it found
+# it: its verdict is a statement about the tree as it exists when it exits. The
+# supply-chain step of ci-local.sh once refreshed Cargo.lock and then "restored"
+# it from HEAD, which threw away the lock update of any task that added a crate.
+# Because it ran last — after the --locked test step had already passed — the
+# script printed ALL GATES PASSED over a tree that would fail on the first CI
+# run. Silent, green, and wrong.
+#
+# Anything that legitimately WRITES (codemap.py, bindings_check.py without
+# --check, cargo fmt) is a generator, run deliberately by a person; it belongs
+# outside these directories, or this rule changes deliberately. There is no
+# opt-out marker on purpose: an escape hatch would become the norm.
+TOOL_DIRS = (REPO / "tools", REPO.parent / "apps" / "android" / "tools")
+
+# git subcommands that write to the working tree or the index.
+_MUTATING_GIT = re.compile(
+    r"\bgit\s+(?:checkout|restore|reset|clean|stash|rm|mv|add|commit|apply)\b"
+)
+
+# A `#` at line start or after whitespace begins a comment, in both shell and
+# Python. Stripping it is what lets this rule be *explained* in prose — the
+# comment above, and the fix that removed the original defect, must stay legal.
+_COMMENT = re.compile(r"(?:^|\s)#.*$")
+
+# Test fixtures name banned commands as data (see tools/tests/test_fitness_gates.py),
+# so scanning them would flag the tests that pin this very rule. Tests are not
+# gates; the run-time fingerprint in ci-local.sh covers what this cannot see.
+_TOOL_EXCLUDED_PARTS = ("tests",)
+
+
+def mutating_git_commands(src: str) -> list[tuple[int, str]]:
+    """Every (line number, matched command) that writes to the tree or index."""
+    found = []
+    for n, line in enumerate(src.splitlines(), 1):
+        code = _COMMENT.sub("", line)
+        for m in _MUTATING_GIT.finditer(code):
+            found.append((n, m.group(0)))
+    return found
+
+
+def tool_scripts() -> list[Path]:
+    """Every authored shell/Python tool that may run as part of a gate."""
+    out: list[Path] = []
+    for base in TOOL_DIRS:
+        if not base.exists():
+            continue
+        for pattern in ("*.sh", "*.py"):
+            out += [
+                p
+                for p in base.rglob(pattern)
+                if not any(part in _TOOL_EXCLUDED_PARTS for part in p.parts)
+            ]
+    return sorted(out)
+
+
+def check_tools_do_not_mutate_the_tree(v: Violations) -> None:
+    """No tool may run a git command that writes to the tree or the index."""
+    for path in tool_scripts():
+        rel = path.relative_to(REPO.parent)
+        for n, cmd in mutating_git_commands(path.read_text(encoding="utf-8")):
+            v.add(
+                "gates-are-read-only",
+                f"{rel}:{n}",
+                f"`{cmd}` writes to the working tree — a gate must leave the "
+                f"tree byte-identical (CLAUDE.md §6)",
+            )
+
+
 def check_file_sizes(v: Violations) -> None:
     for f in rust_files():
         n = sum(1 for _ in f.open("r", encoding="utf-8"))
@@ -450,12 +520,13 @@ def main() -> int:
     check_dependency_dag(v)
     check_layered_dependencies(v)
     check_ffi_portable_types(v)
+    check_tools_do_not_mutate_the_tree(v)
 
     if v.ok():
         print("fitness: all architectural rules pass "
               f"(<= {MAX_FILE_LINES} lines/file, <= {MAX_FN_LINES} lines/fn, "
               "core purity, acyclic DAG, inward dependency rule, "
-              "portable FFI types)")
+              "portable FFI types, gates are read-only)")
         return 0
 
     print(f"fitness: {len(v.items)} violation(s):", file=sys.stderr)

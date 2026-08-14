@@ -213,7 +213,15 @@ jobs:
     # tests + lint. (It does not build the per-ABI Android .so; that is a
     # separate step requiring the NDK — see apps/android/ffi-bridge/build-jni.sh.
     # It DOES build the host-target cdylib, which needs no NDK: see below.)
-    if: ${{ hashFiles('apps/android/gradlew') != '' }}
+    #
+    # This job is deliberately UNCONDITIONAL. It used to carry
+    # `if: ${{ hashFiles('apps/android/gradlew') != '' }}`, which was wrong twice
+    # over: hashFiles() is not available in a job-level `if:`, so GitHub rejected
+    # the whole file as an invalid workflow and NO CI ran at all; and even where
+    # it is available it evaluates before actions/checkout, so the workspace is
+    # empty, it returns '', and this job would never have run. apps/android/gradlew
+    # is tracked in git and therefore always present, so the guard was meaningless
+    # regardless. Validated by tools/workflow_check.py.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
