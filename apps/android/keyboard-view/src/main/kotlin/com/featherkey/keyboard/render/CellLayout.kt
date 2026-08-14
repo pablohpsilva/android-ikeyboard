@@ -28,7 +28,9 @@ internal sealed class Cell(val rect: RectF) {
         rect: RectF, val label: String,
         val lx: Float, val ly: Float, val lw: Float,
     ) : Cell(rect)
-    class Char(rect: RectF, val label: String, val sub: String = "") : Cell(rect)
+    /** [alt] is this key's own long-press variant ("" = ask the keymap instead);
+     *  see [com.featherkey.keyboard.Alternates]. */
+    class Char(rect: RectF, val label: String, val sub: String = "", val alt: String = "") : Cell(rect)
     class Special(rect: RectF, val kind: Sp) : Cell(rect)
     class Suggest(rect: RectF, val index: Int) : Cell(rect)
 }
@@ -134,7 +136,7 @@ private class Grid(
         val kw = (contentW - keyGap * (cols - 1)) / cols
         var x = sideMargin
         for (k in keys) {
-            out += Cell.Char(RectF(x, kt, x + kw, kb), k.label, k.sub); x += kw + keyGap
+            out += Cell.Char(RectF(x, kt, x + kw, kb), k.label, k.sub, k.alt); x += kw + keyGap
         }
         if (backspace) { out += Cell.Special(RectF(x, kt, x + kw, kb), Sp.BACKSPACE) }
         top += rowHeight
