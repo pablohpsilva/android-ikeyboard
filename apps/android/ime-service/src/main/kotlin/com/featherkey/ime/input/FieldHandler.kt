@@ -29,6 +29,17 @@ import kotlinx.coroutines.runBlocking
 internal fun FeatherKeyImeService.applyFieldLayout() {
     keyboard?.resetPage(FieldLayout.initialPage(editorInputType))
     keyboard?.affixKeys = FieldLayout.affixKeys(editorInputType)
+    applyDecimalSeparator()
+}
+
+/** Push the dialpad's separator key (BR-74) from the core's locale rule.
+ *
+ *  Read through `runCatching` like every other bridge call: in crash-guard safe
+ *  mode the core is absent, and a numeric field must still get a working key —
+ *  hence the period-form fallback rather than an early return. */
+internal fun FeatherKeyImeService.applyDecimalSeparator() {
+    val sep = runCatching { bridge?.decimalSeparator() }.getOrNull() ?: ("." to ",")
+    keyboard?.setDecimalSeparator(sep.first, sep.second)
 }
 
 /**
@@ -68,6 +79,9 @@ internal fun FeatherKeyImeService.applyLanguages(tags: List<String>) {
         // (e.g. Latin → Cyrillic), so re-pull the rendered keys; renderKeys()
         // also refreshes keyCenters for the tap model via its `.also`.
         keyboard?.keys = renderKeys()
+        // The primary language may also have flipped the decimal separator, and
+        // a numeric field can be open right now.
+        applyDecimalSeparator()
         // onAccentAlternates reads the bridge live; no accent re-wiring needed here.
     }
     keyboard?.spaceHint = spaceHint(tags)
