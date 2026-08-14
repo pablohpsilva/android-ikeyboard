@@ -40,7 +40,7 @@ silence about something real is the one answer this index must never give.
 
 ## 1. Rust core — crate map
 
-33 crates in the `core/` Cargo workspace. Layers run inward:
+34 crates in the `core/` Cargo workspace. Layers run inward:
 `foundation` → `port` → `domain` → `adapter` → `composition`; a crate may
 only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 
@@ -53,6 +53,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-autocorrect-gate` | domain | Decide whether to trust an autocorrect — a tiny per-user neural gate over the structural features of one correction decision (`GateFeatures`). | contracts, nn |
 | `featherkey-candidate-ranker` | domain | Merge and rank candidates from all sources using language momentum. | contracts, language-momentum |
 | `featherkey-context` | domain | On-device next-word (bigram) model, persisted encrypted under PersonalLm via the SecureStore port. | contracts |
+| `featherkey-correction-events` | domain | Derive learning signals from the user's correction behaviour — a fixed one-slot lookback over the shell's editing events. | — |
 | `featherkey-corrections` | domain | On-device correction-signal model (strip-pick prefs + unwanted words), persisted encrypted under Corrections. | contracts |
 | `featherkey-diagnostics` | domain | Maintain the opt-in, content-free local diagnostics ring buffer — recording *what happened, never what was typed*. | contracts |
 | `featherkey-dictionary` | domain | Look words up in compact per-language lexicons — exact, prefix, and one-edit fuzzy. | fold |
@@ -161,6 +162,15 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Free functions:** `map_latin` *(internal)*
 - **Methods:** `FeatherKeyCore::active_languages`, `FeatherKeyCore::add_to_dictionary`, `FeatherKeyCore::alternates_for`, `FeatherKeyCore::auto_capitalize`, `FeatherKeyCore::buffered_taps`, `FeatherKeyCore::choose_correction`, `FeatherKeyCore::collapses_preceding_space`, `FeatherKeyCore::context_next_words`, `FeatherKeyCore::correction_pref_count`, `FeatherKeyCore::correction_unwanted_count`, `FeatherKeyCore::cursor_left`, `FeatherKeyCore::cursor_right`, `FeatherKeyCore::cursor_word_left`, `FeatherKeyCore::cursor_word_right`, `FeatherKeyCore::decimal_separator`, `FeatherKeyCore::decode`, `FeatherKeyCore::decode_gesture`, `FeatherKeyCore::diagnostics_snapshot`, `FeatherKeyCore::double_space_period`, `FeatherKeyCore::emoji_categories`, `FeatherKeyCore::emoji_recents`, `FeatherKeyCore::import_context`, `FeatherKeyCore::import_emoji_recents`, `FeatherKeyCore::import_frequencies`, `FeatherKeyCore::knows_word`, `FeatherKeyCore::language_weight`, `FeatherKeyCore::layout_keys`, `FeatherKeyCore::learn_word`, `FeatherKeyCore::learned_frequencies`, `FeatherKeyCore::match_case`, `FeatherKeyCore::new`, `FeatherKeyCore::observe_autocorrect_outcome`, `FeatherKeyCore::observe_delete_retype`, `FeatherKeyCore::observe_language`, `FeatherKeyCore::observe_strip_pick`, `FeatherKeyCore::observe_tap`, `FeatherKeyCore::persist`, `FeatherKeyCore::preceding_word_starts_sentence`, `FeatherKeyCore::rank_candidates`, `FeatherKeyCore::rank_suggestions`, `FeatherKeyCore::record_emoji_use`, `FeatherKeyCore::restore`, `FeatherKeyCore::select_word_at`, `FeatherKeyCore::set_active_languages`, `FeatherKeyCore::set_diagnostics_enabled`, `FeatherKeyCore::set_latin_layout`, `FeatherKeyCore::set_layout`, `FeatherKeyCore::smart_quote`, `FeatherKeyCore::suggest`, `FeatherKeyCore::tap_offsets`, `FeatherKeyCore::use_alpha_layout`, `FeatherKeyCore::use_numeric_layout`, `FeatherKeyCore::use_symbols_layout`, `FeatherKeyCore::word_frequency`, `KeyboardCore::active_languages` *(internal)*, `KeyboardCore::add_to_dictionary` *(internal)*, `KeyboardCore::alternates_for` *(internal)*, `KeyboardCore::auto_capitalize` *(internal)*, `KeyboardCore::choose_correction` *(internal)*, `KeyboardCore::collapses_preceding_space` *(internal)*, `KeyboardCore::correct` *(internal)*, `KeyboardCore::cursor_left` *(internal)*, `KeyboardCore::cursor_right` *(internal)*, `KeyboardCore::cursor_word_left` *(internal)*, `KeyboardCore::cursor_word_right` *(internal)*, `KeyboardCore::decimal_separator` *(internal)*, `KeyboardCore::decode` *(internal)*, `KeyboardCore::decode_gesture` *(internal)*, `KeyboardCore::diagnostics_snapshot` *(internal)*, `KeyboardCore::double_space_period` *(internal)*, `KeyboardCore::emoji_categories` *(internal)*, `KeyboardCore::emoji_recents` *(internal)*, `KeyboardCore::import_context` *(internal)*, `KeyboardCore::import_emoji_recents` *(internal)*, `KeyboardCore::import_frequencies` *(internal)*, `KeyboardCore::layout_keys` *(internal)*, `KeyboardCore::learn_word` *(internal)*, `KeyboardCore::learned_frequencies` *(internal)*, `KeyboardCore::match_case` *(internal)*, `KeyboardCore::observe_autocorrect_outcome` *(internal)*, `KeyboardCore::observe_delete_retype` *(internal)*, `KeyboardCore::observe_language` *(internal)*, `KeyboardCore::observe_proper_noun` *(internal)*, `KeyboardCore::observe_strip_pick` *(internal)*, `KeyboardCore::observe_tap` *(internal)*, `KeyboardCore::open` *(internal)*, `KeyboardCore::persist` *(internal)*, `KeyboardCore::preceding_word_starts_sentence` *(internal)*, `KeyboardCore::proper_case` *(internal)*, `KeyboardCore::rank` *(internal)*, `KeyboardCore::rank_suggestions` *(internal)*, `KeyboardCore::record_emoji_use` *(internal)*, `KeyboardCore::select_word_at` *(internal)*, `KeyboardCore::set_active_languages` *(internal)*, `KeyboardCore::set_diagnostics_enabled` *(internal)*, `KeyboardCore::set_latin_layout` *(internal)*, `KeyboardCore::smart_quote` *(internal)*, `KeyboardCore::suggest` *(internal)*, `KeyboardCore::tap_offsets` *(internal)*, `KeyboardCore::use_alpha_layout` *(internal)*, `KeyboardCore::use_numeric_layout` *(internal)*, `KeyboardCore::use_symbols_layout` *(internal)*, `RecentWords::new` *(internal)*, `RecentWords::push` *(internal)*, `RecentWords::two_word_context` *(internal)*, `SensitiveField::is_sensitive` *(internal)*, `crate::observe_proper_noun` *(internal)*, `crate::proper_case` *(internal)*
 - **Integration tests:** `tests/autocorrect_gate.rs`, `tests/composition.rs`, `tests/e2_sensitive_ordering.rs`, `tests/neural_learning.rs`, `tests/neural_persistence.rs`, `tests/w6b_ranking_reflects_learning.rs`
+
+### featherkey-correction-events
+
+- **Path:** `core/crates/correction-events` — **Layer:** domain
+- **One job:** Derive learning signals from the user's correction behaviour — a fixed one-slot lookback over the shell's editing events.
+- **Depends on:** nothing (leaf)
+- **Structs:** `CorrectionDetector`
+- **Enums:** `CorrectionSignal`, `Outcome`
+- **Methods:** `CorrectionDetector::clear`, `CorrectionDetector::expire_withheld`, `CorrectionDetector::note_withheld`, `CorrectionDetector::on_autocorrect`, `CorrectionDetector::on_backspace_undo`, `CorrectionDetector::on_delete_retype`, `CorrectionDetector::on_manual_word`, `CorrectionDetector::on_suggestion_picked`, `CorrectionDetector::reset`
 
 ### featherkey-corrections
 
@@ -543,6 +553,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 |---|---|---|---|
 | `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 4 | BR-12 |
 | `autocorrect.feature` | No-clobber autocorrect | 4 | BR-12, BR-18 |
+| `correction-events.feature` | Correction signals from the user's own behaviour | 8 | BR-12, BR-26 |
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |
 | `diagnostics.feature` | Content-free diagnostics ring buffer | 4 | BR-21, BR-22, BR-60, BR-61 |
 | `dictation-disclosure.feature` | Dictation discloses that it leaves the device | 5 | BR-21, BR-22, BR-43 |
@@ -650,7 +661,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `CoreError` | enum — `featherkey-kernel` |
 | `Correction` | struct — `featherkey-contracts` |
 | `CorrectionAssessment` | struct — `featherkey-autocorrect::rank` |
-| `CorrectionDetector` | kotlin class — `:ime-service` |
+| `CorrectionDetector` | kotlin class — `:ime-service`; struct — `featherkey-correction-events` |
 | `CorrectionDetector.clear` | kotlin fun — `:ime-service` |
 | `CorrectionDetector.expireWithheld` | kotlin fun — `:ime-service` |
 | `CorrectionDetector.noteWithheld` | kotlin fun — `:ime-service` |
@@ -660,6 +671,15 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `CorrectionDetector.onManualWord` | kotlin fun — `:ime-service` |
 | `CorrectionDetector.onSuggestionPicked` | kotlin fun — `:ime-service` |
 | `CorrectionDetector.reset` | kotlin fun — `:ime-service` |
+| `CorrectionDetector::clear` | method — `featherkey-correction-events` |
+| `CorrectionDetector::expire_withheld` | method — `featherkey-correction-events` |
+| `CorrectionDetector::note_withheld` | method — `featherkey-correction-events` |
+| `CorrectionDetector::on_autocorrect` | method — `featherkey-correction-events` |
+| `CorrectionDetector::on_backspace_undo` | method — `featherkey-correction-events` |
+| `CorrectionDetector::on_delete_retype` | method — `featherkey-correction-events` |
+| `CorrectionDetector::on_manual_word` | method — `featherkey-correction-events` |
+| `CorrectionDetector::on_suggestion_picked` | method — `featherkey-correction-events` |
+| `CorrectionDetector::reset` | method — `featherkey-correction-events` |
 | `Corrections` | struct — `featherkey-corrections` |
 | `Corrections::import_prefs` | method — `featherkey-corrections` |
 | `Corrections::import_unwanted` | method — `featherkey-corrections` |
@@ -670,7 +690,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Corrections::persist` | method — `featherkey-corrections` |
 | `Corrections::pref_count` | method — `featherkey-corrections` |
 | `Corrections::unwanted_count` | method — `featherkey-corrections` |
-| `CorrectionSignal` | kotlin class — `:ime-service` |
+| `CorrectionSignal` | enum — `featherkey-correction-events`; kotlin class — `:ime-service` |
 | `crate::observe_proper_noun` | method — `featherkey-core` *(internal)* |
 | `crate::proper_case` | method — `featherkey-core` *(internal)* |
 | `curl_quote` | fn — `featherkey-smart-typing` |
@@ -1148,7 +1168,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `NoClobberCorrector::assess` | method — `featherkey-autocorrect` |
 | `NoClobberCorrector::new` | method — `featherkey-autocorrect` |
 | `OnboardingFlow` | kotlin fun — `:onboarding` |
-| `Outcome` | kotlin enum class — `:ime-service` |
+| `Outcome` | enum — `featherkey-correction-events`; kotlin enum class — `:ime-service` |
 | `Personalization` | struct — `featherkey-personalization` |
 | `Personalization::frequencies` | method — `featherkey-personalization` |
 | `Personalization::frequency` | method — `featherkey-personalization` |

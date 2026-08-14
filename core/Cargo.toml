@@ -27,6 +27,7 @@ members = [
     "crates/touch-model",
     "crates/sensitive-context",
     "crates/smart-typing",
+    "crates/correction-events",
     "crates/editing",
     "crates/diagnostics",
     "crates/crash-guard",

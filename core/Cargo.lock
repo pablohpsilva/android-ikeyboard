@@ -440,6 +440,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "featherkey-correction-events"
+version = "0.0.0"
+
+[[package]]
 name = "featherkey-corrections"
 version = "0.0.0"
 dependencies = [
