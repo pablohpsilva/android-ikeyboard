@@ -555,7 +555,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | Feature file | Title | Scenarios | Requirements |
 |---|---|---|---|
 | `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 4 | BR-12 |
-| `autocorrect.feature` | No-clobber autocorrect | 4 | BR-12, BR-18 |
+| `autocorrect.feature` | No-clobber autocorrect | 6 | BR-12, BR-18 |
 | `correction-events.feature` | Correction signals from the user's own behaviour | 8 | BR-12, BR-26 |
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |
 | `diagnostics.feature` | Content-free diagnostics ring buffer | 4 | BR-21, BR-22, BR-60, BR-61 |

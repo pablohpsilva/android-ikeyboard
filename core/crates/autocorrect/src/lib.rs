@@ -7,9 +7,15 @@
 //! `applied == false` — whenever it is a real word:
 //!
 //! * exactly present in the corrector's own [`Dictionary`], **or**
-//! * recognised by any active language through [`LocaleManager::detect`], **or**
+//! * exactly present in any active language's lexicon via
+//!   [`LocaleManager::recognizes`], **or**
 //! * known to the user via [`Personalization::is_known`] (learned or
 //!   whitelisted).
+//!
+//! Validity is always *exact membership*, never [`LocaleManager::detect`]:
+//! detect answers "which language is this token from?" and scores prefix breadth
+//! so an in-progress token can be placed (ADR-10), which makes a mere prefix look
+//! like a real word and silently suppresses correction.
 //!
 //! Validity is therefore checked across **all** active languages, not one
 //! (BR-18): a genuine word in *any* active language survives untouched, so
@@ -97,11 +103,20 @@ impl NoClobberCorrector {
     }
 
     /// Is `word` a real word the user clearly intended (BR-12)? True when it is
-    /// exactly in an active lexicon, known to the user, recognised by *any*
-    /// active language (BR-18), or confirmed by the device dictionary. An empty
-    /// token has no word to correct, so it is treated as intended rather than run
-    /// through fuzzy generation, which would otherwise invent a single-letter
-    /// "correction".
+    /// exactly in an active lexicon, known to the user, exactly recognised by
+    /// *any* active language (BR-18), or confirmed by the device dictionary. An
+    /// empty token has no word to correct, so it is treated as intended rather
+    /// than run through fuzzy generation, which would otherwise invent a
+    /// single-letter "correction".
+    ///
+    /// Validity means **exact membership**
+    /// ([`LocaleManager::recognizes`]) — never [`LocaleManager::detect`]. Detect
+    /// answers a different question (which language does this token belong to?)
+    /// and deliberately scores prefix breadth so an in-progress token can still
+    /// be placed (ADR-10). Used here it vetoed any typo that merely *prefixed*
+    /// some word in some active lexicon: with the shipped lexicons, `teh` was
+    /// held intended because Luxembourgish contains `teheran`, and `cax` because
+    /// Portuguese contains `caxias`. A prefix is not a word.
     fn is_intended(&self, word: &str, device_known: &[String]) -> bool {
         if word.is_empty() || self.personalization.is_known(word) {
             return true;
@@ -113,8 +128,8 @@ impl NoClobberCorrector {
         self.packs
             .iter()
             .any(|p| p.dict.contains(word) || p.dict.contains(&lower))
-            || self.locales.detect(word).is_some()
-            || self.locales.detect(&lower).is_some()
+            || self.locales.recognizes(word)
+            || self.locales.recognizes(&lower)
             || device_known.iter().any(|w| w.eq_ignore_ascii_case(word))
     }
 }

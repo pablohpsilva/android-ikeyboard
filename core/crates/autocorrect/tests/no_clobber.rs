@@ -115,3 +115,70 @@ fn br12_a_whitelisted_word_is_never_clobbered() {
     assert_eq!(got.primary, "acme");
     assert!(!got.applied);
 }
+
+// --- validity is exact membership, not language attribution (BR-12/BR-18) ----
+
+/// A pack from words in **frequency order** (rank = input position), byte-sorted
+/// for the fst — the shape `build_packs` produces from the bundled assets.
+fn pack(tag: &str, words: &[&str]) -> LexiconPack {
+    let rank = words
+        .iter()
+        .enumerate()
+        .map(|(i, w)| ((*w).to_owned(), i as u32))
+        .collect();
+    let mut sorted: Vec<&str> = words.to_vec();
+    sorted.sort_unstable();
+    LexiconPack {
+        lang: tag.to_owned(),
+        dict: dict(&sorted),
+        rank,
+    }
+}
+
+fn tok(text: &str) -> Token {
+    Token {
+        text: text.to_owned(),
+    }
+}
+
+#[test]
+fn br12_a_typo_that_only_prefixes_a_word_in_another_language_is_corrected() {
+    // "teh" is a word in no active language, but it prefixes lb "teheran".
+    // A prefix is not a word, so the no-clobber veto must not fire.
+    // ("the" is a transposition of "teh": a genuine edit-distance-1 neighbour.)
+    let locales = LocaleManager::new(vec![
+        (LangId::new("en"), dict(&["ten", "the"])),
+        (LangId::new("lb"), dict(&["teheran"])),
+    ])
+    .expect("valid active set");
+    let c = NoClobberCorrector::new(
+        vec![pack("en", &["the", "ten"])],
+        Personalization::new(),
+        locales,
+        Momentum::new("en", &["en".to_owned(), "lb".to_owned()]),
+    );
+    let got = c.correct(&tok("teh"), &TypingContext::default(), &DeviceHints::default());
+    assert!(got.applied, "a prefix is not a word: {got:?}");
+    assert_eq!(got.primary, "the");
+}
+
+#[test]
+fn br18_an_exact_word_in_a_non_pack_language_is_still_never_clobbered() {
+    // The control: narrowing validity to exact membership must not narrow it too
+    // far. "adn" is a real French word (ADN = DNA) present only in the locale
+    // set, not in the correcting pack — it keeps its veto.
+    let locales = LocaleManager::new(vec![
+        (LangId::new("en"), dict(&["ad", "and"])),
+        (LangId::new("fr"), dict(&["adn"])),
+    ])
+    .expect("valid active set");
+    let c = NoClobberCorrector::new(
+        vec![pack("en", &["and", "ad"])],
+        Personalization::new(),
+        locales,
+        Momentum::new("en", &["en".to_owned(), "fr".to_owned()]),
+    );
+    let got = c.correct(&tok("adn"), &TypingContext::default(), &DeviceHints::default());
+    assert!(!got.applied, "a real word in any active language is intended");
+    assert_eq!(got.primary, "adn");
+}
