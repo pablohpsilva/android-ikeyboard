@@ -90,6 +90,18 @@ pub struct FfiKey {
     pub height: f32,
 }
 
+/// The dialpad's separator key: the character it shows, and the one behind its
+/// long-press (BR-74).
+///
+/// A record rather than a two-character string — a caller cannot index the wrong
+/// half of a record, and UniFFI generates a named type for it on both Kotlin and
+/// Swift.
+#[derive(uniffi::Record)]
+pub struct FfiSeparatorKey {
+    pub label: String,
+    pub alternate: String,
+}
+
 /// The single flat error the whole surface returns. Mirrors [`FeatherKeyError`]
 /// plus the two FFI-only failures (bad key length, store-open failure).
 #[derive(Debug, thiserror::Error, uniffi::Error)]

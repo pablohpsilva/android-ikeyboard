@@ -101,6 +101,10 @@ class NativeCoreSmokeTest {
             // per-assertion labels are what make the failure legible.
             assertTrue("ffi/layout.rs: layoutKeys", bridge.layoutKeys().isNotEmpty())
             assertTrue("ffi/layout.rs: activeLanguages", bridge.activeLanguages().contains("en"))
+            // The fixture above pins the primary language to "en", so the period
+            // form is deterministic here; the locale table itself is tested in
+            // featherkey-layout-engine, not across the boundary.
+            assertEquals("ffi/layout.rs: decimalSeparator", "." to ",", bridge.decimalSeparator())
             assertEquals("ffi/keymap.rs: no alternates for q", emptyList<String>(), bridge.alternatesFor("q"))
             assertTrue("ffi/keymap.rs: alternates for e", bridge.alternatesFor("e").isNotEmpty())
             assertTrue("ffi/decode.rs: suggest", bridge.suggest("", "ca").any { it.word == "cat" })

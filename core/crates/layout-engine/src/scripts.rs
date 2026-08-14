@@ -88,7 +88,7 @@ enum Script {
 
 /// The primary subtag of a BCP-47 `tag` — the part before the first `-`/`_`
 /// (so `ru-RU` and `ru` resolve alike). Falls back to the whole tag.
-fn primary_subtag(tag: &str) -> &str {
+pub(crate) fn primary_subtag(tag: &str) -> &str {
     tag.split(['-', '_']).next().unwrap_or(tag)
 }
 

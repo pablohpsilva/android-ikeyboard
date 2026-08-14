@@ -5,6 +5,8 @@
 //! world writes 1.5 and the other half 1,5. This is the one place that decides,
 //! so the Android and iOS shells cannot disagree about it.
 
+use crate::scripts::primary_subtag;
+
 /// Primary language subtags that write the decimal separator as a comma (the
 /// CLDR `decimal` symbol). Lowercase, primary subtag only — the caller
 /// normalizes (see [`decimal_separator_for`]).
@@ -15,20 +17,21 @@ const COMMA_DECIMAL: &[&str] = &[
     "sr", "sv", "tr", "uk", "uz", "vi",
 ];
 
-/// The dialpad's separator key for `primary_tag`: the character the key shows,
-/// and the one behind its long-press.
+/// The dialpad's separator key for the BCP-47 language `tag`: the character the
+/// key shows, and the one behind its long-press.
 ///
-/// `primary_tag` must already be normalized to a lowercase primary subtag
-/// ("pt-BR" -> "pt"). It is taken pre-normalized rather than as a language list
-/// because the composition root already computes exactly that
-/// (`featherkey-core::packs::primary_tag`), and a second copy of the
-/// normalization rule here would be a duplication of knowledge (ARCHITECTURE §4).
+/// Takes the raw tag and resolves it through this crate's own
+/// [`primary_subtag`], exactly as `script_of` and `default_latin_for` do, so
+/// "pt-BR" and "pt" agree and no second copy of the tag-splitting rule exists.
+/// Case is folded here rather than in `primary_subtag`, whose other two callers
+/// match lowercase literals and would change behaviour if it folded for them.
 ///
 /// Unknown and empty tags take the period form: it is the safer default, since
 /// a comma in a numeric field is rejected by more parsers than a period is.
 #[must_use]
-pub fn decimal_separator_for(primary_tag: &str) -> (char, char) {
-    if COMMA_DECIMAL.contains(&primary_tag) {
+pub fn decimal_separator_for(tag: &str) -> (char, char) {
+    let primary = primary_subtag(tag).to_ascii_lowercase();
+    if COMMA_DECIMAL.contains(&primary.as_str()) {
         (',', '.')
     } else {
         ('.', ',')
@@ -52,6 +55,20 @@ mod tests {
         for tag in ["en", "ja", "zh", "ko", "th", "he", "hi"] {
             assert_eq!(decimal_separator_for(tag), ('.', ','), "tag {tag}");
         }
+    }
+
+    #[test]
+    fn a_regional_tag_resolves_by_its_primary_subtag() {
+        for tag in ["pt-BR", "pt_PT", "de-CH", "fr-CA"] {
+            assert_eq!(decimal_separator_for(tag), (',', '.'), "tag {tag}");
+        }
+        assert_eq!(decimal_separator_for("en-GB"), ('.', ','));
+    }
+
+    #[test]
+    fn tag_case_does_not_change_the_answer() {
+        assert_eq!(decimal_separator_for("PT"), (',', '.'));
+        assert_eq!(decimal_separator_for("pt-br"), (',', '.'));
     }
 
     #[test]
