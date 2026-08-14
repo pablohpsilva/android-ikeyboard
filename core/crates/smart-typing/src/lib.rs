@@ -18,6 +18,11 @@
 //! ([`curl_quote`]) returns a [`Result`] rather than panicking on misuse. No
 //! `unwrap`/`expect`/`panic!` appears on any path.
 
+mod shift;
+pub use shift::{
+    shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS,
+};
+
 use core::fmt;
 
 /// Characters that end a sentence and therefore trigger auto-capitalization of
@@ -75,11 +80,6 @@ impl std::error::Error for TypingError {}
 /// Known MVP limitation: an abbreviation such as `"etc. "` reads as a sentence
 /// end. This is accepted for BR-48; locale-aware exceptions come later.
 #[must_use]
-mod shift;
-pub use shift::{
-    shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS,
-};
-
 pub fn auto_capitalize(preceding: &str) -> bool {
     let trimmed = preceding.trim_end();
     if trimmed.is_empty() {

@@ -195,3 +195,55 @@ fn set_active_languages_carries_the_proper_nouns_through() {
         "the `proper` field must not be dropped on the way through"
     );
 }
+
+// ---- dialpad_keys (BR-74) --------------------------------------------------
+
+/// The rows must survive the crossing with their shape intact — in particular
+/// the short last row, which is the reason the wire format is nested.
+#[test]
+fn dialpad_keys_cross_the_boundary_as_four_rows_of_3_3_3_2() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let c = KeyboardCore::open(
+        dir.path().join("dial.redb").to_string_lossy().into_owned(),
+        vec![7u8; 32],
+        vec![LanguagePack {
+            tag: "en".into(),
+            words: vec!["cat".into()],
+            proper: vec![],
+        }],
+    )
+    .expect("open");
+    let rows = c.dialpad_keys();
+    assert_eq!(
+        rows.iter().map(Vec::len).collect::<Vec<_>>(),
+        vec![3, 3, 3, 2]
+    );
+    assert_eq!(rows[3][0].label, ".");
+    assert_eq!(rows[3][0].alt, ",");
+    assert_eq!(rows[3][1].label, "0");
+    assert_eq!(rows[3][1].alt, "+");
+}
+
+/// The locale reaches the rows: a comma-decimal language flips the separator
+/// key, and only that key.
+#[test]
+fn dialpad_keys_follow_the_primary_active_language() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let c = KeyboardCore::open(
+        dir.path()
+            .join("dial_pt.redb")
+            .to_string_lossy()
+            .into_owned(),
+        vec![7u8; 32],
+        vec![LanguagePack {
+            tag: "pt-BR".into(),
+            words: vec!["casa".into()],
+            proper: vec![],
+        }],
+    )
+    .expect("open");
+    let rows = c.dialpad_keys();
+    assert_eq!(rows[3][0].label, ",");
+    assert_eq!(rows[3][0].alt, ".");
+    assert_eq!(rows[0][1].label, "2"); // the digit rows are locale-invariant
+}

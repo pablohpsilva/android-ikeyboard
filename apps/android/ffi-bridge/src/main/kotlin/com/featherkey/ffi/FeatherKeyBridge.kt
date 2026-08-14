@@ -15,6 +15,7 @@ package com.featherkey.ffi
 import com.featherkey.ffi.generated.FfiAutocorrectOutcome
 import com.featherkey.ffi.generated.FfiCorrection
 import com.featherkey.ffi.generated.FfiCorrectionSignal
+import com.featherkey.ffi.generated.FfiDialKey
 import com.featherkey.ffi.generated.FfiShiftMode
 import com.featherkey.ffi.generated.FfiDecode
 import com.featherkey.ffi.generated.FfiEmojiCategory
@@ -76,6 +77,10 @@ sealed class CorrectionSignal {
     /** The user deleted a just-committed word and retyped; [word] was rejected. */
     data class DeleteRetype(val word: String) : CorrectionSignal()
 }
+
+/** One dialpad key for the shell to render: the character it types, its E.161
+ *  letters or "+" hint, and its long-press alternate ("" = none). */
+data class DialKeyDto(val label: String, val sub: String, val alt: String)
 
 /** The current field's sensitivity, supplied by the IME from `EditorInfo`. */
 fun interface FieldSensitivity {
@@ -247,6 +252,12 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     /** The keys of the active layout for the view to render. */
     fun layoutKeys(): List<LayoutKeyDto> =
         core.layoutKeys().map { LayoutKeyDto(it.label, it.x, it.y, it.width, it.height) }
+
+    /** The dialpad's four rows for the primary active language (BR-74),
+     *  row-major. The last row is the separator and "0"; the view adds backspace
+     *  as its third cell. */
+    fun dialpadRows(): List<List<DialKeyDto>> =
+        core.dialpadKeys().map { row -> row.map { DialKeyDto(it.label, it.sub, it.alt) } }
 
     /** The dialpad's separator key for the primary active language (BR-74):
      *  the character the key shows, and the one behind its long-press. */

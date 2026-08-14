@@ -10,6 +10,7 @@
 use crate::correct::AutocorrectOutcome;
 use crate::{DecodeResult, FeatherKeyError};
 use featherkey_correction_events::{CorrectionSignal, Outcome as CorrectionOutcome};
+use featherkey_layout_engine::DialKey;
 use featherkey_smart_typing::ShiftMode;
 
 /// One active language and its sorted lexicon, as handed across the FFI.
@@ -379,6 +380,29 @@ impl From<ShiftMode> for FfiShiftMode {
             ShiftMode::Off => Self::Off,
             ShiftMode::OneShot => Self::OneShot,
             ShiftMode::Locked => Self::Locked,
+        }
+    }
+}
+
+/// One dialpad key for the shell to render (BR-74) — the FFI twin of
+/// [`featherkey_layout_engine::DialKey`].
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct FfiDialKey {
+    /// The character this key types.
+    pub label: String,
+    /// Its E.161 telephone letters, or the "+" hint under zero. Empty if none.
+    pub sub: String,
+    /// Its long-press alternate. Empty when the key has none — which is why the
+    /// digits still commit on contact rather than on release.
+    pub alt: String,
+}
+
+impl From<DialKey> for FfiDialKey {
+    fn from(k: DialKey) -> Self {
+        Self {
+            label: k.label,
+            sub: k.sub,
+            alt: k.alt,
         }
     }
 }

@@ -858,6 +858,8 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -931,6 +933,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(`ptr`: Pointer,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_dialpad_keys(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1170,6 +1174,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_dialpad_keys(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_emoji_categories(
@@ -1331,6 +1337,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot() != 25335.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_dialpad_keys() != 25540.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984.toShort()) {
@@ -1968,6 +1977,16 @@ public interface KeyboardCoreInterface {
      * are disabled.
      */
     fun `diagnosticsSnapshot`(): List<FfiDiagnosticEvent>
+    
+    /**
+     * The dialpad's rows for the primary active language (BR-74), row-major.
+     *
+     * Nested rather than flattened: the last row has two keys, not three, so a
+     * flat list would only reassemble correctly by relying on the grid being
+     * three columns wide — an invariant the wire format has no business
+     * carrying. The shell adds backspace as the last row's third cell.
+     */
+    fun `dialpadKeys`(): List<List<FfiDialKey>>
     
     /**
      * The `". "` replacement for the double-space shortcut, or `None`.
@@ -2649,6 +2668,26 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The dialpad's rows for the primary active language (BR-74), row-major.
+     *
+     * Nested rather than flattened: the last row has two keys, not three, so a
+     * flat list would only reassemble correctly by relying on the grid being
+     * three columns wide — an invariant the wire format has no business
+     * carrying. The shell adds backspace as the last row's third cell.
+     */override fun `dialpadKeys`(): List<List<FfiDialKey>> {
+            return FfiConverterSequenceSequenceTypeFfiDialKey.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_dialpad_keys(
         it, _status)
 }
     }
@@ -3722,6 +3761,56 @@ public object FfiConverterTypeFfiDiagnosticEvent: FfiConverterRustBuffer<FfiDiag
     override fun write(value: FfiDiagnosticEvent, buf: ByteBuffer) {
             FfiConverterString.write(value.`code`, buf)
             FfiConverterLong.write(value.`atMillis`, buf)
+    }
+}
+
+
+
+/**
+ * One dialpad key for the shell to render (BR-74) — the FFI twin of
+ * [`featherkey_layout_engine::DialKey`].
+ */
+data class FfiDialKey (
+    /**
+     * The character this key types.
+     */
+    var `label`: kotlin.String, 
+    /**
+     * Its E.161 telephone letters, or the "+" hint under zero. Empty if none.
+     */
+    var `sub`: kotlin.String, 
+    /**
+     * Its long-press alternate. Empty when the key has none — which is why the
+     * digits still commit on contact rather than on release.
+     */
+    var `alt`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDialKey: FfiConverterRustBuffer<FfiDialKey> {
+    override fun read(buf: ByteBuffer): FfiDialKey {
+        return FfiDialKey(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDialKey) = (
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`sub`) +
+            FfiConverterString.allocationSize(value.`alt`)
+    )
+
+    override fun write(value: FfiDialKey, buf: ByteBuffer) {
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`sub`, buf)
+            FfiConverterString.write(value.`alt`, buf)
     }
 }
 
@@ -4864,6 +4953,34 @@ public object FfiConverterSequenceTypeFfiDiagnosticEvent: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiDialKey: FfiConverterRustBuffer<List<FfiDialKey>> {
+    override fun read(buf: ByteBuffer): List<FfiDialKey> {
+        val len = buf.getInt()
+        return List<FfiDialKey>(len) {
+            FfiConverterTypeFfiDialKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiDialKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiDialKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiDialKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiDialKey.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiEmojiCategory: FfiConverterRustBuffer<List<FfiEmojiCategory>> {
     override fun read(buf: ByteBuffer): List<FfiEmojiCategory> {
         val len = buf.getInt()
@@ -5134,6 +5251,34 @@ public object FfiConverterSequenceTypeLanguagePack: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLanguagePack.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceSequenceTypeFfiDialKey: FfiConverterRustBuffer<List<List<FfiDialKey>>> {
+    override fun read(buf: ByteBuffer): List<List<FfiDialKey>> {
+        val len = buf.getInt()
+        return List<List<FfiDialKey>>(len) {
+            FfiConverterSequenceTypeFfiDialKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<List<FfiDialKey>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceTypeFfiDialKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<List<FfiDialKey>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceTypeFfiDialKey.write(it, buf)
         }
     }
 }

@@ -4,6 +4,7 @@
 //! This crate is pure data + geometry: no touch decoding (that is
 //! `input-decoder`'s job), no I/O, no Android types (SEDD §5.2, §5.5 rule 2).
 
+mod dialpad;
 mod direction;
 mod kind;
 mod qwerty;
@@ -11,6 +12,7 @@ mod scripts;
 mod separator;
 mod standard;
 
+pub use dialpad::{dialpad_rows, DialKey};
 pub use direction::Direction;
 pub use kind::LayoutKind;
 pub use scripts::LatinLayout;

@@ -33,6 +33,13 @@ impl FeatherKeyCore {
     /// Reads the core's own active languages rather than taking them as an
     /// argument, so the shell cannot disagree with the core about which language
     /// is primary.
+    /// The dialpad's four rows for the primary active language (BR-74). Only the
+    /// last row varies by locale; see `featherkey_layout_engine::dialpad_rows`.
+    #[must_use]
+    pub fn dialpad_rows(&self) -> Vec<Vec<featherkey_layout_engine::DialKey>> {
+        featherkey_layout_engine::dialpad_rows(&primary_tag(&self.packs))
+    }
+
     #[must_use]
     pub fn decimal_separator(&self) -> (char, char) {
         featherkey_layout_engine::decimal_separator_for(&primary_tag(&self.packs))
