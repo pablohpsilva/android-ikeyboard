@@ -57,7 +57,7 @@ internal fun FeatherKeyImeService.applyAutoCaps() {
     val ic = currentInputConnection ?: return
     // BR-15: with the switch off, shift is left alone and nothing below runs —
     // including the editor's own caps-mode query.
-    kb.armShift(autoCapsIfEnabled(typing) { shouldCapitalize(ic) })
+    armShift(autoCapsIfEnabled(typing) { shouldCapitalize(ic) })
 }
 
 private fun FeatherKeyImeService.shouldCapitalize(ic: InputConnection): Boolean {

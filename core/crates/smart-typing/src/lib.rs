@@ -76,7 +76,9 @@ impl std::error::Error for TypingError {}
 /// end. This is accepted for BR-48; locale-aware exceptions come later.
 #[must_use]
 mod shift;
-pub use shift::{shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS};
+pub use shift::{
+    shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS,
+};
 
 pub fn auto_capitalize(preceding: &str) -> bool {
     let trimmed = preceding.trim_end();

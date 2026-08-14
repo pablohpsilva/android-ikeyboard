@@ -7,9 +7,10 @@
 //! additional design weight — `ffi.rs` still owns the exported `KeyboardCore`
 //! object and the foreign-trait boundary.
 
-use featherkey_correction_events::{CorrectionSignal, Outcome as CorrectionOutcome};
 use crate::correct::AutocorrectOutcome;
 use crate::{DecodeResult, FeatherKeyError};
+use featherkey_correction_events::{CorrectionSignal, Outcome as CorrectionOutcome};
+use featherkey_smart_typing::ShiftMode;
 
 /// One active language and its sorted lexicon, as handed across the FFI.
 #[derive(uniffi::Record)]
@@ -342,6 +343,42 @@ impl From<CorrectionOutcome> for FfiAutocorrectOutcome {
             CorrectionOutcome::Reverted => Self::Reverted,
             CorrectionOutcome::Kept => Self::Kept,
             CorrectionOutcome::Reached => Self::Reached,
+        }
+    }
+}
+
+/// What the shift key is currently asking for — the FFI twin of
+/// [`featherkey_smart_typing::ShiftMode`].
+///
+/// The shell stores this (it already does, to draw the key) and passes it back
+/// in; the core holds no shift state of its own, so there is nothing to keep in
+/// sync across the boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiShiftMode {
+    /// Letters commit as typed.
+    Off,
+    /// The next letter is upper-cased, then shift clears.
+    OneShot,
+    /// Every letter is upper-cased until shift is tapped again.
+    Locked,
+}
+
+impl From<FfiShiftMode> for ShiftMode {
+    fn from(m: FfiShiftMode) -> Self {
+        match m {
+            FfiShiftMode::Off => Self::Off,
+            FfiShiftMode::OneShot => Self::OneShot,
+            FfiShiftMode::Locked => Self::Locked,
+        }
+    }
+}
+
+impl From<ShiftMode> for FfiShiftMode {
+    fn from(m: ShiftMode) -> Self {
+        match m {
+            ShiftMode::Off => Self::Off,
+            ShiftMode::OneShot => Self::OneShot,
+            ShiftMode::Locked => Self::Locked,
         }
     }
 }

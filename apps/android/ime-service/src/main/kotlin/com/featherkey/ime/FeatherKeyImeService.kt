@@ -26,6 +26,7 @@ import com.featherkey.ffi.LatinLayout
 import com.featherkey.ime.input.applyAutoCaps
 import com.featherkey.ime.input.applyFieldLayout
 import com.featherkey.ime.input.applyLanguages
+import com.featherkey.ime.input.applyShiftTap
 import com.featherkey.ime.input.commitSuggestion
 import com.featherkey.ime.input.handleAccent
 import com.featherkey.ime.input.handleChar
@@ -278,6 +279,7 @@ class FeatherKeyImeService : InputMethodService() {
         view.onAccentAlternates = { ch -> runCatching { bridge?.alternatesFor(ch.toString()) }.getOrNull() ?: emptyList() }
         view.onKeyTouch = { x, y -> handleTouch(x, y) }
         view.onCharKey = { ch -> handleChar(ch) }
+        view.onShiftTap = { gapMs -> applyShiftTap(gapMs) }
         view.onFunctionKey = { fk -> handleFunction(fk) }
         view.onSuggestion = { i -> commitSuggestion(i) }
         view.onGesture = { pathPts, centers -> handleGesture(pathPts, centers) }

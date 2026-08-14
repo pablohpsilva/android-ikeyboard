@@ -30,9 +30,7 @@ fn a_revert_round_trips_across_the_boundary_with_its_payload() {
     c.correction_on_autocorrect("teh".into(), "the".into());
     assert_eq!(
         c.correction_on_backspace_undo(),
-        Some(FfiCorrectionSignal::RevertAfterAutocorrect {
-            word: "teh".into()
-        })
+        Some(FfiCorrectionSignal::RevertAfterAutocorrect { word: "teh".into() })
     );
 }
 

@@ -74,7 +74,7 @@ internal fun FeatherKeyImeService.handleGesture(pathPts: List<PointF>, centers: 
         kb?.shifted == true -> runCatching { bridge?.matchCase("A", best) }.getOrNull() ?: best
         else -> best
     }
-    kb?.consumeShift()
+    consumeShift()
     ic.commitText("$out ", 1) // a swipe commits the word AND its trailing space
     learnWord(out) // a swiped word is finished: learn it now (gated)
     pending.clear(); pending.append(out) // keep as current word so alts can swap it

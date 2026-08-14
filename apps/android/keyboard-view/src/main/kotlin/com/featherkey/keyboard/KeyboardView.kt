@@ -35,7 +35,7 @@ import com.featherkey.keyboard.render.animateHeightScale
 import com.featherkey.keyboard.render.bottomBand
 import com.featherkey.keyboard.render.computeMetricScale
 import com.featherkey.keyboard.render.handleTouch
-import com.featherkey.keyboard.render.onShiftTap
+import com.featherkey.keyboard.render.handleShiftTap
 import com.featherkey.keyboard.render.seedNavInsetFromRoot
 import com.featherkey.keyboard.render.startAccentMode
 import com.featherkey.keyboard.render.stopBackspaceRepeat
@@ -124,14 +124,26 @@ class KeyboardView @JvmOverloads constructor(
     val capsLocked: Boolean get() = shiftMode == ShiftMode.LOCKED
 
     /**
+     * A shift tap, with the gap in ms since the previous shift tap
+     * ([Long.MAX_VALUE] when none immediately preceded it). The view owns the
+     * clock and reports; the IME asks the core what the tap means and assigns
+     * [shiftMode]. Unset until the IME attaches, exactly like [onCharKey].
+     */
+    var onShiftTap: ((Long) -> Unit)? = null
+
+    /**
      * Arm or disarm the one-shot shift (auto-capitalization). A no-op while caps
      * lock holds: the user asked for every letter upper-case, so a context change
      * that "wants lowercase" must not quietly cancel the lock.
+     *
+     * The IME resolves the transition through the core and assigns the result;
+     * this is the seam it assigns through, kept so callers still read as intent
+     * ("arm the shift") rather than as a bare field write.
      */
-    fun armShift(on: Boolean) { shiftMode = ShiftKey.afterAutoCaps(shiftMode, on) }
+    fun armShift(next: ShiftMode) { shiftMode = next }
 
-    /** A letter was committed: spend a one-shot shift. Caps lock is unaffected. */
-    fun consumeShift() { shiftMode = ShiftKey.afterLetter(shiftMode) }
+    /** A letter was committed: the IME has resolved what that does to the mode. */
+    fun consumeShift(next: ShiftMode) { shiftMode = next }
 
     /** Active-language hint shown on the space bar, e.g. "EN" or "EN PT". */
     var spaceHint: String = "EN"
@@ -470,7 +482,7 @@ class KeyboardView @JvmOverloads constructor(
             is Cell.Char -> onCharKey?.invoke(cell.label)
             is Cell.Suggest -> onSuggestion?.invoke(cell.index)
             is Cell.Special -> when (cell.kind) {
-                Sp.SHIFT -> onShiftTap()
+                Sp.SHIFT -> handleShiftTap()
                 Sp.BACKSPACE -> onFunctionKey?.invoke(FunctionKey.BACKSPACE)
                 Sp.ENTER -> onFunctionKey?.invoke(FunctionKey.ENTER)
                 Sp.SPACE -> onFunctionKey?.invoke(FunctionKey.SPACE)

@@ -852,6 +852,12 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -978,6 +984,12 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_latin_layout(`ptr`: Pointer,`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_shift_after_auto_caps(`ptr`: Pointer,`current`: RustBuffer.ByValue,`wantsCaps`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_shift_after_letter(`ptr`: Pointer,`current`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_shift_on_tap(`ptr`: Pointer,`current`: RustBuffer.ByValue,`gapMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_smart_quote(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_suggest(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1210,6 +1222,12 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_auto_caps(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_letter(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_shift_on_tap(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_suggest(
@@ -1391,6 +1409,15 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_auto_caps() != 48858.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_letter() != 56802.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_shift_on_tap() != 60985.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote() != 44888.toShort()) {
@@ -2106,6 +2133,26 @@ public interface KeyboardCoreInterface {
      * a Cyrillic/Greek primary keeps its native block.
      */
     fun `setLatinLayout`(`layout`: FfiLatinLayout)
+    
+    /**
+     * The mode after auto-capitalization re-evaluates the caret. Inert under
+     * caps lock: a mid-sentence "wants lowercase" must not cancel a lock the
+     * user deliberately set.
+     */
+    fun `shiftAfterAutoCaps`(`current`: FfiShiftMode, `wantsCaps`: kotlin.Boolean): FfiShiftMode
+    
+    /**
+     * The mode after a letter is committed: a one-shot is spent, a lock holds.
+     */
+    fun `shiftAfterLetter`(`current`: FfiShiftMode): FfiShiftMode
+    
+    /**
+     * The mode after a shift tap that landed `gap_ms` after the previous shift
+     * tap. Pass `i64::MAX` when no shift tap immediately preceded this one — a
+     * tap on any other key breaks the double-tap window, so "shift, type,
+     * shift" never locks by accident.
+     */
+    fun `shiftOnTap`(`current`: FfiShiftMode, `gapMs`: kotlin.Long): FfiShiftMode
     
     /**
      * `typed` curled to its typographic form, or returned unchanged.
@@ -3021,6 +3068,56 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 }
     }
     
+    
+
+    
+    /**
+     * The mode after auto-capitalization re-evaluates the caret. Inert under
+     * caps lock: a mid-sentence "wants lowercase" must not cancel a lock the
+     * user deliberately set.
+     */override fun `shiftAfterAutoCaps`(`current`: FfiShiftMode, `wantsCaps`: kotlin.Boolean): FfiShiftMode {
+            return FfiConverterTypeFfiShiftMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_shift_after_auto_caps(
+        it, FfiConverterTypeFfiShiftMode.lower(`current`),FfiConverterBoolean.lower(`wantsCaps`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The mode after a letter is committed: a one-shot is spent, a lock holds.
+     */override fun `shiftAfterLetter`(`current`: FfiShiftMode): FfiShiftMode {
+            return FfiConverterTypeFfiShiftMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_shift_after_letter(
+        it, FfiConverterTypeFfiShiftMode.lower(`current`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The mode after a shift tap that landed `gap_ms` after the previous shift
+     * tap. Pass `i64::MAX` when no shift tap immediately preceded this one — a
+     * tap on any other key breaks the double-tap window, so "shift, type,
+     * shift" never locks by accident.
+     */override fun `shiftOnTap`(`current`: FfiShiftMode, `gapMs`: kotlin.Long): FfiShiftMode {
+            return FfiConverterTypeFfiShiftMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_shift_on_tap(
+        it, FfiConverterTypeFfiShiftMode.lower(`current`),FfiConverterLong.lower(`gapMs`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -4494,6 +4591,54 @@ public object FfiConverterTypeFfiLatinLayout: FfiConverterRustBuffer<FfiLatinLay
     override fun allocationSize(value: FfiLatinLayout) = 4UL
 
     override fun write(value: FfiLatinLayout, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * What the shift key is currently asking for — the FFI twin of
+ * [`featherkey_smart_typing::ShiftMode`].
+ *
+ * The shell stores this (it already does, to draw the key) and passes it back
+ * in; the core holds no shift state of its own, so there is nothing to keep in
+ * sync across the boundary.
+ */
+
+enum class FfiShiftMode {
+    
+    /**
+     * Letters commit as typed.
+     */
+    OFF,
+    /**
+     * The next letter is upper-cased, then shift clears.
+     */
+    ONE_SHOT,
+    /**
+     * Every letter is upper-cased until shift is tapped again.
+     */
+    LOCKED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiShiftMode: FfiConverterRustBuffer<FfiShiftMode> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiShiftMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiShiftMode) = 4UL
+
+    override fun write(value: FfiShiftMode, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

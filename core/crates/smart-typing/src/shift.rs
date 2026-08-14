@@ -27,21 +27,24 @@ pub enum ShiftMode {
 
 /// Longest gap between two shift taps that still reads as a double-tap.
 /// Matches Android's `ViewConfiguration.getDoubleTapTimeout()`.
-pub const DOUBLE_TAP_MS: u64 = 300;
+pub const DOUBLE_TAP_MS: i64 = 300;
 
 /// The mode after a shift tap that landed `gap_ms` after the previous shift tap.
 ///
-/// The shell passes a saturated `gap_ms` (`u64::MAX`) when no shift tap
+/// `gap_ms` is signed because every shell measures it with a signed clock
+/// (Kotlin `Long`, Swift `Int64`). The shell passes `i64::MAX` when no shift tap
 /// immediately preceded this one — a tap on any other key breaks the window, so
-/// "shift, type, shift" can never lock by accident.
+/// "shift, type, shift" can never lock by accident. A **negative** gap means the
+/// clock ran backwards; locking on that would be a surprise, so it reads as
+/// "long ago" like the sentinel does.
 ///
 /// Note the lock check comes first: a third quick tap releases rather than
 /// re-locking, so a triple-tap is not a no-op.
 #[must_use]
-pub fn shift_on_tap(current: ShiftMode, gap_ms: u64) -> ShiftMode {
+pub fn shift_on_tap(current: ShiftMode, gap_ms: i64) -> ShiftMode {
     if current == ShiftMode::Locked {
         ShiftMode::Off
-    } else if gap_ms <= DOUBLE_TAP_MS {
+    } else if (0..=DOUBLE_TAP_MS).contains(&gap_ms) {
         ShiftMode::Locked
     } else if current == ShiftMode::OneShot {
         ShiftMode::Off
@@ -79,11 +82,13 @@ pub fn shift_after_auto_caps(current: ShiftMode, wants_caps: bool) -> ShiftMode 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use super::{shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS};
+    use super::{
+        shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS,
+    };
 
     /// No shift tap immediately preceded this one — what the shell passes after
     /// any other key was pressed, and for the very first tap on a fresh field.
-    const ALONE: u64 = u64::MAX;
+    const ALONE: i64 = i64::MAX;
 
     fn tap(current: ShiftMode) -> ShiftMode {
         shift_on_tap(current, ALONE)
@@ -212,11 +217,19 @@ mod tests {
         assert_eq!(first, ShiftMode::OneShot);
     }
 
-    /// New here: the shell saturates rather than wraps when no prior tap exists,
-    /// and `u64::MAX` must read as "long ago", not overflow into the lock window.
+    /// New here: the sentinel must read as "long ago", never overflow into the
+    /// lock window.
     #[test]
     fn a_saturated_gap_never_reads_as_a_double_tap() {
-        assert_eq!(shift_on_tap(ShiftMode::Off, u64::MAX), ShiftMode::OneShot);
-        assert_eq!(shift_on_tap(ShiftMode::OneShot, u64::MAX), ShiftMode::Off);
+        assert_eq!(shift_on_tap(ShiftMode::Off, i64::MAX), ShiftMode::OneShot);
+        assert_eq!(shift_on_tap(ShiftMode::OneShot, i64::MAX), ShiftMode::Off);
+    }
+
+    /// A backwards clock must not lock, and must not panic or wrap into a small
+    /// positive gap. Unreachable from Kotlin; reachable over the FFI.
+    #[test]
+    fn a_negative_gap_reads_as_long_ago() {
+        assert_eq!(shift_on_tap(ShiftMode::Off, -1), ShiftMode::OneShot);
+        assert_eq!(shift_on_tap(ShiftMode::OneShot, i64::MIN), ShiftMode::Off);
     }
 }

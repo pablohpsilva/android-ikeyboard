@@ -15,6 +15,7 @@ package com.featherkey.ffi
 import com.featherkey.ffi.generated.FfiAutocorrectOutcome
 import com.featherkey.ffi.generated.FfiCorrection
 import com.featherkey.ffi.generated.FfiCorrectionSignal
+import com.featherkey.ffi.generated.FfiShiftMode
 import com.featherkey.ffi.generated.FfiDecode
 import com.featherkey.ffi.generated.FfiEmojiCategory
 import com.featherkey.ffi.generated.FfiLatinLayout
@@ -50,6 +51,15 @@ enum class LatinLayout { AUTO, QWERTY, QWERTZ, AZERTY }
 /** The real-world outcome of the last gated autocorrect, fed back to the core's
  *  neural gate as a training signal (mirrors the core's `AutocorrectOutcome`). */
 enum class AutocorrectOutcome { REVERTED, KEPT, REACHED }
+
+/**
+ * What the shift key is asking for. A separate type from `:keyboard-view`'s
+ * `ShiftMode` only because this module cannot depend on the view (the view must
+ * never reach the native bridge); the IME maps between them. The rule itself —
+ * double-tap locks, the next tap releases — lives in
+ * `featherkey-smart-typing`, once.
+ */
+enum class ShiftState { OFF, ONE_SHOT, LOCKED }
 
 /**
  * A learning signal derived from how the user reacted to a correction. The
@@ -213,6 +223,25 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     /** Bound the withheld note's reach window without emitting a signal. */
     fun correctionExpireWithheld() = core.correctionExpireWithheld()
 
+    // ---- Shift transitions (BR-48) -----------------------------------------
+    //
+    // Pure (state, input) -> state. The view still owns the mode, because it
+    // already stores it to draw the key; only the decision moved.
+
+    /** The mode after a shift tap [gapMs] after the previous one. Pass
+     *  [Long.MAX_VALUE] when no shift tap immediately preceded this one. */
+    fun shiftOnTap(current: ShiftState, gapMs: Long): ShiftState =
+        core.shiftOnTap(current.toFfi(), gapMs).toShell()
+
+    /** The mode after a letter is committed: a one-shot is spent, a lock holds. */
+    fun shiftAfterLetter(current: ShiftState): ShiftState =
+        core.shiftAfterLetter(current.toFfi()).toShell()
+
+    /** The mode after auto-capitalization re-evaluates the caret. Inert under
+     *  caps lock. */
+    fun shiftAfterAutoCaps(current: ShiftState, wantsCaps: Boolean): ShiftState =
+        core.shiftAfterAutoCaps(current.toFfi(), wantsCaps).toShell()
+
     fun addToDictionary(word: String) = core.addToDictionary(word)
 
     /** The keys of the active layout for the view to render. */
@@ -307,6 +336,18 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
         is FfiCorrectionSignal.RevertAfterAutocorrect -> CorrectionSignal.RevertAfterAutocorrect(word)
         is FfiCorrectionSignal.LowerRankedPick -> CorrectionSignal.LowerRankedPick(prefix, picked)
         is FfiCorrectionSignal.DeleteRetype -> CorrectionSignal.DeleteRetype(word)
+    }
+
+    private fun ShiftState.toFfi(): FfiShiftMode = when (this) {
+        ShiftState.OFF -> FfiShiftMode.OFF
+        ShiftState.ONE_SHOT -> FfiShiftMode.ONE_SHOT
+        ShiftState.LOCKED -> FfiShiftMode.LOCKED
+    }
+
+    private fun FfiShiftMode.toShell(): ShiftState = when (this) {
+        FfiShiftMode.OFF -> ShiftState.OFF
+        FfiShiftMode.ONE_SHOT -> ShiftState.ONE_SHOT
+        FfiShiftMode.LOCKED -> ShiftState.LOCKED
     }
 
     /** Generated outcome -> the shell's own. */

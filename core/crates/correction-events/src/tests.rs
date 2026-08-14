@@ -14,9 +14,7 @@ fn revert_after_autocorrect_is_detected() {
     d.on_autocorrect("teh", "the");
     assert_eq!(
         d.on_backspace_undo(),
-        Some(CorrectionSignal::RevertAfterAutocorrect {
-            word: "teh".into()
-        })
+        Some(CorrectionSignal::RevertAfterAutocorrect { word: "teh".into() })
     );
 }
 
@@ -177,7 +175,7 @@ fn a_next_word_pick_after_an_autocorrect_still_surfaces_kept() {
     let mut d = CorrectionDetector::default();
     d.on_autocorrect("teh", "the");
     assert_eq!(d.reset(), Some(Outcome::Kept)); // the service's pre-pick hook
-    // on_suggestion_picked then finds no pending autocorrect left to consume.
+                                                // on_suggestion_picked then finds no pending autocorrect left to consume.
     assert_eq!(d.on_suggestion_picked("", 0, "cat"), None);
 }
 
@@ -265,9 +263,9 @@ fn expire_withheld_does_not_block_an_immediate_same_window_reach() {
     let mut d = CorrectionDetector::default();
     d.note_withheld("cat");
     assert_eq!(d.on_manual_word("xat"), None); // same-commit self-check: note kept
-    // No intervening non-manual-word event happened: the immediately-following
-    // manual landing on "cat" (delete-then-retype in the same window) still
-    // reaches — expire_withheld is never called on this path.
+                                               // No intervening non-manual-word event happened: the immediately-following
+                                               // manual landing on "cat" (delete-then-retype in the same window) still
+                                               // reaches — expire_withheld is never called on this path.
     assert_eq!(d.on_manual_word("cat"), Some(Outcome::Reached));
 }
 
@@ -287,8 +285,6 @@ fn expire_withheld_does_not_touch_a_pending_autocorrect() {
     d.expire_withheld();
     assert_eq!(
         d.on_backspace_undo(),
-        Some(CorrectionSignal::RevertAfterAutocorrect {
-            word: "teh".into()
-        })
+        Some(CorrectionSignal::RevertAfterAutocorrect { word: "teh".into() })
     );
 }

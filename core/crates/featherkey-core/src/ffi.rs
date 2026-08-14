@@ -30,6 +30,7 @@ mod keymap;
 mod layout;
 mod learn;
 mod lifecycle;
+mod shift;
 mod typing;
 
 // Only `tests` (`use super::*;`) still needs these names in this file's own
