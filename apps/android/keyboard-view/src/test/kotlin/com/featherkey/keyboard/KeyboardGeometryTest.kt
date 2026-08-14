@@ -96,14 +96,18 @@ class KeyboardGeometryTest {
 
     // --- No IME nav bar: reserve the inset and not one px more ---------------
 
-    @Test fun bottom_band_is_the_bare_inset_when_no_ime_nav_bar_is_drawn() {
-        // Three-button navigation: the system's own buttons sit in the inset, but
-        // nothing is centred on its top edge, so the clearance would be dead
-        // space at the bottom of every keyboard.
+    @Test fun no_band_is_reserved_when_no_ime_nav_bar_is_drawn() {
+        // Measured on a Galaxy A16 (3-button nav, density 450): the view asked
+        // for 758px INCLUDING a 135px band of its own, and the framework made
+        // the WINDOW 893px = 758 + 135. The framework already reserves the
+        // navigation bar outside our view, so reserving it again put exactly one
+        // nav bar of dead space between the bottom row and the buttons.
+        //
+        // Reserve nothing here. The inset is the framework's to hold, not ours.
         val band = KeyboardGeometry.bottomBandPx(
-            navInsetPx = 120f, imeNavBarPresent = false, minBandPx = 54f, glyphClearancePx = 22f,
+            navInsetPx = 135f, imeNavBarPresent = false, minBandPx = 54f, glyphClearancePx = 22f,
         )
-        assertEquals(120f, band, 0.001f)
+        assertEquals(0f, band, 0.001f)
     }
 
     @Test fun bottom_band_is_zero_when_there_is_no_bar_and_no_inset() {
@@ -114,13 +118,14 @@ class KeyboardGeometryTest {
         assertEquals(0f, band, 0.001f)
     }
 
-    @Test fun bottom_band_does_not_apply_the_floor_when_no_bar_is_drawn() {
-        // The floor exists only to cover a drawn-but-unreported IME nav bar; it
-        // must never inflate a small honest inset.
+    @Test fun neither_the_floor_nor_the_inset_is_applied_when_no_bar_is_drawn() {
+        // The floor exists only to cover a drawn-but-unreported IME nav bar, and
+        // the inset belongs to the framework. Neither may reach the band here,
+        // whatever the reported inset happens to be.
         val band = KeyboardGeometry.bottomBandPx(
             navInsetPx = 12f, imeNavBarPresent = false, minBandPx = 54f, glyphClearancePx = 22f,
         )
-        assertEquals(12f, band, 0.001f)
+        assertEquals(0f, band, 0.001f)
     }
 
     @Test fun bottom_band_is_what_the_total_height_reserves() {

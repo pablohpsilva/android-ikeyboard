@@ -35,9 +35,19 @@ object KeyboardGeometry {
      *
      * None of that applies when the system draws no IME navigation bar into our
      * window — three-button navigation, or a device with no navigation bar at
-     * all. There [navInsetPx] alone is exactly right, and adding clearance would
-     * be dead space at the bottom of every keyboard. So [imeNavBarPresent]
-     * gates it: the caller detects, this decides.
+     * all. There the band is **zero**, because the framework already reserves
+     * the navigation bar *outside* the input view: it grows the IME window by
+     * the inset so the view keeps the height it asked for above the bar.
+     *
+     * Measured on a Galaxy A16 (Android 15, density 450, three-button nav): the
+     * view asked for 758px of which 135px was a band of its own, and
+     * `dumpsys window` reported the window as 893px — exactly 758 + 135, with
+     * the `navigationBars` inset source at `[0,2205][1080,2340]`. Content ended
+     * at y=2070 and the buttons began at y=2205: one whole nav bar of empty
+     * keyboard background, because the inset was counted twice.
+     *
+     * So do not reserve it here. [imeNavBarPresent] gates the difference: the
+     * caller detects, this decides.
      *
      * [minBandPx] is the floor for the case that motivated all of this — devices
      * that draw the IME nav bar while reporting an IME *no* inset for it, where
@@ -52,7 +62,7 @@ object KeyboardGeometry {
         minBandPx: Float,
         glyphClearancePx: Float,
     ): Float =
-        if (!imeNavBarPresent) navInsetPx.coerceAtLeast(0f)
+        if (!imeNavBarPresent) 0f
         else maxOf(navInsetPx, minBandPx, 0f) + glyphClearancePx
 
     /**
