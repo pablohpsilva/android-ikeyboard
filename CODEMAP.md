@@ -94,7 +94,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 20 | 9 |
 | `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 17 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 4 | 1 |
-| `:platform-services` | `com.featherkey.platform` | 13 | 7 |
+| `:platform-services` | `com.featherkey.platform` | 14 | 8 |
 | `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 10 | 0 |
 
 ## 3. Rust crates — public surface
@@ -531,7 +531,8 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `SessionPlan.kt` — `class SessionPlan` — fun `SessionPlan.of` — val/var `SessionPlan.close`, `SessionPlan.open`, `SessionPlan.order`
 - `SpellVerdict.kt` — `object SpellVerdict` — fun `SpellVerdict.assertsKnown`, `SpellVerdict.usableSuggestions`
 - `TypingBehaviorPrefs.kt` — `class TypingBehavior`; `class TypingBehaviorPrefs` — fun `TypingBehaviorPrefs.autoCapitalize`, `TypingBehaviorPrefs.autoCorrect`, `TypingBehaviorPrefs.periodShortcut`, `TypingBehaviorPrefs.predictions`, `TypingBehaviorPrefs.setAutoCapitalize`, `TypingBehaviorPrefs.setAutoCorrect`, `TypingBehaviorPrefs.setPeriodShortcut`, `TypingBehaviorPrefs.setPredictions`, `TypingBehaviorPrefs.snapshot` — val/var `TypingBehavior.autoCapitalize`, `TypingBehavior.autoCorrect`, `TypingBehavior.periodShortcut`, `TypingBehavior.predictions`
-- **Tests:** 7 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`, `SpellVerdictTest.kt`
+- `TypingSignals.kt` — `object TypingSignals` — fun `TypingSignals.mayLearn`, `TypingSignals.mayObserveLanguage`
+- **Tests:** 8 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`, `SpellVerdictTest.kt`, `TypingSignalsTest.kt`
 
 ### :settings-ui
 
@@ -1366,6 +1367,9 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `TypingBehaviorPrefs.snapshot` | kotlin fun — `:platform-services` |
 | `TypingContext` | struct — `featherkey-contracts` |
 | `TypingError` | enum — `featherkey-smart-typing` |
+| `TypingSignals` | kotlin object — `:platform-services` |
+| `TypingSignals.mayLearn` | kotlin fun — `:platform-services` |
+| `TypingSignals.mayObserveLanguage` | kotlin fun — `:platform-services` |
 | `UNK` | const — `featherkey-neural-lm::vocab` *(internal)* |
 | `Vocab` | struct — `featherkey-neural-lm::vocab` |
 | `Vocab::index_of` | method — `featherkey-neural-lm` |
