@@ -8,11 +8,13 @@ mod direction;
 mod kind;
 mod qwerty;
 mod scripts;
+mod separator;
 mod standard;
 
 pub use direction::Direction;
 pub use kind::LayoutKind;
 pub use scripts::LatinLayout;
+pub use separator::decimal_separator_for;
 
 use featherkey_kernel::{KeyId, TouchPoint};
 
