@@ -486,6 +486,9 @@ mod diagnostics_parity_tests;
 // file per exported module, all split out for the same 500-line reason.
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod correct_tests;
+
+/// Boundary tests for the correction-event use cases (`ffi/correction_events.rs`).
+mod correction_event_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod decode_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

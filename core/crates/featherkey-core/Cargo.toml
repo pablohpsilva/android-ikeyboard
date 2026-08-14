@@ -31,6 +31,7 @@ featherkey-prediction = { path = "../prediction" }
 featherkey-autocorrect = { path = "../autocorrect" }
 featherkey-personalization = { path = "../personalization" }
 featherkey-context = { path = "../context" }
+featherkey-correction-events = { path = "../correction-events" }
 featherkey-corrections = { path = "../corrections" }
 featherkey-fold = { path = "../fold" }
 featherkey-gesture = { path = "../gesture" }

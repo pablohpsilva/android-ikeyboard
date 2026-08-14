@@ -227,6 +227,14 @@ explicitly deferred.
       `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/28.2.13676358 bash apps/android/ffi-bridge/build-jni.sh`.
       A fresh binding against a stale `.so` passes every host gate and dies on
       device — the failure mode recorded in `uniffi-bindings-stale-on-master`.
+- [ ] **Regenerate the iOS Swift bindings**: `bash apps/ios/build-core.sh`.
+      `bindings_check.py` covers **Kotlin only** — it contains no reference to
+      Swift. `apps/ios/Generated/featherkey_core.swift` is committed and is
+      invalidated by the same checksum change, so skipping this leaves iOS with
+      the exact stale-bindings failure recorded in
+      `uniffi-bindings-stale-on-master`: every host gate green, keyboard dead.
+      If the iOS toolchain is unavailable here, this must be reported as an
+      explicit known-stale state, not silently skipped.
 - [ ] `python3 core/tools/codemap.py` (never hand-edit `CODEMAP.md`).
 - [ ] Update BRD traceability rows for any BR whose implementing module moved.
 - [ ] Commit.

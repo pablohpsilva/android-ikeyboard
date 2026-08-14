@@ -112,7 +112,10 @@ class FeatherKeyImeService : InputMethodService() {
     internal lateinit var deviceDict: DeviceDictionary
     /** Derives correction learning signals (revert, lower-ranked pick, delete-retype)
      *  from the raw editing events; the core consumes the resulting observations. */
-    internal val corrections = CorrectionDetector()
+    /** The correction-signal derivation lives in the core
+     *  (`featherkey-correction-events`); the shell only reports events. Absent
+     *  bridge = no signal, which is the same degradation as any other learning
+     *  call and never blocks typing. */
     /** The last committed word, lowercased — the context for the next prediction. */
     @Volatile internal var lastWord: String? = null
     /** The word last committed as a single atomic unit (swipe / picked suggestion),
@@ -334,7 +337,7 @@ class FeatherKeyImeService : InputMethodService() {
         pending.clear()
         atomicSpan = 0
         lastWord = null // a new field starts with no preceding-word context
-        corrections.clear() // a new field is a hard boundary: no correction
+        runCatching { bridge?.correctionClear() } // a new field is a hard boundary: no correction
         // judgment (revert lookback or withheld note) leaks across fields
         editorInputType = info?.inputType ?: 0
         editorImeOptions = info?.imeOptions ?: 0

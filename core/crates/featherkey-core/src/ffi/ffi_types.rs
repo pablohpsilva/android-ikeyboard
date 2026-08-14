@@ -7,6 +7,7 @@
 //! additional design weight — `ffi.rs` still owns the exported `KeyboardCore`
 //! object and the foreign-trait boundary.
 
+use featherkey_correction_events::{CorrectionSignal, Outcome as CorrectionOutcome};
 use crate::correct::AutocorrectOutcome;
 use crate::{DecodeResult, FeatherKeyError};
 
@@ -200,7 +201,7 @@ pub enum FfiLatinLayout {
 
 /// The real-world outcome of the last gated correction (Task 9's training
 /// signal), marshalled across the FFI. Mirrors [`AutocorrectOutcome`] 1:1.
-#[derive(Debug, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiAutocorrectOutcome {
     /// The user reverted/undid it: push the gate toward "withhold".
     Reverted,
@@ -300,6 +301,47 @@ impl From<FfiRankCandidate> for featherkey_contracts::Candidate {
             // u32 since it never crosses the FFI (spec §0.1 is a boundary
             // rule, not a whole-program one).
             source_rank: u32::try_from(c.source_rank).unwrap_or(0),
+        }
+    }
+}
+
+/// A learning signal derived from how the user reacted to a correction — the FFI
+/// twin of [`featherkey_correction_events::CorrectionSignal`].
+///
+/// A payload enum rather than three separate nullable returns: each variant
+/// carries exactly the strings its consumer needs, so the shell pattern-matches
+/// instead of checking which of several out-parameters happens to be non-null.
+#[derive(uniffi::Enum, Debug, Clone, PartialEq, Eq)]
+pub enum FfiCorrectionSignal {
+    /// The user immediately undid an autocorrect; `word` is what they had typed.
+    RevertAfterAutocorrect { word: String },
+    /// The user picked a suggestion that was not the top-ranked one for `prefix`.
+    LowerRankedPick { prefix: String, picked: String },
+    /// The user deleted a just-committed word and retyped; `word` is the form
+    /// they rejected.
+    DeleteRetype { word: String },
+}
+
+impl From<CorrectionSignal> for FfiCorrectionSignal {
+    fn from(s: CorrectionSignal) -> Self {
+        match s {
+            CorrectionSignal::RevertAfterAutocorrect { word } => {
+                Self::RevertAfterAutocorrect { word }
+            }
+            CorrectionSignal::LowerRankedPick { prefix, picked } => {
+                Self::LowerRankedPick { prefix, picked }
+            }
+            CorrectionSignal::DeleteRetype { word } => Self::DeleteRetype { word },
+        }
+    }
+}
+
+impl From<CorrectionOutcome> for FfiAutocorrectOutcome {
+    fn from(o: CorrectionOutcome) -> Self {
+        match o {
+            CorrectionOutcome::Reverted => Self::Reverted,
+            CorrectionOutcome::Kept => Self::Kept,
+            CorrectionOutcome::Reached => Self::Reached,
         }
     }
 }

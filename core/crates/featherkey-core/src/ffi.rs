@@ -20,6 +20,7 @@ use featherkey_secure_store::RedbSecureStore;
 use crate::FeatherKeyCore;
 
 mod correct;
+mod correction_events;
 mod decode;
 mod diagnostics;
 mod editing;

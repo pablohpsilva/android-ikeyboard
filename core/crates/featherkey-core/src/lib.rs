@@ -26,6 +26,7 @@
 //! test in `tests/e2_sensitive_ordering.rs`.
 
 mod correct;
+mod correction_events;
 mod decode_api;
 mod diagnostics_api;
 mod editing_api;
@@ -65,6 +66,7 @@ pub use featherkey_secure_store::RedbSecureStore;
 
 use featherkey_autocorrect_gate::AutocorrectGate;
 use featherkey_context::Context;
+use featherkey_correction_events::CorrectionDetector;
 use featherkey_corrections::Corrections;
 use featherkey_diagnostics::Diagnostics;
 use featherkey_input_decoder::NearestKeyDecoder;
@@ -153,6 +155,9 @@ pub struct FeatherKeyCore {
     context: Context,
     /// On-device correction-signal model, persisted under `Corrections`.
     corrections: Corrections,
+    /// Derives the learning signals `corrections` consumes from the shell's raw
+    /// editing events. Transient (never persisted) — see `correction_events.rs`.
+    correction_events: CorrectionDetector,
     /// The user's recently-used emoji, persisted under `EmojiRecents`.
     emoji: featherkey_emoji::Recents,
     /// The tiny neural re-ranker, initialised to the cold-start prior
@@ -249,6 +254,7 @@ impl FeatherKeyCore {
             personalization: Personalization::new(),
             context: Context::new(),
             corrections: Corrections::new(),
+            correction_events: CorrectionDetector::default(),
             emoji: featherkey_emoji::Recents::new(),
             neural_ranker: NeuralRanker::from_prior(&PRIOR_COEFFS),
             autocorrect_gate: AutocorrectGate::from_prior(),

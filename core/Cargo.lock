@@ -409,6 +409,7 @@ dependencies = [
  "featherkey-candidate-ranker",
  "featherkey-context",
  "featherkey-contracts",
+ "featherkey-correction-events",
  "featherkey-corrections",
  "featherkey-diagnostics",
  "featherkey-dictionary",

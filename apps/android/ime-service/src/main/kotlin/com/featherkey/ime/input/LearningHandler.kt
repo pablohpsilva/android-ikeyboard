@@ -11,9 +11,7 @@ package com.featherkey.ime.input
  */
 
 import com.featherkey.ffi.AutocorrectOutcome
-import com.featherkey.ime.CorrectionDetector
 import com.featherkey.ime.FeatherKeyImeService
-import com.featherkey.ime.Outcome
 
 /**
  * Learn a committed word into the core (frequency + next-word context +
@@ -57,20 +55,15 @@ internal fun FeatherKeyImeService.observeGate(): Boolean = learningEnabled && !f
  *  the suggestion-pick/boundary commits that already self-check the note via
  *  `onManualWord` right after this call. */
 internal fun FeatherKeyImeService.clearCorrectionLookback(boundWithheld: Boolean = false) {
-    val kept = corrections.reset()
+    val kept = runCatching { bridge?.correctionReset() }.getOrNull()
     if (kept != null) emitOutcome(kept)
-    if (boundWithheld) corrections.expireWithheld()
+    if (boundWithheld) runCatching { bridge?.correctionExpireWithheld() }
 }
 
 /** Feed the core's neural autocorrect gate the real-world [outcome] of the last
  *  gated correction, gated exactly like [learnWord] (consent + non-sensitive);
  *  the core also gates internally, so this only avoids a needless FFI call. */
-internal fun FeatherKeyImeService.emitOutcome(outcome: Outcome) {
+internal fun FeatherKeyImeService.emitOutcome(outcome: AutocorrectOutcome) {
     if (!observeGate()) return
-    val ffi = when (outcome) {
-        Outcome.REVERTED -> AutocorrectOutcome.REVERTED
-        Outcome.KEPT -> AutocorrectOutcome.KEPT
-        Outcome.REACHED -> AutocorrectOutcome.REACHED
-    }
-    runCatching { bridge?.observeAutocorrectOutcome(ffi, field) }
+    runCatching { bridge?.observeAutocorrectOutcome(outcome, field) }
 }
