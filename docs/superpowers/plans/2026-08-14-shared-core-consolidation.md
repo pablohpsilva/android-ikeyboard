@@ -306,6 +306,50 @@ Changed: goal restated with the honest figure; design §2 corrected to match;
 Task 6b added; rollback added to Tasks 3/5; Task 6 contradiction removed; the
 stale-`.so` window recorded in Task 7.
 
+### Pass 3 — ⚠️ Done but unverified (build phase)
+
+All eight code tasks are complete. Host evidence, run rather than recalled:
+
+- `bash core/tools/ci-local.sh` → **ALL GATES PASSED** (Rust tests, fitness,
+  BDD traceability, tool unit tests, codemap freshness, bindings check,
+  `cargo deny`).
+- Rust: **913 passed, 0 failed** (`cargo test --workspace --all-features`), up
+  from 884 on `master`.
+- Android: **326 JUnit tests, 0 failures**, results written 7 s before reading —
+  so they ran rather than being served `UP-TO-DATE`. `@Test` count 163; the drop
+  from `master`'s 201 is exactly the 27 + 11 tests deleted, with 4 dialpad tests
+  replaced by 4 new ones.
+- iOS: **54 passed, 0 failed** (`xcodebuild test -scheme FeatherKeyKit`) against
+  the regenerated Swift bindings and rebuilt `xcframework` — evidence the FFI
+  change did not break the other shell.
+- `assembleRelease` → BUILD SUCCESSFUL, 7.2 MB APK.
+- `:keyboard-view/build.gradle.kts` still declares only `androidx.core.ktx` and
+  JUnit — the design's hard constraint held.
+- No AI attribution: `git log master..HEAD | grep -ic …` → 0.
+
+**Three findings this pass produced:**
+
+1. **The headline claim was wrong, and is now corrected in design §2.** Measured
+   hand-written Kotlin across the three modules: **5,095 → 5,115, i.e. +20
+   lines**. The plan predicted ~210 removed. The rules did leave (236 lines),
+   but the FFI seam they leave through costs about as much. The win is
+   single-sourcing, not diff size, and the design now says so.
+2. **Intermediate commits were not each gate-clean.** A `#[must_use]` landed on
+   a module declaration in Task 3 and survived `cargo test` and `cargo build`;
+   only `ci-local.sh` (clippy) rejected it, at Task 6. Per-task verification used
+   tests + fitness but not the full gate, so commits `aae3342` and `f84ab80` have
+   a latent clippy failure that the branch tip fixes. Running `ci-local.sh` per
+   task, not per phase, is the correction.
+3. **`KeyboardView.kt` hit 512 lines** exactly as design §4.2 warned, and was
+   split into `render/LogicalMapping.kt` — not `HeightAnimation.kt`'s pattern by
+   accident but by the same rule (no backing fields → extension functions).
+
+**Not done: Task 9, device verification.** No Android device is attached
+(`adb devices` empty). Everything above is host evidence and proves nothing
+about the phone. Shift, the dialpad in both locales, long-press accents and an
+autocorrect revert are all **unverified on device**, as is the per-keystroke
+latency claim in design §4.1. The honest status is therefore ⚠️, not ✅.
+
 ### Pass 2 — ✅ Complete and verified
 
 Re-audited against the design section by section. Every design decision now has

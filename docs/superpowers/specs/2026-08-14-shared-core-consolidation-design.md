@@ -59,12 +59,26 @@ crate, and only where an existing crate's README would have needed an "and".
 | `ShiftKey.kt` (`ShiftMode`, `onTap`, `afterLetter`, `afterAutoCaps`) | 62 | `featherkey-smart-typing` | **yes** | Its job is "auto-capitalization, double-space-period, smart-quote as pure functions". `ShiftMode` is the *stateful* expression of the same capitalization decision, and `afterAutoCaps` already consumes `auto_capitalize`'s verdict. One responsibility, not two. |
 | `Dialpad.kt` (`DialKey`, `rows`) | 32 | `featherkey-layout-engine` | **yes** | Page layout, and locale-dependent. The crate already owns the alpha/numeric/symbol pages *and* `decimal_separator_for`, which the dialpad's last row consumes. |
 
-**Total: 236 Kotlin lines retired** (~210 net), one new crate, two crates
-extended. The gross figure is not the file totals: `ShiftMode` (13 lines) and
-`DialKey` (15) **stay in Kotlin**, because `:keyboard-view` stores them as its
-own field types and cannot see the FFI types (§3). So the retirement is 170
-(all of `CorrectionDetector.kt`) + 49 (of 62) + 17 (of 32), and roughly 25 lines
-of total `when`-mapping are added back at the service boundary.
+**236 Kotlin lines of decision logic retired**, one new crate, two crates
+extended. `ShiftMode` (13 lines) and `DialKey` (15) **stay in Kotlin**, because
+`:keyboard-view` stores them as its own field types and cannot see the FFI types
+(§3), so the retirement is 170 (all of `CorrectionDetector.kt`) + 49 (of 62) +
+17 (of 32).
+
+> **Measured after the build — the line count is not the win.** Hand-written
+> Kotlin across `:ime-service`, `:keyboard-view` and `:ffi-bridge` went
+> **5,095 → 5,115 lines: +20**. The two IME modules dropped 105 lines; the
+> bridge gained 125 of forwarding and enum mapping. This design originally
+> predicted "~210 net" removed, and that was wrong: it counted the rules leaving
+> and under-counted the seam they leave through.
+>
+> The value is real but it is **not** fewer lines. It is that the *rules* — the
+> one-slot revert lookback, the withheld-note shield, double-tap-to-lock, the
+> E.161 rows and their locale separator — now exist once, in `core/`, where a
+> second shell inherits them instead of re-deriving them. What remains in Kotlin
+> is forwarding and `when`-mapping: code a reviewer can check by eye, with no
+> behaviour to get subtly wrong. Anyone judging this work by diff size will
+> conclude it did nothing.
 
 `AccentSession.kt` (61) and `Alternates.kt` (19) were in this table in pass 1 and
 have moved to §7. They are driven from inside the view's touch dispatch — see
