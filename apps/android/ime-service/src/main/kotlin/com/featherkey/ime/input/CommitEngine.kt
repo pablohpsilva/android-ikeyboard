@@ -13,11 +13,11 @@ package com.featherkey.ime.input
 import android.view.inputmethod.InputConnection
 import com.featherkey.ffi.generated.FfiRankCandidate
 import com.featherkey.ffi.generated.FfiSource
-import com.featherkey.ime.CorrectionSignal
+import com.featherkey.ffi.AutocorrectOutcome
+import com.featherkey.ffi.CorrectionSignal
 import com.featherkey.ime.FeatherKeyImeService
 import com.featherkey.ime.FeatherKeyImeService.Companion.GRAPHEME_LOOKBEHIND
 import com.featherkey.ime.GraphemeDeletion
-import com.featherkey.ime.Outcome
 
 /** Commit a tapped suggestion, replacing the pending word. */
 internal fun FeatherKeyImeService.commitSuggestion(index: Int) {
@@ -40,12 +40,12 @@ internal fun FeatherKeyImeService.commitSuggestion(index: Int) {
     clearCorrectionLookback()
     // A non-top pick is a signal the ranking was off for this prefix; feed it to
     // the core (gated exactly like learning) before advancing the context.
-    val pick = corrections.onSuggestionPicked(cur.lowercase(), index, out)
+    val pick = runCatching { bridge?.correctionOnSuggestionPicked(cur.lowercase(), index, out) }.getOrNull()
     if (pick is CorrectionSignal.LowerRankedPick && observeGate())
         runCatching { bridge?.observeStripPick(pick.prefix, pick.picked, field) }
     // Picking the exact word a correction was withheld in favour of confirms the
     // gate should have applied it (the counterfactual REACHED signal).
-    val reached = corrections.onManualWord(out.lowercase())
+    val reached = runCatching { bridge?.correctionOnManualWord(out.lowercase()) }.getOrNull()
     if (reached != null) emitOutcome(reached)
     learnWord(out)
     pending.clear()
@@ -87,16 +87,16 @@ internal fun FeatherKeyImeService.boundary(ic: InputConnection) {
             ic.commitText(out, 1)
             // Arm the one-slot revert lookback: an immediate backspace after this
             // means the user rejected the correction (keep their original word).
-            corrections.onAutocorrect(word, out)
+            runCatching { bridge?.correctionOnAutocorrect(word, out) }
             // This word's OWN autocorrect never checks a withheld note (that only
             // happens on the uncorrected branch below) — so it can't be a match for
             // a note left over from an earlier word either; bound its reach here.
-            corrections.expireWithheld()
+            runCatching { bridge?.correctionExpireWithheld() }
         } else {
             // The user's typed word stood uncorrected: if it is the exact word a
             // correction was earlier WITHHELD in favour of (e.g. deleted a weak
             // "xat" and retyped "cat"), that reach confirms the gate was too shy.
-            val reached = corrections.onManualWord(word.lowercase())
+            val reached = runCatching { bridge?.correctionOnManualWord(word.lowercase()) }.getOrNull()
             if (reached != null) emitOutcome(reached)
         }
         learnWord(out)
@@ -213,7 +213,7 @@ private fun FeatherKeyImeService.chooseCorrectionFor(word: String): String? {
     // The gate withheld an otherwise-available correction: remember the word it
     // would have applied, so a later manual landing on it is a REACHED signal
     // (the counterfactual that tells the gate it was too cautious).
-    c.withheld?.let { corrections.noteWithheld(it) }
+    c.withheld?.let { w -> runCatching { bridge?.correctionNoteWithheld(w) } }
     return if (c.applied && c.primary != word) c.primary else null
 }
 
@@ -234,18 +234,20 @@ internal fun FeatherKeyImeService.backspace(ic: InputConnection) {
         clearCorrectionLookback(boundWithheld = true)
         // Deleting a just-committed word whole is a low-weight negative signal.
         if (rejected != null && observeGate()) {
-            val sig = corrections.onDeleteRetype(rejected)
-            runCatching { bridge?.observeDeleteRetype(sig.oldWord, field) }
+            runCatching {
+                val sig = bridge?.correctionOnDeleteRetype(rejected)
+                if (sig is CorrectionSignal.DeleteRetype) bridge?.observeDeleteRetype(sig.word, field)
+            }
         }
         return
     }
     // A backspace immediately after an autocorrect reverts it: the user wants
     // their original word kept, so protect it from being re-corrected.
-    val undo = corrections.onBackspaceUndo()
+    val undo = runCatching { bridge?.correctionOnBackspaceUndo() }.getOrNull()
     if (undo is CorrectionSignal.RevertAfterAutocorrect && observeGate()) {
         runCatching { bridge?.addToDictionary(undo.word) }
         // The user rejected the correction: push the gate toward withholding it.
-        emitOutcome(Outcome.REVERTED)
+        emitOutcome(AutocorrectOutcome.REVERTED)
     }
     if (pending.isNotEmpty()) {
         // Mid-word: each pending char is a single BMP letter, so char-wise.

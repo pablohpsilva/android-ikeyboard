@@ -20,6 +20,7 @@ use featherkey_secure_store::RedbSecureStore;
 use crate::FeatherKeyCore;
 
 mod correct;
+mod correction_events;
 mod decode;
 mod diagnostics;
 mod editing;
@@ -29,6 +30,7 @@ mod keymap;
 mod layout;
 mod learn;
 mod lifecycle;
+mod shift;
 mod typing;
 
 // Only `tests` (`use super::*;`) still needs these names in this file's own

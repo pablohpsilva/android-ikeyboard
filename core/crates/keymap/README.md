@@ -61,3 +61,24 @@ full set is reachable either way.
 - The popup pixel hit-test (`variantIndexAt` in the retired `Accents.kt`)
   stays platform-side (`AccentSession.kt` / its Swift equivalent): it is
   geometry, not language data, and has no bearing on which variants exist.
+
+## What this crate does *not* own
+
+It decides **which variants** a character offers, and in what order. It does not
+own the **selection**: opening the popup, tracking the finger across it, and
+deciding which variant a release commits are still in each shell — Android's
+`AccentSession`, iOS's `AccentPopupView`.
+
+That split is deliberate for now. The selection state is driven from
+`ACTION_MOVE` inside the view, 60–120 times a second, and what it computes is
+pixel arithmetic (`(x - left) / cellWidth`) rather than typing policy. Routing it
+through the core would put a native call on the drag path in exchange for no
+shared knowledge, since the part that *is* shared knowledge — the variant list —
+already comes from here.
+
+### Deferred
+
+Owning the selection state machine as well, so "slide-to-select" is genuinely
+single-sourced. Revisit when the view gains a seam for drag state that does not
+cross the FFI, or if a second shell shows the selection rule actually diverging.
+See `docs/superpowers/specs/2026-08-14-shared-core-consolidation-design.md` §3.2.

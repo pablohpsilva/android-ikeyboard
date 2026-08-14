@@ -10,7 +10,6 @@ package com.featherkey.keyboard.render
 import android.graphics.RectF
 import com.featherkey.keyboard.CellLayoutKey
 import com.featherkey.keyboard.DialKey
-import com.featherkey.keyboard.Dialpad
 import com.featherkey.keyboard.KeyboardGeometry
 import com.featherkey.keyboard.KeyboardView
 import com.featherkey.keyboard.Rect4
@@ -49,12 +48,22 @@ internal val FALLBACK_QWERTY: List<RenderKey> = buildList {
     row("qwertyuiop", 0, 0f); row("asdfghjkl", 1, 50f); row("zxcvbnm", 2, 150f)
 }
 
+/** Built-in E.161 keypad, used until the core pushes the real rows — the dialpad's
+ *  [FALLBACK_QWERTY]. Period-decimal, the safer default: a comma in a numeric
+ *  field is rejected by more parsers than a period is. */
+internal val FALLBACK_DIALPAD: List<List<DialKey>> = listOf(
+    listOf(DialKey("1", ""), DialKey("2", "ABC"), DialKey("3", "DEF")),
+    listOf(DialKey("4", "GHI"), DialKey("5", "JKL"), DialKey("6", "MNO")),
+    listOf(DialKey("7", "PQRS"), DialKey("8", "TUV"), DialKey("9", "WXYZ")),
+    listOf(DialKey(".", "", ","), DialKey("0", "+", "+")),
+)
+
 internal fun KeyboardView.layoutCells(): List<Cell> {
-    // The separator is included on every page, not only the dialpad: a language
-    // change is rare and rebuilding the alpha cells costs one layout pass,
-    // whereas a page conditional here is a second place that has to know which
-    // page uses it.
-    val key = CellLayoutKey(width, height, page.ordinal, keysVersion, affixKeys, sepLabel)
+    // The dialpad rows version is included on every page, not only the dialpad:
+    // a language change is rare and rebuilding the alpha cells costs one layout
+    // pass, whereas a page conditional here is a second place that has to know
+    // which page uses it.
+    val key = CellLayoutKey(width, height, page.ordinal, keysVersion, affixKeys, dialRowsVersion)
     val hit = cachedCells
     if (hit != null && key == cachedKey) return hit
     val built = buildCells(width, height)
@@ -225,8 +234,8 @@ private fun KeyboardView.addPageRows(g: Grid) {
             // Row 4 is two DialKeys plus the view's backspace = three cells, so
             // all four rows share one 3-column grid.
             val h = dialRowHeight
-            Dialpad.rows(sepLabel, sepAlt).forEachIndexed { i, r ->
-                g.dialRow(r, cols = 3, rowH = h, backspace = i == 3)
+            dialRows.forEachIndexed { i, r ->
+                g.dialRow(r, cols = 3, rowH = h, backspace = i == dialRows.lastIndex)
             }
         }
     }

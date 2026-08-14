@@ -142,9 +142,10 @@ data class CellLayoutKey(
     val pageOrdinal: Int,
     val keysVersion: Int,
     val affixKeys: List<String> = emptyList(),
-    /** The dialpad's separator character. An input to `buildCells`, so it has to
+    /** The dialpad rows' version counter. An input to `buildCells`, so it has to
      *  be part of the identity: without it, changing primary language while a
      *  numeric field is open would redraw the cached cells and silently keep
-     *  showing the old separator. */
-    val separator: String = "",
+     *  showing the old separator. A counter rather than the rows themselves —
+     *  cheap to compare, and it cannot be got wrong field-by-field. */
+    val dialRowsVersion: Int = 0,
 )

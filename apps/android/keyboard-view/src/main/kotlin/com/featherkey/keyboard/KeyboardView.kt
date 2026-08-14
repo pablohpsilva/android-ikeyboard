@@ -27,6 +27,7 @@ import android.view.View
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.featherkey.keyboard.render.Cell
+import com.featherkey.keyboard.render.FALLBACK_DIALPAD
 import com.featherkey.keyboard.render.FALLBACK_QWERTY
 import com.featherkey.keyboard.render.KeyPainter
 import com.featherkey.keyboard.render.Page
@@ -35,7 +36,9 @@ import com.featherkey.keyboard.render.animateHeightScale
 import com.featherkey.keyboard.render.bottomBand
 import com.featherkey.keyboard.render.computeMetricScale
 import com.featherkey.keyboard.render.handleTouch
-import com.featherkey.keyboard.render.onShiftTap
+import com.featherkey.keyboard.render.handleShiftTap
+import com.featherkey.keyboard.render.letterCenters
+import com.featherkey.keyboard.render.logicalTouch
 import com.featherkey.keyboard.render.seedNavInsetFromRoot
 import com.featherkey.keyboard.render.startAccentMode
 import com.featherkey.keyboard.render.stopBackspaceRepeat
@@ -84,14 +87,27 @@ class KeyboardView @JvmOverloads constructor(
     // The dialpad's separator key and its long-press alternate, from the core's
     // locale rule (BR-74). Defaults to the period form so a view that is never
     // told still renders a working key.
-    internal var sepLabel = "."
-    internal var sepAlt = ","
+    /** The dialpad's rows, pushed by the IME from the core (BR-74). Empty until
+     *  it does, which is why [dialRows] falls back like [renderKeys] does. */
+    private var pushedDialRows: List<List<DialKey>> = emptyList()
 
-    /** Set the dialpad's separator key and its long-press alternate. One call
-     *  rather than two properties, so a change costs a single relayout. */
-    fun setDecimalSeparator(label: String, alternate: String) {
-        if (label == sepLabel && alternate == sepAlt) return
-        sepLabel = label; sepAlt = alternate
+    /** Bumped on every accepted [setDialpadRows]. The cell cache keys on this
+     *  rather than on the rows themselves: a counter is cheap to compare and
+     *  cannot be got wrong field-by-field, and without it a language change with
+     *  a numeric field open would redraw cached cells built from the old rows. */
+    internal var dialRowsVersion = 0
+        private set
+
+    /** The rows to lay out: what the core pushed, or the built-in keypad if it
+     *  has not (a cold or failed core), mirroring [renderKeys]. */
+    internal val dialRows: List<List<DialKey>> get() = pushedDialRows.ifEmpty { FALLBACK_DIALPAD }
+
+    /** Set the dialpad's rows. One call rather than a property per row, so a
+     *  language change costs a single relayout. */
+    fun setDialpadRows(rows: List<List<DialKey>>) {
+        if (rows == pushedDialRows) return
+        pushedDialRows = rows
+        dialRowsVersion++
         requestLayout(); invalidate()
     }
 
@@ -124,14 +140,26 @@ class KeyboardView @JvmOverloads constructor(
     val capsLocked: Boolean get() = shiftMode == ShiftMode.LOCKED
 
     /**
+     * A shift tap, with the gap in ms since the previous shift tap
+     * ([Long.MAX_VALUE] when none immediately preceded it). The view owns the
+     * clock and reports; the IME asks the core what the tap means and assigns
+     * [shiftMode]. Unset until the IME attaches, exactly like [onCharKey].
+     */
+    var onShiftTap: ((Long) -> Unit)? = null
+
+    /**
      * Arm or disarm the one-shot shift (auto-capitalization). A no-op while caps
      * lock holds: the user asked for every letter upper-case, so a context change
      * that "wants lowercase" must not quietly cancel the lock.
+     *
+     * The IME resolves the transition through the core and assigns the result;
+     * this is the seam it assigns through, kept so callers still read as intent
+     * ("arm the shift") rather than as a bare field write.
      */
-    fun armShift(on: Boolean) { shiftMode = ShiftKey.afterAutoCaps(shiftMode, on) }
+    fun armShift(next: ShiftMode) { shiftMode = next }
 
-    /** A letter was committed: spend a one-shot shift. Caps lock is unaffected. */
-    fun consumeShift() { shiftMode = ShiftKey.afterLetter(shiftMode) }
+    /** A letter was committed: the IME has resolved what that does to the mode. */
+    fun consumeShift(next: ShiftMode) { shiftMode = next }
 
     /** Active-language hint shown on the space bar, e.g. "EN" or "EN PT". */
     var spaceHint: String = "EN"
@@ -384,40 +412,6 @@ class KeyboardView @JvmOverloads constructor(
         with(painter) { drawBoard(canvas) }
     }
 
-    /**
-     * The finger's pixel x, mapped to a logical-space point by piecewise-linear
-     * interpolation across [cell]'s letter row (through each key's logical
-     * centre), extrapolating past the end keys. This keeps the map continuous
-     * across key boundaries — a touch between two keys resolves to a logical
-     * point between their centres — so the core's adaptive tap model can decide
-     * the winner. The logical y is the row's, since taps rarely cross rows.
-     */
-    private fun logicalTouch(cell: Cell.Letter, tx: Float): PointF {
-        val row = cells.asSequence()
-            .filterIsInstance<Cell.Letter>()
-            .filter { kotlin.math.abs(it.rect.top - cell.rect.top) < 1f }
-            .sortedBy { it.rect.centerX() }
-            .toList()
-        if (row.size < 2) {
-            val sx = if (cell.rect.width() > 0f) cell.lw / cell.rect.width() else 1f
-            return PointF(cell.lx + (tx - cell.rect.centerX()) * sx, cell.ly)
-        }
-        var i = 0
-        while (i < row.size - 2 && tx >= row[i + 1].rect.centerX()) i++
-        val lo = row[i]; val hi = row[i + 1]
-        val cxLo = lo.rect.centerX(); val cxHi = hi.rect.centerX()
-        val t = if (cxHi != cxLo) (tx - cxLo) / (cxHi - cxLo) else 0f
-        return PointF(lo.lx + t * (hi.lx - lo.lx), cell.ly)
-    }
-
-    internal fun letterCenters(): Map<Char, PointF> {
-        val m = HashMap<Char, PointF>()
-        for (cell in cells) if (cell is Cell.Letter && cell.label.length == 1) {
-            m[cell.label.first().lowercaseChar()] = PointF(cell.rect.centerX(), cell.rect.centerY())
-        }
-        return m
-    }
-
     // ---- Touch --------------------------------------------------------------
 
     /*
@@ -470,7 +464,7 @@ class KeyboardView @JvmOverloads constructor(
             is Cell.Char -> onCharKey?.invoke(cell.label)
             is Cell.Suggest -> onSuggestion?.invoke(cell.index)
             is Cell.Special -> when (cell.kind) {
-                Sp.SHIFT -> onShiftTap()
+                Sp.SHIFT -> handleShiftTap()
                 Sp.BACKSPACE -> onFunctionKey?.invoke(FunctionKey.BACKSPACE)
                 Sp.ENTER -> onFunctionKey?.invoke(FunctionKey.ENTER)
                 Sp.SPACE -> onFunctionKey?.invoke(FunctionKey.SPACE)

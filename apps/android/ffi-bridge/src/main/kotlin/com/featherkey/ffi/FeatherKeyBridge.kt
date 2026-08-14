@@ -14,6 +14,9 @@ package com.featherkey.ffi
 
 import com.featherkey.ffi.generated.FfiAutocorrectOutcome
 import com.featherkey.ffi.generated.FfiCorrection
+import com.featherkey.ffi.generated.FfiCorrectionSignal
+import com.featherkey.ffi.generated.FfiDialKey
+import com.featherkey.ffi.generated.FfiShiftMode
 import com.featherkey.ffi.generated.FfiDecode
 import com.featherkey.ffi.generated.FfiEmojiCategory
 import com.featherkey.ffi.generated.FfiLatinLayout
@@ -49,6 +52,35 @@ enum class LatinLayout { AUTO, QWERTY, QWERTZ, AZERTY }
 /** The real-world outcome of the last gated autocorrect, fed back to the core's
  *  neural gate as a training signal (mirrors the core's `AutocorrectOutcome`). */
 enum class AutocorrectOutcome { REVERTED, KEPT, REACHED }
+
+/**
+ * What the shift key is asking for. A separate type from `:keyboard-view`'s
+ * `ShiftMode` only because this module cannot depend on the view (the view must
+ * never reach the native bridge); the IME maps between them. The rule itself —
+ * double-tap locks, the next tap releases — lives in
+ * `featherkey-smart-typing`, once.
+ */
+enum class ShiftState { OFF, ONE_SHOT, LOCKED }
+
+/**
+ * A learning signal derived from how the user reacted to a correction. The
+ * shell's own view of `FfiCorrectionSignal`, so IME code never imports a
+ * generated type.
+ */
+sealed class CorrectionSignal {
+    /** The user immediately undid an autocorrect; [word] is what they had typed. */
+    data class RevertAfterAutocorrect(val word: String) : CorrectionSignal()
+
+    /** The user picked a suggestion that was not top-ranked for [prefix]. */
+    data class LowerRankedPick(val prefix: String, val picked: String) : CorrectionSignal()
+
+    /** The user deleted a just-committed word and retyped; [word] was rejected. */
+    data class DeleteRetype(val word: String) : CorrectionSignal()
+}
+
+/** One dialpad key for the shell to render: the character it types, its E.161
+ *  letters or "+" hint, and its long-press alternate ("" = none). */
+data class DialKeyDto(val label: String, val sub: String, val alt: String)
 
 /** The current field's sensitivity, supplied by the IME from `EditorInfo`. */
 fun interface FieldSensitivity {
@@ -157,11 +189,75 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     fun observeTap(key: String, dx: Float, dy: Float, field: FieldSensitivity) =
         core.observeTap(key, dx, dy, field.asForeign())
 
+    // ---- Correction events (BR-12) -----------------------------------------
+    //
+    // The one-slot revert lookback and the bounded withheld-note reach window
+    // live in `featherkey-correction-events`; the shell only reports what the
+    // user did. Every method here is a plain forward — the mapping below is the
+    // whole of the shell's involvement.
+
+    /** Record that the field autocorrected [from] to [to] (arms the revert lookback). */
+    fun correctionOnAutocorrect(from: String, to: String) = core.correctionOnAutocorrect(from, to)
+
+    /** Clear the revert lookback after an intervening edit; [AutocorrectOutcome.KEPT]
+     *  when a correction survived. Idempotent. */
+    fun correctionReset(): AutocorrectOutcome? = core.correctionReset()?.toShell()
+
+    /** A backspace that undoes the last edit. */
+    fun correctionOnBackspaceUndo(): CorrectionSignal? = core.correctionOnBackspaceUndo()?.toShell()
+
+    /** The user picked suggestion [picked] at [index] for [prefix]. */
+    fun correctionOnSuggestionPicked(prefix: String, index: Int, picked: String): CorrectionSignal? =
+        core.correctionOnSuggestionPicked(prefix, index, picked)?.toShell()
+
+    /** The user deleted a committed word and retyped; [old] is the rejected form. */
+    fun correctionOnDeleteRetype(old: String): CorrectionSignal =
+        core.correctionOnDeleteRetype(old).toShell()
+
+    /** Record that the gate withheld a correction to [word]. */
+    fun correctionNoteWithheld(word: String) = core.correctionNoteWithheld(word)
+
+    /** The user manually committed/picked [word]; [AutocorrectOutcome.REACHED]
+     *  iff it matches the withheld correction. */
+    fun correctionOnManualWord(word: String): AutocorrectOutcome? =
+        core.correctionOnManualWord(word)?.toShell()
+
+    /** A hard field boundary: drop all retained correction state. */
+    fun correctionClear() = core.correctionClear()
+
+    /** Bound the withheld note's reach window without emitting a signal. */
+    fun correctionExpireWithheld() = core.correctionExpireWithheld()
+
+    // ---- Shift transitions (BR-48) -----------------------------------------
+    //
+    // Pure (state, input) -> state. The view still owns the mode, because it
+    // already stores it to draw the key; only the decision moved.
+
+    /** The mode after a shift tap [gapMs] after the previous one. Pass
+     *  [Long.MAX_VALUE] when no shift tap immediately preceded this one. */
+    fun shiftOnTap(current: ShiftState, gapMs: Long): ShiftState =
+        core.shiftOnTap(current.toFfi(), gapMs).toShell()
+
+    /** The mode after a letter is committed: a one-shot is spent, a lock holds. */
+    fun shiftAfterLetter(current: ShiftState): ShiftState =
+        core.shiftAfterLetter(current.toFfi()).toShell()
+
+    /** The mode after auto-capitalization re-evaluates the caret. Inert under
+     *  caps lock. */
+    fun shiftAfterAutoCaps(current: ShiftState, wantsCaps: Boolean): ShiftState =
+        core.shiftAfterAutoCaps(current.toFfi(), wantsCaps).toShell()
+
     fun addToDictionary(word: String) = core.addToDictionary(word)
 
     /** The keys of the active layout for the view to render. */
     fun layoutKeys(): List<LayoutKeyDto> =
         core.layoutKeys().map { LayoutKeyDto(it.label, it.x, it.y, it.width, it.height) }
+
+    /** The dialpad's four rows for the primary active language (BR-74),
+     *  row-major. The last row is the separator and "0"; the view adds backspace
+     *  as its third cell. */
+    fun dialpadRows(): List<List<DialKeyDto>> =
+        core.dialpadKeys().map { row -> row.map { DialKeyDto(it.label, it.sub, it.alt) } }
 
     /** The dialpad's separator key for the primary active language (BR-74):
      *  the character the key shows, and the one behind its long-press. */
@@ -242,6 +338,35 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     fun collapsesPrecedingSpace(typed: String): Boolean = core.collapsesPrecedingSpace(typed)
 
     override fun close() = core.destroy() // UniFFI object disposal
+
+    /** Generated correction signal -> the shell's own. Total: the generated
+     *  sealed class has exactly these three variants, so no else branch can be
+     *  reached, and adding a fourth in Rust makes this fail to compile — which is
+     *  the point. */
+    private fun FfiCorrectionSignal.toShell(): CorrectionSignal = when (this) {
+        is FfiCorrectionSignal.RevertAfterAutocorrect -> CorrectionSignal.RevertAfterAutocorrect(word)
+        is FfiCorrectionSignal.LowerRankedPick -> CorrectionSignal.LowerRankedPick(prefix, picked)
+        is FfiCorrectionSignal.DeleteRetype -> CorrectionSignal.DeleteRetype(word)
+    }
+
+    private fun ShiftState.toFfi(): FfiShiftMode = when (this) {
+        ShiftState.OFF -> FfiShiftMode.OFF
+        ShiftState.ONE_SHOT -> FfiShiftMode.ONE_SHOT
+        ShiftState.LOCKED -> FfiShiftMode.LOCKED
+    }
+
+    private fun FfiShiftMode.toShell(): ShiftState = when (this) {
+        FfiShiftMode.OFF -> ShiftState.OFF
+        FfiShiftMode.ONE_SHOT -> ShiftState.ONE_SHOT
+        FfiShiftMode.LOCKED -> ShiftState.LOCKED
+    }
+
+    /** Generated outcome -> the shell's own. */
+    private fun FfiAutocorrectOutcome.toShell(): AutocorrectOutcome = when (this) {
+        FfiAutocorrectOutcome.REVERTED -> AutocorrectOutcome.REVERTED
+        FfiAutocorrectOutcome.KEPT -> AutocorrectOutcome.KEPT
+        FfiAutocorrectOutcome.REACHED -> AutocorrectOutcome.REACHED
+    }
 
     private fun FieldSensitivity.asForeign(): SensitiveField =
         object : SensitiveField {

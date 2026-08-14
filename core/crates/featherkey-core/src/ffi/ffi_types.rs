@@ -9,6 +9,9 @@
 
 use crate::correct::AutocorrectOutcome;
 use crate::{DecodeResult, FeatherKeyError};
+use featherkey_correction_events::{CorrectionSignal, Outcome as CorrectionOutcome};
+use featherkey_layout_engine::DialKey;
+use featherkey_smart_typing::ShiftMode;
 
 /// One active language and its sorted lexicon, as handed across the FFI.
 #[derive(uniffi::Record)]
@@ -200,7 +203,7 @@ pub enum FfiLatinLayout {
 
 /// The real-world outcome of the last gated correction (Task 9's training
 /// signal), marshalled across the FFI. Mirrors [`AutocorrectOutcome`] 1:1.
-#[derive(Debug, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiAutocorrectOutcome {
     /// The user reverted/undid it: push the gate toward "withhold".
     Reverted,
@@ -300,6 +303,106 @@ impl From<FfiRankCandidate> for featherkey_contracts::Candidate {
             // u32 since it never crosses the FFI (spec §0.1 is a boundary
             // rule, not a whole-program one).
             source_rank: u32::try_from(c.source_rank).unwrap_or(0),
+        }
+    }
+}
+
+/// A learning signal derived from how the user reacted to a correction — the FFI
+/// twin of [`featherkey_correction_events::CorrectionSignal`].
+///
+/// A payload enum rather than three separate nullable returns: each variant
+/// carries exactly the strings its consumer needs, so the shell pattern-matches
+/// instead of checking which of several out-parameters happens to be non-null.
+#[derive(uniffi::Enum, Debug, Clone, PartialEq, Eq)]
+pub enum FfiCorrectionSignal {
+    /// The user immediately undid an autocorrect; `word` is what they had typed.
+    RevertAfterAutocorrect { word: String },
+    /// The user picked a suggestion that was not the top-ranked one for `prefix`.
+    LowerRankedPick { prefix: String, picked: String },
+    /// The user deleted a just-committed word and retyped; `word` is the form
+    /// they rejected.
+    DeleteRetype { word: String },
+}
+
+impl From<CorrectionSignal> for FfiCorrectionSignal {
+    fn from(s: CorrectionSignal) -> Self {
+        match s {
+            CorrectionSignal::RevertAfterAutocorrect { word } => {
+                Self::RevertAfterAutocorrect { word }
+            }
+            CorrectionSignal::LowerRankedPick { prefix, picked } => {
+                Self::LowerRankedPick { prefix, picked }
+            }
+            CorrectionSignal::DeleteRetype { word } => Self::DeleteRetype { word },
+        }
+    }
+}
+
+impl From<CorrectionOutcome> for FfiAutocorrectOutcome {
+    fn from(o: CorrectionOutcome) -> Self {
+        match o {
+            CorrectionOutcome::Reverted => Self::Reverted,
+            CorrectionOutcome::Kept => Self::Kept,
+            CorrectionOutcome::Reached => Self::Reached,
+        }
+    }
+}
+
+/// What the shift key is currently asking for — the FFI twin of
+/// [`featherkey_smart_typing::ShiftMode`].
+///
+/// The shell stores this (it already does, to draw the key) and passes it back
+/// in; the core holds no shift state of its own, so there is nothing to keep in
+/// sync across the boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiShiftMode {
+    /// Letters commit as typed.
+    Off,
+    /// The next letter is upper-cased, then shift clears.
+    OneShot,
+    /// Every letter is upper-cased until shift is tapped again.
+    Locked,
+}
+
+impl From<FfiShiftMode> for ShiftMode {
+    fn from(m: FfiShiftMode) -> Self {
+        match m {
+            FfiShiftMode::Off => Self::Off,
+            FfiShiftMode::OneShot => Self::OneShot,
+            FfiShiftMode::Locked => Self::Locked,
+        }
+    }
+}
+
+impl From<ShiftMode> for FfiShiftMode {
+    fn from(m: ShiftMode) -> Self {
+        match m {
+            ShiftMode::Off => Self::Off,
+            ShiftMode::OneShot => Self::OneShot,
+            ShiftMode::Locked => Self::Locked,
+        }
+    }
+}
+
+/// One dialpad key for the shell to render (BR-74) — the FFI twin of
+/// [`featherkey_layout_engine::DialKey`].
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct FfiDialKey {
+    /// The character this key types.
+    pub label: String,
+    /// Its E.161 telephone letters, or the "+" hint under zero. Empty if none.
+    pub sub: String,
+    /// Its long-press alternate. Empty when the key has none — which is why the
+    /// digits still commit on contact rather than on release.
+    pub alt: String,
+}
+
+impl From<DialKey> for FfiDialKey {
+    fn from(k: DialKey) -> Self {
+        Self {
+            label: k.label,
+            sub: k.sub,
+            alt: k.alt,
         }
     }
 }

@@ -68,3 +68,20 @@ impl KeyboardCore {
         Ok(())
     }
 }
+
+#[uniffi::export]
+impl KeyboardCore {
+    /// The dialpad's rows for the primary active language (BR-74), row-major.
+    ///
+    /// Nested rather than flattened: the last row has two keys, not three, so a
+    /// flat list would only reassemble correctly by relying on the grid being
+    /// three columns wide — an invariant the wire format has no business
+    /// carrying. The shell adds backspace as the last row's third cell.
+    pub fn dialpad_keys(&self) -> Vec<Vec<FfiDialKey>> {
+        self.lock()
+            .dialpad_rows()
+            .into_iter()
+            .map(|row| row.into_iter().map(Into::into).collect())
+            .collect()
+    }
+}

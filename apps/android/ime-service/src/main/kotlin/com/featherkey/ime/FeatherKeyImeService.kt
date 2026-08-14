@@ -26,6 +26,7 @@ import com.featherkey.ffi.LatinLayout
 import com.featherkey.ime.input.applyAutoCaps
 import com.featherkey.ime.input.applyFieldLayout
 import com.featherkey.ime.input.applyLanguages
+import com.featherkey.ime.input.applyShiftTap
 import com.featherkey.ime.input.commitSuggestion
 import com.featherkey.ime.input.handleAccent
 import com.featherkey.ime.input.handleChar
@@ -112,7 +113,10 @@ class FeatherKeyImeService : InputMethodService() {
     internal lateinit var deviceDict: DeviceDictionary
     /** Derives correction learning signals (revert, lower-ranked pick, delete-retype)
      *  from the raw editing events; the core consumes the resulting observations. */
-    internal val corrections = CorrectionDetector()
+    /** The correction-signal derivation lives in the core
+     *  (`featherkey-correction-events`); the shell only reports events. Absent
+     *  bridge = no signal, which is the same degradation as any other learning
+     *  call and never blocks typing. */
     /** The last committed word, lowercased — the context for the next prediction. */
     @Volatile internal var lastWord: String? = null
     /** The word last committed as a single atomic unit (swipe / picked suggestion),
@@ -275,6 +279,7 @@ class FeatherKeyImeService : InputMethodService() {
         view.onAccentAlternates = { ch -> runCatching { bridge?.alternatesFor(ch.toString()) }.getOrNull() ?: emptyList() }
         view.onKeyTouch = { x, y -> handleTouch(x, y) }
         view.onCharKey = { ch -> handleChar(ch) }
+        view.onShiftTap = { gapMs -> applyShiftTap(gapMs) }
         view.onFunctionKey = { fk -> handleFunction(fk) }
         view.onSuggestion = { i -> commitSuggestion(i) }
         view.onGesture = { pathPts, centers -> handleGesture(pathPts, centers) }
@@ -334,7 +339,7 @@ class FeatherKeyImeService : InputMethodService() {
         pending.clear()
         atomicSpan = 0
         lastWord = null // a new field starts with no preceding-word context
-        corrections.clear() // a new field is a hard boundary: no correction
+        runCatching { bridge?.correctionClear() } // a new field is a hard boundary: no correction
         // judgment (revert lookback or withheld note) leaks across fields
         editorInputType = info?.inputType ?: 0
         editorImeOptions = info?.imeOptions ?: 0

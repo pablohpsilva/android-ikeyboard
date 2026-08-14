@@ -18,6 +18,11 @@
 //! ([`curl_quote`]) returns a [`Result`] rather than panicking on misuse. No
 //! `unwrap`/`expect`/`panic!` appears on any path.
 
+mod shift;
+pub use shift::{
+    shift_after_auto_caps, shift_after_letter, shift_on_tap, ShiftMode, DOUBLE_TAP_MS,
+};
+
 use core::fmt;
 
 /// Characters that end a sentence and therefore trigger auto-capitalization of

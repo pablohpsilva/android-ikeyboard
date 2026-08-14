@@ -409,6 +409,7 @@ dependencies = [
  "featherkey-candidate-ranker",
  "featherkey-context",
  "featherkey-contracts",
+ "featherkey-correction-events",
  "featherkey-corrections",
  "featherkey-diagnostics",
  "featherkey-dictionary",
@@ -438,6 +439,10 @@ dependencies = [
  "thiserror 2.0.19",
  "uniffi",
 ]
+
+[[package]]
+name = "featherkey-correction-events"
+version = "0.0.0"
 
 [[package]]
 name = "featherkey-corrections"

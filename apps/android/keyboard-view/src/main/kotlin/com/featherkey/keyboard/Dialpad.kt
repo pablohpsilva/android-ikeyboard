@@ -13,20 +13,12 @@ package com.featherkey.keyboard
  */
 data class DialKey(val label: String, val sub: String, val alt: String = "")
 
-/**
- * Telephone keypad (E.161) for numeric and phone fields. Row-major.
- *
- * Row 4 is the separator and '0'; the trailing backspace is a function key
- * added by the view, not a [DialKey], so all four rows lay out on one 3-column
- * grid. Which character the separator shows is locale policy and is decided in
- * the core (`featherkey-layout-engine::decimal_separator_for`) — this takes it
- * as an argument and knows nothing about languages itself.
+/*
+ * The rows themselves — which digit carries which E.161 letters, and which
+ * character the separator key shows — now come from
+ * `featherkey-layout-engine::dialpad_rows`, pushed in by the IME via
+ * `KeyboardView.setDialpadRows`. Only the type stays here, because the view
+ * lays it out and this module must never reach the native bridge. The built-in
+ * fallback used before the core answers is `render/CellLayout.FALLBACK_DIALPAD`,
+ * beside the equivalent `FALLBACK_QWERTY`.
  */
-object Dialpad {
-    fun rows(separator: String, alternate: String): List<List<DialKey>> = listOf(
-        listOf(DialKey("1", ""), DialKey("2", "ABC"), DialKey("3", "DEF")),
-        listOf(DialKey("4", "GHI"), DialKey("5", "JKL"), DialKey("6", "MNO")),
-        listOf(DialKey("7", "PQRS"), DialKey("8", "TUV"), DialKey("9", "WXYZ")),
-        listOf(DialKey(separator, "", alternate), DialKey("0", "+", "+")),
-    )
-}

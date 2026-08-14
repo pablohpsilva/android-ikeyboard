@@ -486,11 +486,13 @@ mod diagnostics_parity_tests;
 // file per exported module, all split out for the same 500-line reason.
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod correct_tests;
+mod correction_event_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod decode_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod layout_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod learn_tests;
+mod shift_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod types_tests;

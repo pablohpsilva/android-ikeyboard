@@ -43,7 +43,7 @@ internal fun FeatherKeyImeService.handleTouch(x: Float, y: Float) {
     clearCorrectionLookback()
     pending.append(ch)
     ic.commitText(ch, 1)
-    kb?.consumeShift() // spends a one-shot shift; caps lock holds
+    consumeShift() // spends a one-shot shift; caps lock holds
     updateSuggestions()
 }
 
@@ -86,7 +86,7 @@ internal fun FeatherKeyImeService.handleAccent(ch: String) {
     clearCorrectionLookback()
     pending.append(out)
     ic.commitText(out, 1)
-    kb?.consumeShift() // spends a one-shot shift; caps lock holds
+    consumeShift() // spends a one-shot shift; caps lock holds
     updateSuggestions()
 }
 

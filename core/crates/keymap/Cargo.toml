@@ -5,7 +5,7 @@ publish = false
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Long-press accent alternates for the Latin letters, ordered by the active languages — the single source for both the long-press popup and slide-to-select (BR-72)."
+description = "Long-press accent alternates for the Latin letters, ordered by the active languages — the single source of which variants a key offers (BR-72)."
 
 [package.metadata.featherkey]
 layer = "domain"

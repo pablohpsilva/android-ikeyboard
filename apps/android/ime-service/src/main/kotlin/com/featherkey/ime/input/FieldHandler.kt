@@ -13,6 +13,7 @@ import android.view.inputmethod.InputConnection
 import com.featherkey.ffi.FeatherKeyBridge
 import com.featherkey.ime.AutoCaps
 import com.featherkey.ime.FeatherKeyImeService
+import com.featherkey.keyboard.DialKey
 import com.featherkey.ime.FeatherKeyImeService.Companion.GRAPHEME_LOOKBEHIND
 import com.featherkey.ime.FieldLayout
 import com.featherkey.ime.GestureDecoder
@@ -29,17 +30,19 @@ import kotlinx.coroutines.runBlocking
 internal fun FeatherKeyImeService.applyFieldLayout() {
     keyboard?.resetPage(FieldLayout.initialPage(editorInputType))
     keyboard?.affixKeys = FieldLayout.affixKeys(editorInputType)
-    applyDecimalSeparator()
+    applyDialpad()
 }
 
-/** Push the dialpad's separator key (BR-74) from the core's locale rule.
+/** Push the dialpad's rows (BR-74) from the core, which owns both the E.161
+ *  keypad and the locale rule deciding its separator key.
  *
- *  Read through `runCatching` like every other bridge call: in crash-guard safe
- *  mode the core is absent, and a numeric field must still get a working key —
- *  hence the period-form fallback rather than an early return. */
-internal fun FeatherKeyImeService.applyDecimalSeparator() {
-    val sep = runCatching { bridge?.decimalSeparator() }.getOrNull() ?: ("." to ",")
-    keyboard?.setDecimalSeparator(sep.first, sep.second)
+ *  Read through `runCatching` like every other bridge call. On failure this
+ *  returns without pushing, leaving the view on `FALLBACK_DIALPAD` — so a
+ *  numeric field in crash-guard safe mode still gets a working period-form
+ *  keypad, exactly as the alpha page falls back to `FALLBACK_QWERTY`. */
+internal fun FeatherKeyImeService.applyDialpad() {
+    val rows = runCatching { bridge?.dialpadRows() }.getOrNull() ?: return
+    keyboard?.setDialpadRows(rows.map { row -> row.map { DialKey(it.label, it.sub, it.alt) } })
 }
 
 /**
@@ -57,7 +60,7 @@ internal fun FeatherKeyImeService.applyAutoCaps() {
     val ic = currentInputConnection ?: return
     // BR-15: with the switch off, shift is left alone and nothing below runs —
     // including the editor's own caps-mode query.
-    kb.armShift(autoCapsIfEnabled(typing) { shouldCapitalize(ic) })
+    armShift(autoCapsIfEnabled(typing) { shouldCapitalize(ic) })
 }
 
 private fun FeatherKeyImeService.shouldCapitalize(ic: InputConnection): Boolean {
@@ -81,7 +84,7 @@ internal fun FeatherKeyImeService.applyLanguages(tags: List<String>) {
         keyboard?.keys = renderKeys()
         // The primary language may also have flipped the decimal separator, and
         // a numeric field can be open right now.
-        applyDecimalSeparator()
+        applyDialpad()
         // onAccentAlternates reads the bridge live; no accent re-wiring needed here.
     }
     keyboard?.spaceHint = spaceHint(tags)

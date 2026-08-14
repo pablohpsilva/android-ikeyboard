@@ -834,6 +834,32 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -874,6 +900,24 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_featherkey_core_fn_method_keyboardcore_correct(`ptr`: Pointer,`text`: RustBuffer.ByValue,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_clear(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_expire_withheld(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_note_withheld(`ptr`: Pointer,`word`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_on_autocorrect(`ptr`: Pointer,`from`: RustBuffer.ByValue,`to`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_on_backspace_undo(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_on_delete_retype(`ptr`: Pointer,`old`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_on_manual_word(`ptr`: Pointer,`word`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_on_suggestion_picked(`ptr`: Pointer,`prefix`: RustBuffer.ByValue,`index`: Int,`picked`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_correction_reset(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_left(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_right(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -889,6 +933,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(`ptr`: Pointer,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_dialpad_keys(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_double_space_period(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -942,6 +988,12 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_set_latin_layout(`ptr`: Pointer,`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_shift_after_auto_caps(`ptr`: Pointer,`current`: RustBuffer.ByValue,`wantsCaps`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_shift_after_letter(`ptr`: Pointer,`current`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_shift_on_tap(`ptr`: Pointer,`current`: RustBuffer.ByValue,`gapMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_smart_quote(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_suggest(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1088,6 +1140,24 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_correct(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_clear(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_expire_withheld(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_note_withheld(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_autocorrect(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_backspace_undo(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_delete_retype(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_manual_word(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_suggestion_picked(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_correction_reset(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_left(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_right(
@@ -1103,6 +1173,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_dialpad_keys(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period(
     ): Short
@@ -1155,6 +1227,12 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_diagnostics_enabled(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_auto_caps(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_letter(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_shift_on_tap(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote(
     ): Short
@@ -1210,6 +1288,33 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correct() != 24881.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_clear() != 18841.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_expire_withheld() != 50981.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_note_withheld() != 22990.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_autocorrect() != 12810.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_backspace_undo() != 49158.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_delete_retype() != 26074.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_manual_word() != 46851.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_suggestion_picked() != 62271.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_correction_reset() != 12925.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_cursor_left() != 5553.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1232,6 +1337,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot() != 25335.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_dialpad_keys() != 25540.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984.toShort()) {
@@ -1310,6 +1418,15 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_auto_caps() != 48858.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_letter() != 56802.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_shift_on_tap() != 60985.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote() != 44888.toShort()) {
@@ -1760,6 +1877,63 @@ public interface KeyboardCoreInterface {
     fun `correct`(`text`: kotlin.String, `preceding`: kotlin.String, `prefix`: kotlin.String): FfiCorrection
     
     /**
+     * A hard context boundary (a new input field): drop all retained state so no
+     * correction judgment leaks across fields.
+     */
+    fun `correctionClear`()
+    
+    /**
+     * Bound the withheld note's reach window without emitting a signal.
+     */
+    fun `correctionExpireWithheld`()
+    
+    /**
+     * Record that the gate withheld a correction to `word`, arming the reach
+     * lookback.
+     */
+    fun `correctionNoteWithheld`(`word`: kotlin.String)
+    
+    /**
+     * Record that the field autocorrected `from` → `to`, arming the one-slot
+     * revert lookback.
+     */
+    fun `correctionOnAutocorrect`(`from`: kotlin.String, `to`: kotlin.String)
+    
+    /**
+     * A backspace that undoes the last edit; a revert signal iff it immediately
+     * follows an autocorrect.
+     */
+    fun `correctionOnBackspaceUndo`(): FfiCorrectionSignal?
+    
+    /**
+     * The user deleted a committed word and retyped; `old` is the rejected form.
+     */
+    fun `correctionOnDeleteRetype`(`old`: kotlin.String): FfiCorrectionSignal
+    
+    /**
+     * The user manually committed/picked `word`; [`FfiAutocorrectOutcome::Reached`]
+     * iff it matches the withheld correction.
+     */
+    fun `correctionOnManualWord`(`word`: kotlin.String): FfiAutocorrectOutcome?
+    
+    /**
+     * The user picked suggestion `picked` at `index` for `prefix`. A signal only
+     * for a non-top pick.
+     *
+     * `index` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call. A negative index reads
+     * as "not a lower-ranked pick" rather than wrapping.
+     */
+    fun `correctionOnSuggestionPicked`(`prefix`: kotlin.String, `index`: kotlin.Int, `picked`: kotlin.String): FfiCorrectionSignal?
+    
+    /**
+     * Clear the revert lookback after an intervening edit. Returns
+     * [`FfiAutocorrectOutcome::Kept`] when a correction survived, `None` when
+     * there was nothing pending. Idempotent.
+     */
+    fun `correctionReset`(): FfiAutocorrectOutcome?
+    
+    /**
      * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
      */
     fun `cursorLeft`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int
@@ -1803,6 +1977,16 @@ public interface KeyboardCoreInterface {
      * are disabled.
      */
     fun `diagnosticsSnapshot`(): List<FfiDiagnosticEvent>
+    
+    /**
+     * The dialpad's rows for the primary active language (BR-74), row-major.
+     *
+     * Nested rather than flattened: the last row has two keys, not three, so a
+     * flat list would only reassemble correctly by relying on the grid being
+     * three columns wide — an invariant the wire format has no business
+     * carrying. The shell adds backspace as the last row's third cell.
+     */
+    fun `dialpadKeys`(): List<List<FfiDialKey>>
     
     /**
      * The `". "` replacement for the double-space shortcut, or `None`.
@@ -1968,6 +2152,26 @@ public interface KeyboardCoreInterface {
      * a Cyrillic/Greek primary keeps its native block.
      */
     fun `setLatinLayout`(`layout`: FfiLatinLayout)
+    
+    /**
+     * The mode after auto-capitalization re-evaluates the caret. Inert under
+     * caps lock: a mid-sentence "wants lowercase" must not cancel a lock the
+     * user deliberately set.
+     */
+    fun `shiftAfterAutoCaps`(`current`: FfiShiftMode, `wantsCaps`: kotlin.Boolean): FfiShiftMode
+    
+    /**
+     * The mode after a letter is committed: a one-shot is spent, a lock holds.
+     */
+    fun `shiftAfterLetter`(`current`: FfiShiftMode): FfiShiftMode
+    
+    /**
+     * The mode after a shift tap that landed `gap_ms` after the previous shift
+     * tap. Pass `i64::MAX` when no shift tap immediately preceded this one — a
+     * tap on any other key breaks the double-tap window, so "shift, type,
+     * shift" never locks by accident.
+     */
+    fun `shiftOnTap`(`current`: FfiShiftMode, `gapMs`: kotlin.Long): FfiShiftMode
     
     /**
      * `typed` curled to its typographic form, or returned unchanged.
@@ -2200,6 +2404,149 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 
     
     /**
+     * A hard context boundary (a new input field): drop all retained state so no
+     * correction judgment leaks across fields.
+     */override fun `correctionClear`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_clear(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Bound the withheld note's reach window without emitting a signal.
+     */override fun `correctionExpireWithheld`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_expire_withheld(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Record that the gate withheld a correction to `word`, arming the reach
+     * lookback.
+     */override fun `correctionNoteWithheld`(`word`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_note_withheld(
+        it, FfiConverterString.lower(`word`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Record that the field autocorrected `from` → `to`, arming the one-slot
+     * revert lookback.
+     */override fun `correctionOnAutocorrect`(`from`: kotlin.String, `to`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_on_autocorrect(
+        it, FfiConverterString.lower(`from`),FfiConverterString.lower(`to`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * A backspace that undoes the last edit; a revert signal iff it immediately
+     * follows an autocorrect.
+     */override fun `correctionOnBackspaceUndo`(): FfiCorrectionSignal? {
+            return FfiConverterOptionalTypeFfiCorrectionSignal.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_on_backspace_undo(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The user deleted a committed word and retyped; `old` is the rejected form.
+     */override fun `correctionOnDeleteRetype`(`old`: kotlin.String): FfiCorrectionSignal {
+            return FfiConverterTypeFfiCorrectionSignal.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_on_delete_retype(
+        it, FfiConverterString.lower(`old`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The user manually committed/picked `word`; [`FfiAutocorrectOutcome::Reached`]
+     * iff it matches the withheld correction.
+     */override fun `correctionOnManualWord`(`word`: kotlin.String): FfiAutocorrectOutcome? {
+            return FfiConverterOptionalTypeFfiAutocorrectOutcome.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_on_manual_word(
+        it, FfiConverterString.lower(`word`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The user picked suggestion `picked` at `index` for `prefix`. A signal only
+     * for a non-top pick.
+     *
+     * `index` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call. A negative index reads
+     * as "not a lower-ranked pick" rather than wrapping.
+     */override fun `correctionOnSuggestionPicked`(`prefix`: kotlin.String, `index`: kotlin.Int, `picked`: kotlin.String): FfiCorrectionSignal? {
+            return FfiConverterOptionalTypeFfiCorrectionSignal.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_on_suggestion_picked(
+        it, FfiConverterString.lower(`prefix`),FfiConverterInt.lower(`index`),FfiConverterString.lower(`picked`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Clear the revert lookback after an intervening edit. Returns
+     * [`FfiAutocorrectOutcome::Kept`] when a correction survived, `None` when
+     * there was nothing pending. Idempotent.
+     */override fun `correctionReset`(): FfiAutocorrectOutcome? {
+            return FfiConverterOptionalTypeFfiAutocorrectOutcome.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_correction_reset(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
      */
     @Throws(FfiException::class)override fun `cursorLeft`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int {
@@ -2321,6 +2668,26 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The dialpad's rows for the primary active language (BR-74), row-major.
+     *
+     * Nested rather than flattened: the last row has two keys, not three, so a
+     * flat list would only reassemble correctly by relying on the grid being
+     * three columns wide — an invariant the wire format has no business
+     * carrying. The shell adds backspace as the last row's third cell.
+     */override fun `dialpadKeys`(): List<List<FfiDialKey>> {
+            return FfiConverterSequenceSequenceTypeFfiDialKey.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_dialpad_keys(
         it, _status)
 }
     }
@@ -2740,6 +3107,56 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 }
     }
     
+    
+
+    
+    /**
+     * The mode after auto-capitalization re-evaluates the caret. Inert under
+     * caps lock: a mid-sentence "wants lowercase" must not cancel a lock the
+     * user deliberately set.
+     */override fun `shiftAfterAutoCaps`(`current`: FfiShiftMode, `wantsCaps`: kotlin.Boolean): FfiShiftMode {
+            return FfiConverterTypeFfiShiftMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_shift_after_auto_caps(
+        it, FfiConverterTypeFfiShiftMode.lower(`current`),FfiConverterBoolean.lower(`wantsCaps`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The mode after a letter is committed: a one-shot is spent, a lock holds.
+     */override fun `shiftAfterLetter`(`current`: FfiShiftMode): FfiShiftMode {
+            return FfiConverterTypeFfiShiftMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_shift_after_letter(
+        it, FfiConverterTypeFfiShiftMode.lower(`current`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The mode after a shift tap that landed `gap_ms` after the previous shift
+     * tap. Pass `i64::MAX` when no shift tap immediately preceded this one — a
+     * tap on any other key breaks the double-tap window, so "shift, type,
+     * shift" never locks by accident.
+     */override fun `shiftOnTap`(`current`: FfiShiftMode, `gapMs`: kotlin.Long): FfiShiftMode {
+            return FfiConverterTypeFfiShiftMode.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_shift_on_tap(
+        it, FfiConverterTypeFfiShiftMode.lower(`current`),FfiConverterLong.lower(`gapMs`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -3350,6 +3767,56 @@ public object FfiConverterTypeFfiDiagnosticEvent: FfiConverterRustBuffer<FfiDiag
 
 
 /**
+ * One dialpad key for the shell to render (BR-74) — the FFI twin of
+ * [`featherkey_layout_engine::DialKey`].
+ */
+data class FfiDialKey (
+    /**
+     * The character this key types.
+     */
+    var `label`: kotlin.String, 
+    /**
+     * Its E.161 telephone letters, or the "+" hint under zero. Empty if none.
+     */
+    var `sub`: kotlin.String, 
+    /**
+     * Its long-press alternate. Empty when the key has none — which is why the
+     * digits still commit on contact rather than on release.
+     */
+    var `alt`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDialKey: FfiConverterRustBuffer<FfiDialKey> {
+    override fun read(buf: ByteBuffer): FfiDialKey {
+        return FfiDialKey(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDialKey) = (
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`sub`) +
+            FfiConverterString.allocationSize(value.`alt`)
+    )
+
+    override fun write(value: FfiDialKey, buf: ByteBuffer) {
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`sub`, buf)
+            FfiConverterString.write(value.`alt`, buf)
+    }
+}
+
+
+
+/**
  * One category on the emoji page: a tab glyph plus its emoji, in display
  * order. Mirrors [`featherkey_emoji::EmojiCategory`].
  */
@@ -3890,6 +4357,118 @@ public object FfiConverterTypeFfiAutocorrectOutcome: FfiConverterRustBuffer<FfiA
 
 
 
+/**
+ * A learning signal derived from how the user reacted to a correction — the FFI
+ * twin of [`featherkey_correction_events::CorrectionSignal`].
+ *
+ * A payload enum rather than three separate nullable returns: each variant
+ * carries exactly the strings its consumer needs, so the shell pattern-matches
+ * instead of checking which of several out-parameters happens to be non-null.
+ */
+sealed class FfiCorrectionSignal {
+    
+    /**
+     * The user immediately undid an autocorrect; `word` is what they had typed.
+     */
+    data class RevertAfterAutocorrect(
+        val `word`: kotlin.String) : FfiCorrectionSignal() {
+        companion object
+    }
+    
+    /**
+     * The user picked a suggestion that was not the top-ranked one for `prefix`.
+     */
+    data class LowerRankedPick(
+        val `prefix`: kotlin.String, 
+        val `picked`: kotlin.String) : FfiCorrectionSignal() {
+        companion object
+    }
+    
+    /**
+     * The user deleted a just-committed word and retyped; `word` is the form
+     * they rejected.
+     */
+    data class DeleteRetype(
+        val `word`: kotlin.String) : FfiCorrectionSignal() {
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiCorrectionSignal : FfiConverterRustBuffer<FfiCorrectionSignal>{
+    override fun read(buf: ByteBuffer): FfiCorrectionSignal {
+        return when(buf.getInt()) {
+            1 -> FfiCorrectionSignal.RevertAfterAutocorrect(
+                FfiConverterString.read(buf),
+                )
+            2 -> FfiCorrectionSignal.LowerRankedPick(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            3 -> FfiCorrectionSignal.DeleteRetype(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: FfiCorrectionSignal) = when(value) {
+        is FfiCorrectionSignal.RevertAfterAutocorrect -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`word`)
+            )
+        }
+        is FfiCorrectionSignal.LowerRankedPick -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`prefix`)
+                + FfiConverterString.allocationSize(value.`picked`)
+            )
+        }
+        is FfiCorrectionSignal.DeleteRetype -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`word`)
+            )
+        }
+    }
+
+    override fun write(value: FfiCorrectionSignal, buf: ByteBuffer) {
+        when(value) {
+            is FfiCorrectionSignal.RevertAfterAutocorrect -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`word`, buf)
+                Unit
+            }
+            is FfiCorrectionSignal.LowerRankedPick -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`prefix`, buf)
+                FfiConverterString.write(value.`picked`, buf)
+                Unit
+            }
+            is FfiCorrectionSignal.DeleteRetype -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`word`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -4110,6 +4689,54 @@ public object FfiConverterTypeFfiLatinLayout: FfiConverterRustBuffer<FfiLatinLay
 
 
 /**
+ * What the shift key is currently asking for — the FFI twin of
+ * [`featherkey_smart_typing::ShiftMode`].
+ *
+ * The shell stores this (it already does, to draw the key) and passes it back
+ * in; the core holds no shift state of its own, so there is nothing to keep in
+ * sync across the boundary.
+ */
+
+enum class FfiShiftMode {
+    
+    /**
+     * Letters commit as typed.
+     */
+    OFF,
+    /**
+     * The next letter is upper-cased, then shift clears.
+     */
+    ONE_SHOT,
+    /**
+     * Every letter is upper-cased until shift is tapped again.
+     */
+    LOCKED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiShiftMode: FfiConverterRustBuffer<FfiShiftMode> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiShiftMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiShiftMode) = 4UL
+
+    override fun write(value: FfiShiftMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Where a shell-gathered candidate came from — mirrors [`featherkey_contracts::Source`].
  */
 
@@ -4168,6 +4795,70 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiAutocorrectOutcome: FfiConverterRustBuffer<FfiAutocorrectOutcome?> {
+    override fun read(buf: ByteBuffer): FfiAutocorrectOutcome? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAutocorrectOutcome.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAutocorrectOutcome?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAutocorrectOutcome.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAutocorrectOutcome?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAutocorrectOutcome.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiCorrectionSignal: FfiConverterRustBuffer<FfiCorrectionSignal?> {
+    override fun read(buf: ByteBuffer): FfiCorrectionSignal? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiCorrectionSignal.read(buf)
+    }
+
+    override fun allocationSize(value: FfiCorrectionSignal?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiCorrectionSignal.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiCorrectionSignal?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiCorrectionSignal.write(value, buf)
         }
     }
 }
@@ -4252,6 +4943,34 @@ public object FfiConverterSequenceTypeFfiDiagnosticEvent: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiDiagnosticEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiDialKey: FfiConverterRustBuffer<List<FfiDialKey>> {
+    override fun read(buf: ByteBuffer): List<FfiDialKey> {
+        val len = buf.getInt()
+        return List<FfiDialKey>(len) {
+            FfiConverterTypeFfiDialKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiDialKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiDialKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiDialKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiDialKey.write(it, buf)
         }
     }
 }
@@ -4532,6 +5251,34 @@ public object FfiConverterSequenceTypeLanguagePack: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLanguagePack.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceSequenceTypeFfiDialKey: FfiConverterRustBuffer<List<List<FfiDialKey>>> {
+    override fun read(buf: ByteBuffer): List<List<FfiDialKey>> {
+        val len = buf.getInt()
+        return List<List<FfiDialKey>>(len) {
+            FfiConverterSequenceTypeFfiDialKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<List<FfiDialKey>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceTypeFfiDialKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<List<FfiDialKey>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceTypeFfiDialKey.write(it, buf)
         }
     }
 }

@@ -17,15 +17,16 @@ import android.view.MotionEvent
 import com.featherkey.keyboard.Alternates
 import com.featherkey.keyboard.KeyRepeat
 import com.featherkey.keyboard.KeyboardView
-import com.featherkey.keyboard.ShiftKey
 
-/** A shift tap: single toggles the one-shot, a second within
- *  [ShiftKey.DOUBLE_TAP_MS] locks caps, and the next tap releases the lock. */
-internal fun KeyboardView.onShiftTap() {
+/** A shift tap. The view owns the clock and reports the gap since the previous
+ *  shift tap; what that gap *means* — single toggles the one-shot, a second
+ *  within the double-tap window locks caps, the next tap releases — is decided
+ *  by `featherkey-smart-typing` and applied by the IME. */
+internal fun KeyboardView.handleShiftTap() {
     val now = SystemClock.uptimeMillis()
     val gap = if (lastShiftTapAt == 0L) Long.MAX_VALUE else now - lastShiftTapAt
-    shiftMode = ShiftKey.onTap(shiftMode, gap)
     lastShiftTapAt = now
+    onShiftTap?.invoke(gap)
 }
 
 internal fun KeyboardView.startBackspaceRepeat() {

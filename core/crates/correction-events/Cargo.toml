@@ -1,0 +1,17 @@
+[package]
+name = "featherkey-correction-events"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Derive learning signals from the user's correction behaviour — a fixed one-slot lookback over the shell's editing events."
+
+[package.metadata.featherkey]
+layer = "domain"
+
+[dependencies]
+
+
+[lints]
+workspace = true

@@ -79,3 +79,43 @@ Feature: Smart typing assistance
     Given the text before the caret is "word "
     When I type a comma
     Then the trailing space is removed and the comma is committed
+
+  # The shift key's state machine: the other half of capitalization. Auto-caps
+  # decides whether the caret wants a capital; this decides what the key is
+  # asking for. They meet in shift_after_auto_caps.
+
+  @BR-48
+  Scenario: One shift tap capitalizes only the next letter
+    Given the shift key is off
+    When I tap shift once and type a letter
+    Then that letter is capitalized and the one after it is not
+
+  @BR-48
+  Scenario: Two quick shift taps lock caps
+    Given the shift key is off
+    When I tap shift twice within the double-tap window
+    Then caps lock is engaged
+
+  @BR-48
+  Scenario: Caps lock survives typing whole words
+    Given caps lock is engaged
+    When I type several words with spaces between them
+    Then every letter is capitalized and the lock is still engaged
+
+  @BR-48
+  Scenario: A third quick tap releases the lock rather than re-locking it
+    Given caps lock is engaged
+    When I tap shift again straight away
+    Then the shift key returns to off
+
+  @BR-48
+  Scenario: Auto-capitalization cannot cancel a lock the user set
+    Given caps lock is engaged
+    When the caret moves somewhere that wants lowercase
+    Then caps lock is still engaged
+
+  @BR-48
+  Scenario: Typing between two shift taps prevents an accidental lock
+    Given I tap shift, type a letter, then tap shift again quickly
+    When the second tap is handled
+    Then the shift key is a one-shot, not a lock
