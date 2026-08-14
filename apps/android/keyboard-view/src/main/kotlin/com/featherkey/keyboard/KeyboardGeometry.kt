@@ -89,6 +89,22 @@ object KeyboardGeometry {
     const val MIN_METRIC_SCALE = 0.85f
     const val MAX_METRIC_SCALE = 1.30f
 
+    /**
+     * A dialpad row's height, from the letter page's [rowPx].
+     *
+     * The dialpad is three keys across a full-width grid, so at the shared row
+     * height each key is about 2.65x wider than tall — a letterbox that both
+     * wastes the width and leaves its E.161 letters nowhere to sit. Measured on
+     * the reference device: 122dp wide by 46dp tall.
+     *
+     * Derived from [rowPx] rather than being its own dp constant, so the
+     * keyboard-height setting and [metricScale] both still apply to it.
+     */
+    fun dialRowPx(rowPx: Float): Float = rowPx * DIAL_ROW_FACTOR
+
+    /** How much taller a dialpad row is than a letter row (see [dialRowPx]). */
+    const val DIAL_ROW_FACTOR = 1.25f
+
     /** The y-offset where the key grid starts: below a reserved strip band, else 0. */
     fun contentTopPx(stripReserved: Boolean, stripPx: Float): Float =
         if (stripReserved) stripPx else 0f

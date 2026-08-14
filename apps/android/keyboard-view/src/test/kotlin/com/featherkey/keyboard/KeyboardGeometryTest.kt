@@ -216,6 +216,35 @@ class KeyboardGeometryTest {
         assertEquals(a16, pixel, a16 * 0.02f)
     }
 
+    @Test fun the_dialpad_is_taller_than_the_letter_page() {
+        // Four rows of a taller band, no function row. On the A16 reference:
+        // 42 + 4*65 + 17.5 = 319.5dp against the letter page's 269.5dp.
+        val strip = 42f
+        val dialRow = KeyboardGeometry.dialRowPx(52f)
+        val band = 17.5f
+        val dial = KeyboardGeometry.totalHeightPx(
+            stripReserved = true, rowPx = dialRow, funcPx = 0f,
+            insetPx = band, stripPx = strip, contentRows = 4,
+        )
+        val letters = KeyboardGeometry.totalHeightPx(
+            stripReserved = true, rowPx = 52f, funcPx = 54f,
+            insetPx = band, stripPx = strip, contentRows = 3,
+        )
+        assertEquals(319.5f, dial, 0.01f)
+        assertEquals(269.5f, letters, 0.01f)
+        assertTrue(dial > letters)
+    }
+
+    @Test fun a_dialpad_row_is_taller_than_a_letter_row() {
+        // Three keys across a full-width grid make a dialpad key far wider than
+        // tall at the shared row height; this is the correction.
+        assertTrue(KeyboardGeometry.dialRowPx(52f) > 52f)
+        assertEquals(65f, KeyboardGeometry.dialRowPx(52f), 0.01f)
+        // It scales with whatever row height it is given, so the keyboard-height
+        // setting and metricScale both still apply.
+        assertEquals(2f * KeyboardGeometry.dialRowPx(52f), KeyboardGeometry.dialRowPx(104f), 0.01f)
+    }
+
     @Test fun the_bottom_band_is_independent_of_metric_scale() {
         // Scaling the nav-glyph band would re-open the 2026-08-13 overlap bug,
         // so bottomBandPx must take no scale argument at all.

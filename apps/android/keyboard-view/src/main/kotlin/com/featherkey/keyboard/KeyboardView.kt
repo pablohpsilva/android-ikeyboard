@@ -24,7 +24,6 @@ import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import android.view.animation.PathInterpolator
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.featherkey.keyboard.render.Cell
@@ -32,6 +31,7 @@ import com.featherkey.keyboard.render.FALLBACK_QWERTY
 import com.featherkey.keyboard.render.KeyPainter
 import com.featherkey.keyboard.render.Page
 import com.featherkey.keyboard.render.Sp
+import com.featherkey.keyboard.render.animateHeightScale
 import com.featherkey.keyboard.render.bottomBand
 import com.featherkey.keyboard.render.computeMetricScale
 import com.featherkey.keyboard.render.handleTouch
@@ -276,10 +276,8 @@ class KeyboardView @JvmOverloads constructor(
     // onMeasure, so the IME window height follows it frame by frame. The
     // suggestion band, by contrast, is a constant height (see [stripBand]) — it
     // is never animated, so typing never resizes the window.
-    private var animatedHeightScale = 1f
-    private var heightAnimator: ValueAnimator? = null
-    // Material "standard" ease (fast-out, slow-in) for the height-scale change.
-    private val easing = PathInterpolator(0.4f, 0f, 0.2f, 1f)
+    internal var animatedHeightScale = 1f
+    internal var heightAnimator: ValueAnimator? = null
 
     // --- Geometry ---
     // The vertical bands scale with [animatedHeightScale] (the eased "Keyboard
@@ -293,6 +291,9 @@ class KeyboardView @JvmOverloads constructor(
     internal val stripHeight get() = dp(42f) * animatedHeightScale * metricScale
     internal val rowHeight get() = dp(52f) * animatedHeightScale * metricScale
     internal val funcRowHeight get() = dp(54f) * animatedHeightScale * metricScale
+    /** The dialpad's row height — taller than a letter row; see
+     *  [KeyboardGeometry.dialRowPx]. */
+    internal val dialRowHeight get() = KeyboardGeometry.dialRowPx(rowHeight)
     /** The reserved suggestion band's height — constant while a standard page is
      *  shown, so the keys stay put as suggestions come and go (they only repaint). */
     internal val stripBand get() = stripHeight
@@ -368,7 +369,8 @@ class KeyboardView @JvmOverloads constructor(
         val stripReserved = page != Page.EMOJI
         val h = KeyboardGeometry.totalHeightPx(
             stripReserved = stripReserved,
-            rowPx = rowHeight, funcPx = if (showsFunctionRow) funcRowHeight else 0f,
+            rowPx = if (page == Page.PHONE) dialRowHeight else rowHeight,
+            funcPx = if (showsFunctionRow) funcRowHeight else 0f,
             insetPx = bottomBand, stripPx = stripBand,
             contentRows = if (page == Page.PHONE) 4 else 3,
         )
@@ -443,24 +445,6 @@ class KeyboardView @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
-    // ---- Height animation ---------------------------------------------------
-
-    /** Ease the rendered height scale toward [target] (a live compact/standard/
-     *  tall change), resizing the IME window frame by frame. */
-    private fun animateHeightScale(target: Float) {
-        if (animatedHeightScale == target) return
-        heightAnimator?.cancel()
-        heightAnimator = ValueAnimator.ofFloat(animatedHeightScale, target).apply {
-            duration = HEIGHT_ANIM_MS
-            interpolator = easing
-            addUpdateListener {
-                animatedHeightScale = it.animatedValue as Float
-                requestLayout(); invalidate()
-            }
-            start()
-        }
-    }
-
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         // Don't let the height animation or the repeat timer outlive the view.
@@ -498,10 +482,5 @@ class KeyboardView @JvmOverloads constructor(
                 Sp.TO_EMOJI -> { page = Page.EMOJI; emojiScrollY = 0f; requestLayout(); invalidate() }
             }
         }
-    }
-
-    private companion object {
-        /** Duration for a live compact/standard/tall height-scale ease (ms). */
-        const val HEIGHT_ANIM_MS = 200L
     }
 }

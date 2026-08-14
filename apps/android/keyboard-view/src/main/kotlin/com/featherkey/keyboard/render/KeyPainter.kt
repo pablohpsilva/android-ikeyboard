@@ -139,11 +139,16 @@ internal class KeyPainter : KeyIcons() {
      *  never hintPaint, which is right-aligned for the space-bar hint. */
     fun KeyboardView.drawDialKey(canvas: Canvas, r: RectF, c: Palette, isPressed: Boolean, digit: String, sub: String) {
         keyBg(canvas, r, c, isPressed)
+        // Both labels size off the key's SHORT side, not its height. A dialpad
+        // key is three-across and therefore very wide; deriving the text size
+        // from the height alone made the E.161 letters 7.4dp on the reference
+        // device, below the size small caps stay readable at.
+        val u = minOf(r.width(), r.height())
         labelPaint.color = c.label
-        labelPaint.textSize = r.height() * 0.32f
+        labelPaint.textSize = u * 0.34f
         canvas.drawText(digit, r.centerX(), r.centerY() - r.height() * 0.04f, labelPaint)
         labelPaint.color = c.hint
-        labelPaint.textSize = r.height() * 0.16f
+        labelPaint.textSize = u * 0.20f
         canvas.drawText(sub, r.centerX(), r.centerY() + r.height() * 0.28f, labelPaint)
         labelPaint.color = c.label // restore for subsequent keys
     }

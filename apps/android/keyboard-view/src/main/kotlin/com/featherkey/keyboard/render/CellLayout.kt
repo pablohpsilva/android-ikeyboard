@@ -131,15 +131,18 @@ private class Grid(
         top += rowHeight
     }
 
-    fun dialRow(keys: List<DialKey>, cols: Int, backspace: Boolean) {
-        val kt = top + rowGap / 2f; val kb = top + rowHeight - rowGap / 2f
+    /** A dialpad row. Takes its own [rowH]: the dialpad's rows are taller than
+     *  the letter page's (see [KeyboardGeometry.dialRowPx]), and this Grid's
+     *  [rowHeight] is the letter page's. */
+    fun dialRow(keys: List<DialKey>, cols: Int, rowH: Float, backspace: Boolean) {
+        val kt = top + rowGap / 2f; val kb = top + rowH - rowGap / 2f
         val kw = (contentW - keyGap * (cols - 1)) / cols
         var x = sideMargin
         for (k in keys) {
             out += Cell.Char(RectF(x, kt, x + kw, kb), k.label, k.sub, k.alt); x += kw + keyGap
         }
         if (backspace) { out += Cell.Special(RectF(x, kt, x + kw, kb), Sp.BACKSPACE) }
-        top += rowHeight
+        top += rowH
     }
 }
 
@@ -221,8 +224,9 @@ private fun KeyboardView.addPageRows(g: Grid) {
         Page.PHONE -> {
             // Row 4 is two DialKeys plus the view's backspace = three cells, so
             // all four rows share one 3-column grid.
+            val h = dialRowHeight
             Dialpad.rows(sepLabel, sepAlt).forEachIndexed { i, r ->
-                g.dialRow(r, cols = 3, backspace = i == 3)
+                g.dialRow(r, cols = 3, rowH = h, backspace = i == 3)
             }
         }
     }
