@@ -55,6 +55,40 @@ object KeyboardGeometry {
         if (!imeNavBarPresent) navInsetPx.coerceAtLeast(0f)
         else maxOf(navInsetPx, minBandPx, 0f) + glyphClearancePx
 
+    /**
+     * How much to scale the board's vertical bands so a key keeps the same shape
+     * — and, because dp is not physically constant, very nearly the same
+     * physical size — on every device.
+     *
+     * Key WIDTH is already a fraction of the screen (`CellLayout`'s `baseKeyW`),
+     * so it needs no correction. Key HEIGHT is absolute dp, so on a wider dp
+     * canvas the same key grows sideways and not downwards and the board
+     * flattens. Measured on two 6.7" phones: a Galaxy A16 (384x832dp, declared
+     * density 450 for a ~393ppi panel) renders a 46dp key at 0.329"; a Pixel 8
+     * Pro (448x997dp, density 360 for ~367ppi) renders the same 46dp key at
+     * 0.282" — 14.4% shorter, on the same size of glass.
+     *
+     * [shortestSideDp], not the width: `screenWidthDp` swaps with the height on
+     * rotation, which would make the board 2.2x taller in landscape. The
+     * shortest side is the device's "phone width" in both orientations, so the
+     * scale is orientation-stable.
+     *
+     * [REFERENCE_SHORT_SIDE_DP] is the A16 — the device whose rendering was
+     * confirmed correct in use — so it scales by exactly 1.0 and its appearance
+     * is unchanged by this rule.
+     *
+     * Clamped at both ends: below [MIN_METRIC_SCALE] a small phone gets unusably
+     * short rows, above [MAX_METRIC_SCALE] a tablet gets a comically tall board,
+     * and the floor also absorbs the 0dp some emulators report mid-rotation.
+     */
+    fun metricScale(shortestSideDp: Float): Float =
+        (shortestSideDp / REFERENCE_SHORT_SIDE_DP).coerceIn(MIN_METRIC_SCALE, MAX_METRIC_SCALE)
+
+    /** The Galaxy A16's shortest side, in dp: the sizing reference ([metricScale]). */
+    const val REFERENCE_SHORT_SIDE_DP = 384f
+    const val MIN_METRIC_SCALE = 0.85f
+    const val MAX_METRIC_SCALE = 1.30f
+
     /** The y-offset where the key grid starts: below a reserved strip band, else 0. */
     fun contentTopPx(stripReserved: Boolean, stripPx: Float): Float =
         if (stripReserved) stripPx else 0f
