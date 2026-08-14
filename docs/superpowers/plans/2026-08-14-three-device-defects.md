@@ -205,6 +205,60 @@ Host gates prove nothing about the phone (`CLAUDE.md` §3.1).
 
 ## Audit log
 
+### Pass 3 — ⚠️ Two fixed and verified, one only half-fixed
+
+Host: `ci-local.sh` **ALL GATES PASSED** after every task. Android **338 tests,
+0 failures** (up 12: the new `SpellVerdictTest`, results written 9 s before
+reading). Rust `layout-engine` separator suite 9 passed. `bindings_check --check`
+OK — no FFI signature changed, and the regenerated Swift was byte-identical.
+
+Device (Galaxy A16, Android 15, 3-button nav), `verify-on-device.sh` PASSED.
+
+**Task 2 — band: fixed, and the prediction held exactly.** Written before the
+fix: requested 893→**758**, window top 1447→**1582**, content bottom **2205** =
+nav bar top. Measured after: `Requested h=758`, `frame=[0,1582]`,
+`navigationBars` source at `[0,2205]`. A pixel scan of before/after screenshots
+puts the dead gap at **142 px → 7 px**, and the residual 7 px is the ordinary
+`rowGap/2` key inset, not dead space.
+
+**Task 1 — `lb`: fixed.** With Lëtzebuergesch primary the dialpad separator key
+now renders `,`; typing gives `15,` and its long-press gives `.` (the inverse of
+the English form). `0` long-press still gives `+`.
+
+**Task 3 — spell verdict: the shell defect is fixed; autocorrect is still not
+firing, for a different reason.** Instrumentation before and after:
+
+```
+before:  correct word='teh' applied=false alts=[] deviceKnown=[teh]
+after:   correct word='teh' applied=false alts=[] deviceKnown=[]  deviceCands=0
+```
+
+The false input is gone — the shell no longer tells the core that every word is
+a known word. But the core now returns **`alts=[]` for every word tried**
+(`teh`, `recieve`, `xat`), so there is nothing to apply.
+
+That is a **second, distinct defect**, and it is characterised rather than
+guessed at:
+
+- the bundled lexicons **are** loaded and working — with prefix `ca` the strip
+  offers `cabinet`, `çà`, `café`;
+- `teh`→`the` and `recieve`→`receive` are *transpositions*, which are two
+  substitutions under plain Levenshtein and so out of range of a one-edit fuzzy
+  lookup — those two were poor test words;
+- but `xat`→`cat` is a **single substitution** and still yields `alts=[]`, which
+  the dictionary's stated "exact, prefix, and one-edit fuzzy" should find.
+
+So the remaining fault is in the core's correction path, not the shell, not the
+lexicons, and not this branch (master behaved identically before any of this).
+It needs its own investigation and is **not** claimed as fixed here.
+
+**Regressions checked:** shift one-shot/lock/release (`ASDF` then lowercase
+`a`), dialpad digits, and the accent long-press all still correct.
+
+**Device state restored:** the unsaved contact draft was discarded, scratch files
+removed, IME still selected, primary language still Lëtzebuergesch. Test notes
+created in Samsung Notes were left in place.
+
 ### Pass 1 — 🚧 Incomplete
 
 Gaps found, auditing the plan against the design:
