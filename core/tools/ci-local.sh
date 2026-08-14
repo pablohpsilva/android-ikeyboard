@@ -72,7 +72,15 @@ step "Kotlin shell tests (apps/android)"
 gradle_test() {
     # A subshell rather than `env -C`: the latter is a GNU extension and this
     # script runs on developer macOS as well as Linux CI.
-    ( cd ../apps/android && ./gradlew test --no-daemon \
+    #
+    # `testDebugUnitTest lint`, verbatim from the Assemble & test step of
+    # ci.yml's android-shell job. This used to run bare `./gradlew test`, so
+    # LINT NEVER RAN LOCALLY — and because the CI job that would have caught it
+    # was itself disabled by an invalid `if:`, five lint errors accumulated
+    # unseen, two of them a real API-28-on-minSdk-26 crash path in
+    # KeystoreKeyProvider. When this script and ci.yml disagree about what they
+    # run, this script's green verdict means nothing; keep the two identical.
+    ( cd ../apps/android && ./gradlew testDebugUnitTest lint --no-daemon \
         -Pkotlin.compiler.execution.strategy=in-process \
         -Pkotlin.incremental=false )
 }
@@ -169,6 +177,17 @@ if cargo deny --version >/dev/null 2>&1; then
     run cargo deny check
 else
     echo "   SKIPPED (cargo-deny not installed) — CI installs it"
+fi
+
+# ci.yml's supply-chain job runs deny AND audit; this script ran only deny, so
+# the audit step's `cargo audit --locked` sat broken and unrunnable locally.
+# cargo-audit has no --locked option (that is cargo's flag) and exits 2 on it.
+# It reads the committed Cargo.lock and never re-resolves, so bare is correct.
+step "supply-chain (cargo-audit, RustSec advisory DB)"
+if cargo audit --version >/dev/null 2>&1; then
+    run cargo audit
+else
+    echo "   SKIPPED (cargo-audit not installed) — CI installs it"
 fi
 
 step "lockfile consistency (Cargo.lock vs. the manifests, at exit)"

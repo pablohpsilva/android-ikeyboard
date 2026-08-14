@@ -12,41 +12,39 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  # ARCH §7.3 / SEDD §12.5: minimum line+branch coverage on the core crates.
+  # ARCH §7.3 / SEDD §12.5: minimum LINE coverage on the core crates.
   #
-  # RATCHET, not a new standard (mirrors KOTLIN_GRANDFATHERED in
-  # tools/fitness/check.py): the target is 98%, same as it has always been.
-  # It was 98% (actually 99.15% *line* coverage — the 98%/98.76% figures the
-  # P0-A2 commit that added --features featherkey-core/uniffi first quoted
-  # were the Regions column, not the Lines column --fail-under-lines actually
-  # gates on; corrected here) against a denominator that silently excluded
-  # all of featherkey-core's src/ffi/ module (see the clippy comment below —
-  # that module has no default feature, so it was invisible to cargo
-  # test/clippy/llvm-cov alike, not just uncounted). That correction first
-  # measured 96.52% (2026-08-12) and set the floor to 96. Subsequent Phase 0
-  # work (P0-B..F) raised it; measured honestly, against the whole surface,
-  # LINE coverage is 97.30% today (2026-08-13, ios-parity Phase 0 final fix
-  # wave). 97 is that measurement rounded down, not a relaxed bar. This
-  # number may only move UP — never lower it to paper over a future drop.
+  # RATCHET, not a target chosen in advance: this number is whatever was
+  # MEASURED, rounded down. It may only move UP — never lower it to paper over
+  # a future drop, and never set it from a figure quoted in a report without
+  # measuring it yourself. (A 97.30% figure once appeared in a Phase 0 report
+  # and briefly set this comment; it was an erroneous reading, not run-to-run
+  # variance — coverage here is deterministic.)
   #
-  # The specific debt that buys the point(s) back, all in src/ffi/, all
-  # pre-existing and all real (`cargo llvm-cov --workspace --features
-  # featherkey-core/uniffi --summary-only`, per-file rows, 2026-08-13):
-  # decode.rs 0%, layout.rs 44.74%, learn.rs 9.91%, ffi_types.rs 49.02%,
-  # correct.rs 41.67%. Root cause: most exported methods have no pure-Rust
-  # unit test at all — only the on-device Kotlin/Swift integration and the
-  # tests in featherkey-core/src/ffi/tests*.rs exercise them. Specifically
-  # untested: every method in decode.rs (decode, suggest, decode_gesture,
-  # rank_suggestions, rank) — entirely 0%; most of layout.rs (layout_keys,
-  # use_alpha_layout, use_numeric_layout, use_symbols_layout,
-  # set_latin_layout, active_languages, set_active_languages) and ffi/learn.rs
-  # (learn_word, observe_proper_noun, learned_frequencies, tap_offsets,
-  # observe_strip_pick, observe_delete_retype, import_context,
-  # import_frequencies, observe_tap, add_to_dictionary); and ffi/correct.rs's
-  # correct/proper_case. Writing FFI tests to close this and raise the floor
-  # back toward 98 is tracked separately (task: "Close the FFI coverage
-  # gap"), out of this task's scope.
-  MIN_COVERAGE: "97"
+  # History, so the direction is legible:
+  #   98  nominal, but against a denominator that silently EXCLUDED all of
+  #       featherkey-core's src/ffi/: that module has no default feature, so it
+  #       was uncompiled rather than merely uncounted by cargo
+  #       test/clippy/llvm-cov alike. (The 98%/98.76% figures quoted alongside
+  #       were the Regions column; --fail-under-lines gates on Lines. Confusing
+  #       the two is how the number drifted.)
+  #   96  2026-08-12, the first honest measurement once
+  #       --features featherkey-core/uniffi put src/ffi/ in the denominator: 96.52%.
+  #   97  2026-08-13, after Phase 0 (P0-B..F): 97.03%. Explicitly provisional,
+  #       pending the tracked task "Close the FFI coverage gap".
+  #   99  2026-08-13, after that task shipped: measured 99.22%. Missed lines fell
+  #       283 -> 74 workspace-wide and 213 -> 6 within src/ffi/, which had held
+  #       three quarters of all uncovered lines in the repository.
+  #
+  # This file stayed at 97 for a day after the gap closed. tools/ci-local.sh was
+  # raised to 99 at the time; ci.yml was not, and nobody noticed because ci.yml
+  # was an invalid workflow and NO CI ran at all between 2026-07-31 and
+  # 2026-08-14. Keep this in step with the floor in tools/ci-local.sh: when the
+  # two disagree, the weaker one is the real gate and the stronger one is
+  # decoration.
+  #
+  # What remains uncovered is enumerated in tools/ci-local.sh's coverage step.
+  MIN_COVERAGE: "99"
 
 jobs:
   rust-core:
@@ -188,11 +186,18 @@ jobs:
         working-directory: core
         run: cargo deny check
       - name: cargo-audit (RustSec advisory DB)
-        # Audits the committed Cargo.lock directly. --locked asserts the lock is
-        # in sync with the manifests, so the advisory scan reflects exactly what
-        # ships — no on-the-fly resolution that could differ from the pinned graph.
+        # Audits the committed Cargo.lock directly, which is already exactly what
+        # ships: cargo-audit reads the lockfile and never re-resolves, so there is
+        # no on-the-fly graph that could differ from the pinned one.
+        #
+        # NOT `cargo audit --locked`. That was carried over from cargo's own flag
+        # vocabulary; cargo-audit has no such option and exits 2 with
+        # "unexpected argument '--locked' found", failing this job outright. The
+        # intent behind it — asserting the lock is in sync with the manifests —
+        # is met by `cargo test --workspace --locked` in the rust-core job and by
+        # the exit-time `cargo metadata --locked` in tools/ci-local.sh.
         working-directory: core
-        run: cargo audit --locked
+        run: cargo audit
 
       - name: No committed native binaries
         # The native core (libfeatherkey_core.so) is a build artifact reproduced
