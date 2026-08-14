@@ -296,6 +296,8 @@ Users report that current Android keyboards suffer from the following recurring 
 | BR-52 | The keyboard should provide haptic and sound feedback on key presses, user-configurable (including off). | S | P-10, OBJ-6 |
 | BR-71 | The keyboard must support user-defined text replacement: a short shortcut that expands to a longer phrase at a word boundary, editable by the user, and excluded from autocorrect. | S | OBJ-9 |
 | BR-72 | Key interactions must support slide-to-select: holding a key and sliding to one of its alternates inserts that alternate on release without a second tap, and sliding from Shift capitalizes a single character. | C | P-10, OBJ-6 |
+| BR-73 | The keyboard must present the same physical key size and proportions on every device, independent of the device's declared display density. A key's shape must not vary with the screen's dp width. | M | P-10, OBJ-6 |
+| BR-74 | The numeric/telephone layout must be legible and locale-correct: keys tall enough to read their E.161 letters, a decimal-separator key whose character follows the user's primary language, and long-press access to the alternate separator and to `+`. | M | P-10, OBJ-6 |
 
 ### 8.12 Script & Language Coverage
 
@@ -577,7 +579,7 @@ Contains **every "Must" (M-priority) requirement** — with no Must deferred to 
 - **Reliability:** BR-29, BR-30, BR-31
 - **Design & simplicity:** BR-32, BR-33, BR-34, BR-35
 - **Modularity & footprint:** BR-38, BR-40
-- **Table-stakes typing:** BR-47, BR-48, BR-49, BR-68
+- **Table-stakes typing:** BR-47, BR-48, BR-49, BR-68, BR-73, BR-74
 - **Scripts:** BR-53 (if an RTL language is in the launch set)
 - **Accessibility:** BR-55 (TalkBack)
 - **Trust & model:** BR-58 (onboarding trust), BR-67 (open-source)
