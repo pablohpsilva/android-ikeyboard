@@ -94,7 +94,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 20 | 9 |
 | `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 17 | 5 |
 | `:onboarding` | `com.featherkey.onboarding` | 4 | 1 |
-| `:platform-services` | `com.featherkey.platform` | 12 | 6 |
+| `:platform-services` | `com.featherkey.platform` | 13 | 7 |
 | `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 10 | 0 |
 
 ## 3. Rust crates — public surface
@@ -529,8 +529,9 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `LanguagePrefs.kt` — `class LanguagePrefs` — fun `LanguagePrefs.activeTags`, `LanguagePrefs.cyclePrimary`, `LanguagePrefs.setActiveTags`
 - `PhysicalKeyboardLayout.kt` — `object PhysicalKeyboardLayout` — fun `PhysicalKeyboardLayout.classify`, `PhysicalKeyboardLayout.detect`
 - `SessionPlan.kt` — `class SessionPlan` — fun `SessionPlan.of` — val/var `SessionPlan.close`, `SessionPlan.open`, `SessionPlan.order`
+- `SpellVerdict.kt` — `object SpellVerdict` — fun `SpellVerdict.assertsKnown`, `SpellVerdict.usableSuggestions`
 - `TypingBehaviorPrefs.kt` — `class TypingBehavior`; `class TypingBehaviorPrefs` — fun `TypingBehaviorPrefs.autoCapitalize`, `TypingBehaviorPrefs.autoCorrect`, `TypingBehaviorPrefs.periodShortcut`, `TypingBehaviorPrefs.predictions`, `TypingBehaviorPrefs.setAutoCapitalize`, `TypingBehaviorPrefs.setAutoCorrect`, `TypingBehaviorPrefs.setPeriodShortcut`, `TypingBehaviorPrefs.setPredictions`, `TypingBehaviorPrefs.snapshot` — val/var `TypingBehavior.autoCapitalize`, `TypingBehavior.autoCorrect`, `TypingBehavior.periodShortcut`, `TypingBehavior.predictions`
-- **Tests:** 6 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`
+- **Tests:** 7 file(s) — `DefaultImeStatusTest.kt`, `KeyboardLayoutChoiceTest.kt`, `LanguageBundleTest.kt`, `LanguageCatalogTest.kt`, `PhysicalKeyboardLayoutTest.kt`, `SessionPlanTest.kt`, `SpellVerdictTest.kt`
 
 ### :settings-ui
 
@@ -1293,6 +1294,9 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Source` | enum — `featherkey-contracts` |
 | `SOURCE_PRIOR_DEVICE` | const — `featherkey-candidate-ranker` |
 | `SOURCE_PRIOR_LEXICON` | const — `featherkey-candidate-ranker` |
+| `SpellVerdict` | kotlin object — `:platform-services` |
+| `SpellVerdict.assertsKnown` | kotlin fun — `:platform-services` |
+| `SpellVerdict.usableSuggestions` | kotlin fun — `:platform-services` |
 | `StatisticalPredictor` | struct — `featherkey-prediction` |
 | `StatisticalPredictor::new` | method — `featherkey-prediction` |
 | `StatisticalPredictor::new_ranked` | method — `featherkey-prediction` |

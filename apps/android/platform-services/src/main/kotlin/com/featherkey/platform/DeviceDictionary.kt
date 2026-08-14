@@ -129,8 +129,14 @@ class DeviceDictionary(
             sentences?.forEach { s ->
                 for (i in 0 until s.suggestionsCount) {
                     val info = s.getSuggestionsInfoAt(i)
-                    if (info.suggestionsAttributes and SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY != 0) known.add(queried)
-                    for (j in 0 until info.suggestionsCount) out.add(info.getSuggestionAt(j))
+                    // Not a bare IN_THE_DICTIONARY check: a checker that also
+                    // claims recommended corrections is contradicting itself and
+                    // is not believed. See SpellVerdict for the device that made
+                    // this necessary.
+                    if (SpellVerdict.assertsKnown(info.suggestionsAttributes)) known.add(queried)
+                    out += SpellVerdict.usableSuggestions(
+                        (0 until info.suggestionsCount).map { j -> info.getSuggestionAt(j) },
+                    )
                 }
             }
             buckets = buckets + (lang to out.toList())

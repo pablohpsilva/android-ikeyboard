@@ -13,8 +13,8 @@ use crate::scripts::primary_subtag;
 /// before matching, and a test enforces the table stays in it.
 const COMMA_DECIMAL: &[&str] = &[
     "af", "az", "be", "bg", "ca", "cs", "da", "de", "el", "es", "et", "eu", "fi", "fr", "hr", "hu",
-    "hy", "id", "is", "it", "ka", "kk", "lt", "lv", "mk", "nb", "nl", "nn", "no", "pl", "pt", "ro",
-    "ru", "sk", "sl", "sq", "sr", "sv", "tr", "uk", "uz", "vi",
+    "hy", "id", "is", "it", "ka", "kk", "lb", "lt", "lv", "mk", "nb", "nl", "nn", "no", "pl", "pt",
+    "ro", "ru", "sk", "sl", "sq", "sr", "sv", "tr", "uk", "uz", "vi",
 ];
 
 /// The dialpad's separator key for the BCP-47 language `tag`: the character the
@@ -69,6 +69,14 @@ mod tests {
     fn tag_case_does_not_change_the_answer() {
         assert_eq!(decimal_separator_for("PT"), (',', '.'));
         assert_eq!(decimal_separator_for("pt-br"), (',', '.'));
+    }
+
+    #[test]
+    fn luxembourgish_writes_a_comma() {
+        // Found on a device whose primary language is Lëtzebuergesch: the
+        // dialpad showed "." where Luxembourg writes 1,5.
+        assert_eq!(decimal_separator_for("lb"), (',', '.'));
+        assert_eq!(decimal_separator_for("lb-LU"), (',', '.'));
     }
 
     #[test]
