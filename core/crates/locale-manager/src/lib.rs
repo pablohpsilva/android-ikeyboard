@@ -173,6 +173,23 @@ impl LocaleManager {
         best.map(|(id, _)| id.clone())
     }
 
+    /// `true` when `word` is **exactly** present in some active language's
+    /// lexicon — the *validity* question, as distinct from [`detect`]'s
+    /// *attribution* question.
+    ///
+    /// [`detect`](Self::detect) deliberately scores prefix breadth so an
+    /// in-progress token can still be placed in a language (ADR-10). That makes
+    /// it the wrong oracle for "is this a real word?": a typo that merely
+    /// prefixes some word in some active lexicon would answer yes, and the
+    /// no-clobber policy (BR-12) would then refuse to correct it. Callers asking
+    /// about validity — across every active language (BR-18) — want this method.
+    ///
+    /// The empty string is in no lexicon and is not a word.
+    #[must_use]
+    pub fn recognizes(&self, word: &str) -> bool {
+        !word.is_empty() && self.dicts.iter().any(|d| d.contains(word))
+    }
+
     /// Score one language's lexicon against `word` (ADR-10).
     ///
     /// An exact membership hit adds [`CONTAINS_WEIGHT`]; prefix breadth (how many
@@ -224,6 +241,36 @@ mod tests {
 
     fn en(words: &[&str]) -> (LangId, Dictionary) {
         (LangId::new("en"), dict(words))
+    }
+
+    #[test]
+    fn recognizes_requires_exact_membership_not_a_prefix() {
+        // "teheran" sorts before "the" in byte order ('e' < 'h').
+        let m = LocaleManager::new(vec![en(&["teheran", "the"])]).expect("valid active set");
+        assert!(m.recognizes("the"));
+        assert!(m.recognizes("teheran"));
+        // A mere prefix is not a word...
+        assert!(!m.recognizes("teh"));
+        // ...even though `detect` still attributes it, which is `detect`'s job
+        // (ADR-10: prefix breadth places an in-progress token). The two questions
+        // are different, and conflating them vetoed real corrections (BR-12).
+        assert!(m.detect("teh").is_some(), "detect keeps its prefix behaviour");
+    }
+
+    #[test]
+    fn recognizes_spans_every_active_language() {
+        // BR-18: validity is checked across all active languages, not just the
+        // primary one.
+        let m = LocaleManager::new(vec![en(&["hello"]), pt(&["mundo"])]).expect("valid active set");
+        assert!(m.recognizes("hello"));
+        assert!(m.recognizes("mundo"));
+        assert!(!m.recognizes("qqqq"));
+    }
+
+    #[test]
+    fn recognizes_rejects_the_empty_word() {
+        let m = LocaleManager::new(vec![en(&["hello"])]).expect("valid active set");
+        assert!(!m.recognizes(""));
     }
 
     fn pt(words: &[&str]) -> (LangId, Dictionary) {

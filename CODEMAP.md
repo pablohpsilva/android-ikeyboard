@@ -306,7 +306,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Serves:** BR-16, BR-17, BR-18, BR-19
 - **Structs:** `LangId`, `LocaleManager`
 - **Enums:** `LocaleError`
-- **Methods:** `LangId::as_str`, `LangId::new`, `LocaleManager::active`, `LocaleManager::detect`, `LocaleManager::new`, `LocaleManager::set_active`
+- **Methods:** `LangId::as_str`, `LangId::new`, `LocaleManager::active`, `LocaleManager::detect`, `LocaleManager::new`, `LocaleManager::recognizes`, `LocaleManager::set_active`
 - **Integration tests:** `tests/detection.rs`
 
 ### featherkey-neural-lm
@@ -571,7 +571,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `keystroke_decoding.feature` | Keystroke decoding accuracy | 3 | BR-5, BR-6 |
 | `language-momentum.feature` | Language momentum across concurrent languages | 6 | BR-10, BR-12, BR-18, BR-19 |
 | `layout-engine.feature` | Non-alphabetic pages and RTL-ready layouts | 10 | BR-47, BR-53, BR-68, BR-74 |
-| `locale-manager.feature` | Concurrent multilingual typing with automatic per-word detection | 5 | BR-16, BR-17, BR-18, BR-19 |
+| `locale-manager.feature` | Concurrent multilingual typing with automatic per-word detection | 6 | BR-16, BR-17, BR-18, BR-19 |
 | `neural-reranker.feature` | The suggestion strip learns which word I mean | 1 | BR-11 |
 | `neural-tap-decoder.feature` | The tap decoder learns the user's systematic aim and generalizes it | 4 | BR-7 |
 | `neural_lm.feature` | On-device neural next-word language model (foundation) | 4 | BR-10, BR-11 |
@@ -1143,6 +1143,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `LocaleManager::active` | method — `featherkey-locale-manager` |
 | `LocaleManager::detect` | method — `featherkey-locale-manager` |
 | `LocaleManager::new` | method — `featherkey-locale-manager` |
+| `LocaleManager::recognizes` | method — `featherkey-locale-manager` |
 | `LocaleManager::set_active` | method — `featherkey-locale-manager` |
 | `map_latin` | fn — `featherkey-core::ffi::ffi_types` *(internal)* |
 | `match_case` | fn — `featherkey-smart-typing` |
