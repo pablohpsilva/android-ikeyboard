@@ -14,6 +14,7 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
+import com.featherkey.keyboard.Alternates
 import com.featherkey.keyboard.KeyRepeat
 import com.featherkey.keyboard.KeyboardView
 import com.featherkey.keyboard.ShiftKey
@@ -99,17 +100,22 @@ private fun KeyboardView.onTouchDown(event: MotionEvent): Boolean {
     return true
 }
 
-/** Does this cell's label have long-press variants? Letters ask the core's
- *  keymap for accents; symbols ask the same function for their currency/dash/
- *  quote forms — one table, one ordering rule (featherkey-keymap). */
-internal fun KeyboardView.hasAlternates(cell: Cell): Boolean {
-    val label = when (cell) {
-        is Cell.Letter -> cell.label
-        is Cell.Char -> cell.label
-        else -> return false
-    }
-    return onAccentAlternates(label.firstOrNull() ?: ' ').isNotEmpty()
+/**
+ * This cell's long-press variants. Letters ask the core's keymap for accents;
+ * symbols ask the same function for their currency/dash/quote forms — one table,
+ * one ordering rule (featherkey-keymap). A [Cell.Char] that carries its own
+ * `alt` uses that instead, which is how the dialpad's separator and '0' get a
+ * long-press without arming one on every '.' in the keyboard
+ * (see [com.featherkey.keyboard.Alternates]).
+ */
+internal fun KeyboardView.alternatesOf(cell: Cell): List<String> = when (cell) {
+    is Cell.Char -> Alternates.of(cell.alt, onAccentAlternates(cell.label.firstOrNull() ?: ' '))
+    is Cell.Letter -> onAccentAlternates(cell.label.firstOrNull() ?: ' ')
+    else -> emptyList()
 }
+
+/** Does this cell have long-press variants? See [alternatesOf]. */
+internal fun KeyboardView.hasAlternates(cell: Cell): Boolean = alternatesOf(cell).isNotEmpty()
 
 private fun KeyboardView.onTouchPointerDown(event: MotionEvent): Boolean {
     // A second finger while a symbol press is still deferred: commit the first
@@ -280,7 +286,9 @@ internal fun KeyboardView.startAccentMode() {
         else -> return
     }
     val ch = label.firstOrNull() ?: return
-    if (!accentSession.open(ch, onAccentAlternates(ch))) return
+    // Through [alternatesOf], not the keymap directly, so a key carrying its own
+    // alternate (the dialpad's separator, '0' -> '+') opens on that one.
+    if (!accentSession.open(ch, alternatesOf(base))) return
     gesturing = false                        // long-press wins over swipe
     accentPopup = accentPopupRect(base, accentSession.variants.size)
     pressed = base

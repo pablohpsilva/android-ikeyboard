@@ -27,6 +27,17 @@ impl FeatherKeyCore {
         }
     }
 
+    /// The dialpad's separator key for the primary active language: the
+    /// character the key shows, and the one behind its long-press (BR-74).
+    ///
+    /// Reads the core's own active languages rather than taking them as an
+    /// argument, so the shell cannot disagree with the core about which language
+    /// is primary.
+    #[must_use]
+    pub fn decimal_separator(&self) -> (char, char) {
+        featherkey_layout_engine::decimal_separator_for(&primary_tag(&self.packs))
+    }
+
     /// Switch back to the alpha letter page for the primary active language.
     pub fn use_alpha_layout(&mut self) {
         self.layout = Layout::alpha_for(&primary_tag(&self.packs), self.latin_override);
@@ -71,6 +82,31 @@ mod tests {
 
     fn core() -> FeatherKeyCore {
         FeatherKeyCore::new(vec![("en".to_owned(), vec!["cat".to_owned()])]).unwrap()
+    }
+
+    fn core_for(tags: &[&str]) -> FeatherKeyCore {
+        let packs = tags
+            .iter()
+            .map(|t| ((*t).to_owned(), vec!["cat".to_owned()]))
+            .collect();
+        FeatherKeyCore::new(packs).unwrap()
+    }
+
+    #[test]
+    fn decimal_separator_follows_the_primary_language() {
+        assert_eq!(core_for(&["pt", "en"]).decimal_separator(), (',', '.'));
+        assert_eq!(core_for(&["en", "pt"]).decimal_separator(), ('.', ','));
+    }
+
+    #[test]
+    fn decimal_separator_resolves_a_regional_tag_by_its_primary_subtag() {
+        assert_eq!(core_for(&["pt-BR"]).decimal_separator(), (',', '.'));
+    }
+
+    #[test]
+    fn decimal_separator_defaults_to_the_period_form() {
+        // packs::primary_tag falls back to "en" when no pack names a language.
+        assert_eq!(core().decimal_separator(), ('.', ','));
     }
 
     #[test]

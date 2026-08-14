@@ -171,4 +171,83 @@ class KeyboardGeometryTest {
             CellLayoutKey(1080, 900, 0, 3, listOf("@", ".")),
         ) // equal affixes still hit the cache
     }
+
+    // --- metricScale (BR-73) -------------------------------------------------
+
+    @Test fun the_reference_device_scales_by_exactly_one() {
+        // 384dp is the Galaxy A16, the device confirmed correct in use. Exact
+        // equality: any drift here silently resizes the control device.
+        assertEquals(1f, KeyboardGeometry.metricScale(384f), 0f)
+    }
+
+    @Test fun a_wider_canvas_scales_the_bands_up() {
+        // Pixel 8 Pro: 448dp shortest side -> 448/384.
+        assertEquals(1.1666f, KeyboardGeometry.metricScale(448f), 0.0005f)
+    }
+
+    @Test fun a_narrower_canvas_scales_the_bands_down() {
+        assertEquals(0.9375f, KeyboardGeometry.metricScale(360f), 0.0005f)
+    }
+
+    @Test fun the_scale_is_clamped_at_both_ends() {
+        assertEquals(0.85f, KeyboardGeometry.metricScale(200f), 0f)
+        assertEquals(1.30f, KeyboardGeometry.metricScale(1200f), 0f)
+    }
+
+    @Test fun a_degenerate_configuration_cannot_collapse_the_board() {
+        // Some emulators report 0dp mid-rotation; the clamp must floor it.
+        assertEquals(0.85f, KeyboardGeometry.metricScale(0f), 0f)
+        assertEquals(0.85f, KeyboardGeometry.metricScale(-50f), 0f)
+    }
+
+    @Test fun key_aspect_matches_across_devices_within_two_percent() {
+        // The BR-73 requirement itself, expressed as geometry rather than pixels.
+        // The margin/gap constants restate CellLayout.newGrid's: they are
+        // KeyboardView members needing a Context, so they cannot be imported here.
+        fun aspect(shortSideDp: Float): Float {
+            val keyW = (shortSideDp - 4f * 2 - 5f * 9) / 10f          // baseKeyW
+            val keyH = 52f * KeyboardGeometry.metricScale(shortSideDp) - 6f // rowHeight - rowGap
+            return keyH / keyW
+        }
+        val a16 = aspect(384f)
+        val pixel = aspect(448f)
+        // Tolerance, not equality: rowGap is deliberately unscaled, so a shorter
+        // row gives the gap a marginally larger share (design 4.1).
+        assertEquals(a16, pixel, a16 * 0.02f)
+    }
+
+    @Test fun the_dialpad_is_taller_than_the_letter_page() {
+        // Four rows of a taller band, no function row. On the A16 reference:
+        // 42 + 4*65 + 17.5 = 319.5dp against the letter page's 269.5dp.
+        val strip = 42f
+        val dialRow = KeyboardGeometry.dialRowPx(52f)
+        val band = 17.5f
+        val dial = KeyboardGeometry.totalHeightPx(
+            stripReserved = true, rowPx = dialRow, funcPx = 0f,
+            insetPx = band, stripPx = strip, contentRows = 4,
+        )
+        val letters = KeyboardGeometry.totalHeightPx(
+            stripReserved = true, rowPx = 52f, funcPx = 54f,
+            insetPx = band, stripPx = strip, contentRows = 3,
+        )
+        assertEquals(319.5f, dial, 0.01f)
+        assertEquals(269.5f, letters, 0.01f)
+        assertTrue(dial > letters)
+    }
+
+    @Test fun a_dialpad_row_is_taller_than_a_letter_row() {
+        // Three keys across a full-width grid make a dialpad key far wider than
+        // tall at the shared row height; this is the correction.
+        assertTrue(KeyboardGeometry.dialRowPx(52f) > 52f)
+        assertEquals(65f, KeyboardGeometry.dialRowPx(52f), 0.01f)
+        // It scales with whatever row height it is given, so the keyboard-height
+        // setting and metricScale both still apply.
+        assertEquals(2f * KeyboardGeometry.dialRowPx(52f), KeyboardGeometry.dialRowPx(104f), 0.01f)
+    }
+
+    @Test fun the_bottom_band_is_independent_of_metric_scale() {
+        // Scaling the nav-glyph band would re-open the 2026-08-13 overlap bug,
+        // so bottomBandPx must take no scale argument at all.
+        assertEquals(108f, KeyboardGeometry.bottomBandPx(54f, true, 54f, 54f), 0f)
+    }
 }

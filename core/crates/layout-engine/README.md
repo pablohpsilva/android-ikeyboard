@@ -26,12 +26,20 @@ Implements and offers no `contracts` port traits. It depends only on `featherkey
 - **Built-in pages are deterministic fixtures**, not production layouts: single
   edge-to-edge rows of 100×120 px keys from the origin (`qwerty_tracer_row`, `numeric`,
   `symbols`). Real per-locale layouts are data-driven and deferred to v1.x.
+- **`decimal_separator_for` takes a raw BCP-47 tag** and resolves it through this
+  crate's own `primary_subtag`, exactly as `script_of` and `default_latin_for` do,
+  so "pt-BR" and "pt" agree without a second copy of the tag-splitting rule.
+  (`featherkey-core::packs::primary_tag` does *not* normalize — it returns the
+  first pack's tag verbatim — so relying on it to do so would have been wrong.)
+  Which characters a page carries is this crate's existing question (`numeric`,
+  `symbols`, `alpha_for`); the separator is that question with a locale argument,
+  not a new responsibility.
 
 ## Serves (BRs)
 
-BR-47, BR-51, BR-53.
+BR-47, BR-51, BR-53, BR-74.
 
 ## Tests
 
-Inline `#[cfg(test)]` modules in `lib.rs`, `direction.rs`, `kind.rs`, and `standard.rs`.
-No `tests/` directory and no proptests.
+Inline `#[cfg(test)]` modules in `lib.rs`, `direction.rs`, `kind.rs`, `separator.rs`,
+and `standard.rs`. No `tests/` directory and no proptests.

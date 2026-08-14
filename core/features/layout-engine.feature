@@ -48,3 +48,30 @@ Feature: Non-alphabetic pages and RTL-ready layouts
     Given the active language is French
     When the user leaves the layout on Auto
     Then the alpha page presents AZERTY (French's national default)
+
+  @BR-74
+  Scenario: A comma-decimal language gets a comma on the separator key
+    Given the user's primary language is "pt"
+    When the dialpad's separator key is chosen
+    Then the key shows ","
+    And its long-press offers "."
+
+  @BR-74
+  Scenario: A period-decimal language gets a period on the separator key
+    Given the user's primary language is "en"
+    When the dialpad's separator key is chosen
+    Then the key shows "."
+    And its long-press offers ","
+
+  @BR-74
+  Scenario: A regional tag resolves by its primary subtag
+    Given the user's primary language is "pt-BR"
+    When the dialpad's separator key is chosen
+    Then the key shows ","
+
+  @BR-74
+  Scenario: An unknown language falls back to the period form
+    Given the user's primary language is "xx"
+    When the dialpad's separator key is chosen
+    Then the key shows "."
+    And its long-press offers ","

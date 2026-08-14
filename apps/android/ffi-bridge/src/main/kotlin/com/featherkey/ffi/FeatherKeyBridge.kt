@@ -163,6 +163,11 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     fun layoutKeys(): List<LayoutKeyDto> =
         core.layoutKeys().map { LayoutKeyDto(it.label, it.x, it.y, it.width, it.height) }
 
+    /** The dialpad's separator key for the primary active language (BR-74):
+     *  the character the key shows, and the one behind its long-press. */
+    fun decimalSeparator(): Pair<String, String> =
+        core.decimalSeparator().let { it.label to it.alternate }
+
     /** Switch layout page; fetch [layoutKeys] again afterwards. */
     fun setPage(page: LayoutPage) = when (page) {
         LayoutPage.ALPHA -> core.useAlphaLayout()

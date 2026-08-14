@@ -19,6 +19,15 @@ impl KeyboardCore {
             .collect()
     }
 
+    /// The dialpad's separator key for the active primary language (BR-74).
+    pub fn decimal_separator(&self) -> FfiSeparatorKey {
+        let (label, alternate) = self.lock().decimal_separator();
+        FfiSeparatorKey {
+            label: label.to_string(),
+            alternate: alternate.to_string(),
+        }
+    }
+
     /// Switch to the QWERTY letter page (the default).
     pub fn use_alpha_layout(&self) {
         self.lock().use_alpha_layout();

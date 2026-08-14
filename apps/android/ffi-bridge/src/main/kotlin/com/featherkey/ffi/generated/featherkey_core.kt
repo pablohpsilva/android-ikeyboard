@@ -832,6 +832,8 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -880,6 +882,8 @@ internal interface UniffiLib : Library {
     ): Int
     fun uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_right(`ptr`: Pointer,`text`: RustBuffer.ByValue,`idx`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
+    fun uniffi_featherkey_core_fn_method_keyboardcore_decimal_separator(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode(`ptr`: Pointer,`x`: Float,`y`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_decode_gesture(`ptr`: Pointer,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1092,6 +1096,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_right(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_decimal_separator(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_decode_gesture(
@@ -1214,6 +1220,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_right() != 22035.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_decimal_separator() != 39131.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_decode() != 22687.toShort()) {
@@ -1771,6 +1780,11 @@ public interface KeyboardCoreInterface {
     fun `cursorWordRight`(`text`: kotlin.String, `idx`: kotlin.Int): kotlin.Int
     
     /**
+     * The dialpad's separator key for the active primary language (BR-74).
+     */
+    fun `decimalSeparator`(): FfiSeparatorKey
+    
+    /**
      * Decode a touch at surface-local pixel `(x, y)`.
      */
     fun `decode`(`x`: kotlin.Float, `y`: kotlin.Float): FfiDecode
@@ -2242,6 +2256,21 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_cursor_word_right(
         it, FfiConverterString.lower(`text`),FfiConverterInt.lower(`idx`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The dialpad's separator key for the active primary language (BR-74).
+     */override fun `decimalSeparator`(): FfiSeparatorKey {
+            return FfiConverterTypeFfiSeparatorKey.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_decimal_separator(
+        it, _status)
 }
     }
     )
@@ -3554,6 +3583,46 @@ public object FfiConverterTypeFfiSelection: FfiConverterRustBuffer<FfiSelection>
     override fun write(value: FfiSelection, buf: ByteBuffer) {
             FfiConverterInt.write(value.`start`, buf)
             FfiConverterInt.write(value.`end`, buf)
+    }
+}
+
+
+
+/**
+ * The dialpad's separator key: the character it shows, and the one behind its
+ * long-press (BR-74).
+ *
+ * A record rather than a two-character string — a caller cannot index the wrong
+ * half of a record, and UniFFI generates a named type for it on both Kotlin and
+ * Swift.
+ */
+data class FfiSeparatorKey (
+    var `label`: kotlin.String, 
+    var `alternate`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSeparatorKey: FfiConverterRustBuffer<FfiSeparatorKey> {
+    override fun read(buf: ByteBuffer): FfiSeparatorKey {
+        return FfiSeparatorKey(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSeparatorKey) = (
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`alternate`)
+    )
+
+    override fun write(value: FfiSeparatorKey, buf: ByteBuffer) {
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`alternate`, buf)
     }
 }
 

@@ -51,6 +51,21 @@ internal val KeyboardView.bottomBand: Float get() = KeyboardGeometry.bottomBandP
 )
 
 /**
+ * The board's vertical band scale for this device — see
+ * [KeyboardGeometry.metricScale] for the rule and why it uses the shortest side.
+ *
+ * `resources.configuration` is a plain in-process field read, NOT a
+ * ContentResolver call. That distinction matters here: the superficially
+ * identical-looking `Settings.Secure` lookup deadlocks against system_server on
+ * the synchronous IME path (`CLAUDE.md` §3.1, and the note at the top of
+ * `KeyboardView.onMeasure`), and this must not be mistaken for the same thing
+ * and "fixed" by deferring it off the layout pass.
+ */
+internal fun KeyboardView.computeMetricScale(): Float = KeyboardGeometry.metricScale(
+    minOf(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp).toFloat(),
+)
+
+/**
  * Take the navigation-bar inset from the root window.
  *
  * The apply-insets listener only fires when the window dispatches insets, which
