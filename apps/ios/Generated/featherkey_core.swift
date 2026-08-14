@@ -577,6 +577,63 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func correct(text: String, preceding: String, prefix: String) throws  -> FfiCorrection
     
     /**
+     * A hard context boundary (a new input field): drop all retained state so no
+     * correction judgment leaks across fields.
+     */
+    func correctionClear() 
+    
+    /**
+     * Bound the withheld note's reach window without emitting a signal.
+     */
+    func correctionExpireWithheld() 
+    
+    /**
+     * Record that the gate withheld a correction to `word`, arming the reach
+     * lookback.
+     */
+    func correctionNoteWithheld(word: String) 
+    
+    /**
+     * Record that the field autocorrected `from` → `to`, arming the one-slot
+     * revert lookback.
+     */
+    func correctionOnAutocorrect(from: String, to: String) 
+    
+    /**
+     * A backspace that undoes the last edit; a revert signal iff it immediately
+     * follows an autocorrect.
+     */
+    func correctionOnBackspaceUndo()  -> FfiCorrectionSignal?
+    
+    /**
+     * The user deleted a committed word and retyped; `old` is the rejected form.
+     */
+    func correctionOnDeleteRetype(old: String)  -> FfiCorrectionSignal
+    
+    /**
+     * The user manually committed/picked `word`; [`FfiAutocorrectOutcome::Reached`]
+     * iff it matches the withheld correction.
+     */
+    func correctionOnManualWord(word: String)  -> FfiAutocorrectOutcome?
+    
+    /**
+     * The user picked suggestion `picked` at `index` for `prefix`. A signal only
+     * for a non-top pick.
+     *
+     * `index` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call. A negative index reads
+     * as "not a lower-ranked pick" rather than wrapping.
+     */
+    func correctionOnSuggestionPicked(prefix: String, index: Int32, picked: String)  -> FfiCorrectionSignal?
+    
+    /**
+     * Clear the revert lookback after an intervening edit. Returns
+     * [`FfiAutocorrectOutcome::Kept`] when a correction survived, `None` when
+     * there was nothing pending. Idempotent.
+     */
+    func correctionReset()  -> FfiAutocorrectOutcome?
+    
+    /**
      * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
      */
     func cursorLeft(text: String, idx: Int32) throws  -> Int32
@@ -597,6 +654,11 @@ public protocol KeyboardCoreProtocol : AnyObject {
     func cursorWordRight(text: String, idx: Int32) throws  -> Int32
     
     /**
+     * The dialpad's separator key for the active primary language (BR-74).
+     */
+    func decimalSeparator()  -> FfiSeparatorKey
+    
+    /**
      * Decode a touch at surface-local pixel `(x, y)`.
      */
     func decode(x: Float, y: Float) throws  -> FfiDecode
@@ -615,6 +677,16 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * are disabled.
      */
     func diagnosticsSnapshot()  -> [FfiDiagnosticEvent]
+    
+    /**
+     * The dialpad's rows for the primary active language (BR-74), row-major.
+     *
+     * Nested rather than flattened: the last row has two keys, not three, so a
+     * flat list would only reassemble correctly by relying on the grid being
+     * three columns wide — an invariant the wire format has no business
+     * carrying. The shell adds backspace as the last row's third cell.
+     */
+    func dialpadKeys()  -> [[FfiDialKey]]
     
     /**
      * The `". "` replacement for the double-space shortcut, or `None`.
@@ -780,6 +852,26 @@ public protocol KeyboardCoreProtocol : AnyObject {
      * a Cyrillic/Greek primary keeps its native block.
      */
     func setLatinLayout(layout: FfiLatinLayout) 
+    
+    /**
+     * The mode after auto-capitalization re-evaluates the caret. Inert under
+     * caps lock: a mid-sentence "wants lowercase" must not cancel a lock the
+     * user deliberately set.
+     */
+    func shiftAfterAutoCaps(current: FfiShiftMode, wantsCaps: Bool)  -> FfiShiftMode
+    
+    /**
+     * The mode after a letter is committed: a one-shot is spent, a lock holds.
+     */
+    func shiftAfterLetter(current: FfiShiftMode)  -> FfiShiftMode
+    
+    /**
+     * The mode after a shift tap that landed `gap_ms` after the previous shift
+     * tap. Pass `i64::MAX` when no shift tap immediately preceded this one — a
+     * tap on any other key breaks the double-tap window, so "shift, type,
+     * shift" never locks by accident.
+     */
+    func shiftOnTap(current: FfiShiftMode, gapMs: Int64)  -> FfiShiftMode
     
     /**
      * `typed` curled to its typographic form, or returned unchanged.
@@ -968,6 +1060,112 @@ open func correct(text: String, preceding: String, prefix: String)throws  -> Ffi
 }
     
     /**
+     * A hard context boundary (a new input field): drop all retained state so no
+     * correction judgment leaks across fields.
+     */
+open func correctionClear() {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_clear(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
+    /**
+     * Bound the withheld note's reach window without emitting a signal.
+     */
+open func correctionExpireWithheld() {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_expire_withheld(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
+    /**
+     * Record that the gate withheld a correction to `word`, arming the reach
+     * lookback.
+     */
+open func correctionNoteWithheld(word: String) {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_note_withheld(self.uniffiClonePointer(),
+        FfiConverterString.lower(word),$0
+    )
+}
+}
+    
+    /**
+     * Record that the field autocorrected `from` → `to`, arming the one-slot
+     * revert lookback.
+     */
+open func correctionOnAutocorrect(from: String, to: String) {try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_on_autocorrect(self.uniffiClonePointer(),
+        FfiConverterString.lower(from),
+        FfiConverterString.lower(to),$0
+    )
+}
+}
+    
+    /**
+     * A backspace that undoes the last edit; a revert signal iff it immediately
+     * follows an autocorrect.
+     */
+open func correctionOnBackspaceUndo() -> FfiCorrectionSignal? {
+    return try!  FfiConverterOptionTypeFfiCorrectionSignal.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_on_backspace_undo(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * The user deleted a committed word and retyped; `old` is the rejected form.
+     */
+open func correctionOnDeleteRetype(old: String) -> FfiCorrectionSignal {
+    return try!  FfiConverterTypeFfiCorrectionSignal.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_on_delete_retype(self.uniffiClonePointer(),
+        FfiConverterString.lower(old),$0
+    )
+})
+}
+    
+    /**
+     * The user manually committed/picked `word`; [`FfiAutocorrectOutcome::Reached`]
+     * iff it matches the withheld correction.
+     */
+open func correctionOnManualWord(word: String) -> FfiAutocorrectOutcome? {
+    return try!  FfiConverterOptionTypeFfiAutocorrectOutcome.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_on_manual_word(self.uniffiClonePointer(),
+        FfiConverterString.lower(word),$0
+    )
+})
+}
+    
+    /**
+     * The user picked suggestion `picked` at `index` for `prefix`. A signal only
+     * for a non-top pick.
+     *
+     * `index` is `i32` rather than `u32` deliberately: unsigned integers become
+     * Kotlin inline value classes that Java cannot call. A negative index reads
+     * as "not a lower-ranked pick" rather than wrapping.
+     */
+open func correctionOnSuggestionPicked(prefix: String, index: Int32, picked: String) -> FfiCorrectionSignal? {
+    return try!  FfiConverterOptionTypeFfiCorrectionSignal.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_on_suggestion_picked(self.uniffiClonePointer(),
+        FfiConverterString.lower(prefix),
+        FfiConverterInt32.lower(index),
+        FfiConverterString.lower(picked),$0
+    )
+})
+}
+    
+    /**
+     * Clear the revert lookback after an intervening edit. Returns
+     * [`FfiAutocorrectOutcome::Kept`] when a correction survived, `None` when
+     * there was nothing pending. Idempotent.
+     */
+open func correctionReset() -> FfiAutocorrectOutcome? {
+    return try!  FfiConverterOptionTypeFfiAutocorrectOutcome.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_correction_reset(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
      * One grapheme cluster left of `idx`, in UTF-16 code-unit offsets.
      */
 open func cursorLeft(text: String, idx: Int32)throws  -> Int32 {
@@ -1016,6 +1214,16 @@ open func cursorWordRight(text: String, idx: Int32)throws  -> Int32 {
 }
     
     /**
+     * The dialpad's separator key for the active primary language (BR-74).
+     */
+open func decimalSeparator() -> FfiSeparatorKey {
+    return try!  FfiConverterTypeFfiSeparatorKey.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_decimal_separator(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
      * Decode a touch at surface-local pixel `(x, y)`.
      */
 open func decode(x: Float, y: Float)throws  -> FfiDecode {
@@ -1049,6 +1257,21 @@ open func decodeGesture(points: [FfiPoint]) -> [FfiSuggestion] {
 open func diagnosticsSnapshot() -> [FfiDiagnosticEvent] {
     return try!  FfiConverterSequenceTypeFfiDiagnosticEvent.lift(try! rustCall() {
     uniffi_featherkey_core_fn_method_keyboardcore_diagnostics_snapshot(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * The dialpad's rows for the primary active language (BR-74), row-major.
+     *
+     * Nested rather than flattened: the last row has two keys, not three, so a
+     * flat list would only reassemble correctly by relying on the grid being
+     * three columns wide — an invariant the wire format has no business
+     * carrying. The shell adds backspace as the last row's third cell.
+     */
+open func dialpadKeys() -> [[FfiDialKey]] {
+    return try!  FfiConverterSequenceSequenceTypeFfiDialKey.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_dialpad_keys(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -1371,6 +1594,46 @@ open func setLatinLayout(layout: FfiLatinLayout) {try! rustCall() {
         FfiConverterTypeFfiLatinLayout.lower(layout),$0
     )
 }
+}
+    
+    /**
+     * The mode after auto-capitalization re-evaluates the caret. Inert under
+     * caps lock: a mid-sentence "wants lowercase" must not cancel a lock the
+     * user deliberately set.
+     */
+open func shiftAfterAutoCaps(current: FfiShiftMode, wantsCaps: Bool) -> FfiShiftMode {
+    return try!  FfiConverterTypeFfiShiftMode.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_shift_after_auto_caps(self.uniffiClonePointer(),
+        FfiConverterTypeFfiShiftMode.lower(current),
+        FfiConverterBool.lower(wantsCaps),$0
+    )
+})
+}
+    
+    /**
+     * The mode after a letter is committed: a one-shot is spent, a lock holds.
+     */
+open func shiftAfterLetter(current: FfiShiftMode) -> FfiShiftMode {
+    return try!  FfiConverterTypeFfiShiftMode.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_shift_after_letter(self.uniffiClonePointer(),
+        FfiConverterTypeFfiShiftMode.lower(current),$0
+    )
+})
+}
+    
+    /**
+     * The mode after a shift tap that landed `gap_ms` after the previous shift
+     * tap. Pass `i64::MAX` when no shift tap immediately preceded this one — a
+     * tap on any other key breaks the double-tap window, so "shift, type,
+     * shift" never locks by accident.
+     */
+open func shiftOnTap(current: FfiShiftMode, gapMs: Int64) -> FfiShiftMode {
+    return try!  FfiConverterTypeFfiShiftMode.lift(try! rustCall() {
+    uniffi_featherkey_core_fn_method_keyboardcore_shift_on_tap(self.uniffiClonePointer(),
+        FfiConverterTypeFfiShiftMode.lower(current),
+        FfiConverterInt64.lower(gapMs),$0
+    )
+})
 }
     
     /**
@@ -1978,6 +2241,104 @@ public func FfiConverterTypeFfiDiagnosticEvent_lower(_ value: FfiDiagnosticEvent
 
 
 /**
+ * One dialpad key for the shell to render (BR-74) — the FFI twin of
+ * [`featherkey_layout_engine::DialKey`].
+ */
+public struct FfiDialKey {
+    /**
+     * The character this key types.
+     */
+    public var label: String
+    /**
+     * Its E.161 telephone letters, or the "+" hint under zero. Empty if none.
+     */
+    public var sub: String
+    /**
+     * Its long-press alternate. Empty when the key has none — which is why the
+     * digits still commit on contact rather than on release.
+     */
+    public var alt: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The character this key types.
+         */label: String, 
+        /**
+         * Its E.161 telephone letters, or the "+" hint under zero. Empty if none.
+         */sub: String, 
+        /**
+         * Its long-press alternate. Empty when the key has none — which is why the
+         * digits still commit on contact rather than on release.
+         */alt: String) {
+        self.label = label
+        self.sub = sub
+        self.alt = alt
+    }
+}
+
+
+
+extension FfiDialKey: Equatable, Hashable {
+    public static func ==(lhs: FfiDialKey, rhs: FfiDialKey) -> Bool {
+        if lhs.label != rhs.label {
+            return false
+        }
+        if lhs.sub != rhs.sub {
+            return false
+        }
+        if lhs.alt != rhs.alt {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(label)
+        hasher.combine(sub)
+        hasher.combine(alt)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiDialKey: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiDialKey {
+        return
+            try FfiDialKey(
+                label: FfiConverterString.read(from: &buf), 
+                sub: FfiConverterString.read(from: &buf), 
+                alt: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiDialKey, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.sub, into: &buf)
+        FfiConverterString.write(value.alt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiDialKey_lift(_ buf: RustBuffer) throws -> FfiDialKey {
+    return try FfiConverterTypeFfiDialKey.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiDialKey_lower(_ value: FfiDialKey) -> RustBuffer {
+    return FfiConverterTypeFfiDialKey.lower(value)
+}
+
+
+/**
  * One category on the emoji page: a tab glyph plus its emoji, in display
  * order. Mirrors [`featherkey_emoji::EmojiCategory`].
  */
@@ -2441,6 +2802,80 @@ public func FfiConverterTypeFfiSelection_lower(_ value: FfiSelection) -> RustBuf
 
 
 /**
+ * The dialpad's separator key: the character it shows, and the one behind its
+ * long-press (BR-74).
+ *
+ * A record rather than a two-character string — a caller cannot index the wrong
+ * half of a record, and UniFFI generates a named type for it on both Kotlin and
+ * Swift.
+ */
+public struct FfiSeparatorKey {
+    public var label: String
+    public var alternate: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(label: String, alternate: String) {
+        self.label = label
+        self.alternate = alternate
+    }
+}
+
+
+
+extension FfiSeparatorKey: Equatable, Hashable {
+    public static func ==(lhs: FfiSeparatorKey, rhs: FfiSeparatorKey) -> Bool {
+        if lhs.label != rhs.label {
+            return false
+        }
+        if lhs.alternate != rhs.alternate {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(label)
+        hasher.combine(alternate)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiSeparatorKey: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiSeparatorKey {
+        return
+            try FfiSeparatorKey(
+                label: FfiConverterString.read(from: &buf), 
+                alternate: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiSeparatorKey, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.alternate, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiSeparatorKey_lift(_ buf: RustBuffer) throws -> FfiSeparatorKey {
+    return try FfiConverterTypeFfiSeparatorKey.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiSeparatorKey_lower(_ value: FfiSeparatorKey) -> RustBuffer {
+    return FfiConverterTypeFfiSeparatorKey.lower(value)
+}
+
+
+/**
  * A ranked completion.
  *
  * `score` is `i32` rather than `u32` deliberately (spec §0.1 portable
@@ -2753,7 +3188,17 @@ public func FfiConverterTypeFfiWordFreq_lower(_ value: FfiWordFreq) -> RustBuffe
 public struct LanguagePack {
     public var tag: String
     /**
-     * Words in non-decreasing (sorted) order — see `Dictionary` contract.
+     * Words in **frequency order, most frequent first** — NOT alphabetical.
+     *
+     * `build_packs` records each word's rank from its position here and sorts
+     * a *copy* for the fst, so this list does not need to be sorted and must
+     * not be: a caller who helpfully sorts alphabetically before handing it
+     * over silently replaces the frequency ranking with an alphabetical one,
+     * and every suggestion is then ordered by spelling.
+     *
+     * (This comment previously said "non-decreasing (sorted) order", which
+     * described the internal fst requirement rather than this field's
+     * contract — it invited exactly the mistake above.)
      */
     public var words: [String]
     /**
@@ -2765,7 +3210,17 @@ public struct LanguagePack {
     // declare one manually.
     public init(tag: String, 
         /**
-         * Words in non-decreasing (sorted) order — see `Dictionary` contract.
+         * Words in **frequency order, most frequent first** — NOT alphabetical.
+         *
+         * `build_packs` records each word's rank from its position here and sorts
+         * a *copy* for the fst, so this list does not need to be sorted and must
+         * not be: a caller who helpfully sorts alphabetically before handing it
+         * over silently replaces the frequency ranking with an alphabetical one,
+         * and every suggestion is then ordered by spelling.
+         *
+         * (This comment previously said "non-decreasing (sorted) order", which
+         * described the internal fst requirement rather than this field's
+         * contract — it invited exactly the mistake above.)
          */words: [String], 
         /**
          * Canonical-cased proper nouns for this language (BR-69). Unordered.
@@ -2916,6 +3371,105 @@ public func FfiConverterTypeFfiAutocorrectOutcome_lower(_ value: FfiAutocorrectO
 
 
 extension FfiAutocorrectOutcome: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A learning signal derived from how the user reacted to a correction — the FFI
+ * twin of [`featherkey_correction_events::CorrectionSignal`].
+ *
+ * A payload enum rather than three separate nullable returns: each variant
+ * carries exactly the strings its consumer needs, so the shell pattern-matches
+ * instead of checking which of several out-parameters happens to be non-null.
+ */
+
+public enum FfiCorrectionSignal {
+    
+    /**
+     * The user immediately undid an autocorrect; `word` is what they had typed.
+     */
+    case revertAfterAutocorrect(word: String
+    )
+    /**
+     * The user picked a suggestion that was not the top-ranked one for `prefix`.
+     */
+    case lowerRankedPick(prefix: String, picked: String
+    )
+    /**
+     * The user deleted a just-committed word and retyped; `word` is the form
+     * they rejected.
+     */
+    case deleteRetype(word: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiCorrectionSignal: FfiConverterRustBuffer {
+    typealias SwiftType = FfiCorrectionSignal
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiCorrectionSignal {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .revertAfterAutocorrect(word: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .lowerRankedPick(prefix: try FfiConverterString.read(from: &buf), picked: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .deleteRetype(word: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiCorrectionSignal, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .revertAfterAutocorrect(word):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(word, into: &buf)
+            
+        
+        case let .lowerRankedPick(prefix,picked):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(prefix, into: &buf)
+            FfiConverterString.write(picked, into: &buf)
+            
+        
+        case let .deleteRetype(word):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(word, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiCorrectionSignal_lift(_ buf: RustBuffer) throws -> FfiCorrectionSignal {
+    return try FfiConverterTypeFfiCorrectionSignal.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiCorrectionSignal_lower(_ value: FfiCorrectionSignal) -> RustBuffer {
+    return FfiConverterTypeFfiCorrectionSignal.lower(value)
+}
+
+
+
+extension FfiCorrectionSignal: Equatable, Hashable {}
 
 
 
@@ -3113,6 +3667,94 @@ extension FfiLatinLayout: Equatable, Hashable {}
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * What the shift key is currently asking for — the FFI twin of
+ * [`featherkey_smart_typing::ShiftMode`].
+ *
+ * The shell stores this (it already does, to draw the key) and passes it back
+ * in; the core holds no shift state of its own, so there is nothing to keep in
+ * sync across the boundary.
+ */
+
+public enum FfiShiftMode {
+    
+    /**
+     * Letters commit as typed.
+     */
+    case off
+    /**
+     * The next letter is upper-cased, then shift clears.
+     */
+    case oneShot
+    /**
+     * Every letter is upper-cased until shift is tapped again.
+     */
+    case locked
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiShiftMode: FfiConverterRustBuffer {
+    typealias SwiftType = FfiShiftMode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiShiftMode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .off
+        
+        case 2: return .oneShot
+        
+        case 3: return .locked
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiShiftMode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .off:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .oneShot:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .locked:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiShiftMode_lift(_ buf: RustBuffer) throws -> FfiShiftMode {
+    return try FfiConverterTypeFfiShiftMode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiShiftMode_lower(_ value: FfiShiftMode) -> RustBuffer {
+    return FfiConverterTypeFfiShiftMode.lower(value)
+}
+
+
+
+extension FfiShiftMode: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * Where a shell-gathered candidate came from — mirrors [`featherkey_contracts::Source`].
  */
 
@@ -3204,6 +3846,54 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeFfiAutocorrectOutcome: FfiConverterRustBuffer {
+    typealias SwiftType = FfiAutocorrectOutcome?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeFfiAutocorrectOutcome.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeFfiAutocorrectOutcome.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeFfiCorrectionSignal: FfiConverterRustBuffer {
+    typealias SwiftType = FfiCorrectionSignal?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeFfiCorrectionSignal.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeFfiCorrectionSignal.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -3271,6 +3961,31 @@ fileprivate struct FfiConverterSequenceTypeFfiDiagnosticEvent: FfiConverterRustB
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeFfiDiagnosticEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiDialKey: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiDialKey]
+
+    public static func write(_ value: [FfiDialKey], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiDialKey.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiDialKey] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiDialKey]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiDialKey.read(from: &buf))
         }
         return seq
     }
@@ -3526,6 +4241,31 @@ fileprivate struct FfiConverterSequenceTypeLanguagePack: FfiConverterRustBuffer 
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceSequenceTypeFfiDialKey: FfiConverterRustBuffer {
+    typealias SwiftType = [[FfiDialKey]]
+
+    public static func write(_ value: [[FfiDialKey]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceTypeFfiDialKey.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[FfiDialKey]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[FfiDialKey]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceTypeFfiDialKey.read(from: &buf))
+        }
+        return seq
+    }
+}
+
 private enum InitializationResult {
     case ok
     case contractVersionMismatch
@@ -3562,6 +4302,33 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_correct() != 24881) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_clear() != 18841) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_expire_withheld() != 50981) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_note_withheld() != 22990) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_autocorrect() != 12810) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_backspace_undo() != 49158) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_delete_retype() != 26074) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_manual_word() != 46851) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_on_suggestion_picked() != 62271) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_correction_reset() != 12925) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_cursor_left() != 5553) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3574,6 +4341,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_featherkey_core_checksum_method_keyboardcore_cursor_word_right() != 22035) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_decimal_separator() != 39131) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_decode() != 22687) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3581,6 +4351,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_diagnostics_snapshot() != 25335) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_dialpad_keys() != 25540) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_double_space_period() != 7984) {
@@ -3659,6 +4432,15 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_set_latin_layout() != 22975) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_auto_caps() != 48858) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_shift_after_letter() != 56802) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_featherkey_core_checksum_method_keyboardcore_shift_on_tap() != 60985) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote() != 44888) {
