@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use featherkey_fold::fold_char;
 
 mod score;
-pub use score::{decode, Point};
+pub use score::{decode, standing_discount, Point};
 
 /// The keys a swipe of `word` passes through: every character folded to its base
 /// key (é→e, ç→c, case dropped) and any character with no key on the layout — an

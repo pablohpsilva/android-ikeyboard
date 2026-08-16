@@ -51,13 +51,13 @@ impl FeatherKeyCore {
             return Vec::new();
         }
         let centers = self.gesture_centers();
-        let learned: HashMap<String, u32> = self.learned_frequencies().into_iter().collect();
+        let bias: HashMap<String, f32> = self.swipe_bias().into_iter().collect();
         decode(
             points,
             &centers,
             &self.gesture_index,
             |w| self.gesture_rank.get(w).copied().unwrap_or(u32::MAX),
-            &learned,
+            &bias,
             GESTURE_LIMIT,
         )
     }

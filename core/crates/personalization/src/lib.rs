@@ -221,6 +221,24 @@ impl Personalization {
         self.disputes.get(word).map_or(0, |d| d.rejected)
     }
 
+    /// Every word this model holds *any* opinion about — typed, disputed, or
+    /// explicitly added. Deduplicated and ordered (`BTreeSet`), so a derived
+    /// iteration is deterministic.
+    ///
+    /// The three sources must be unioned rather than read from `frequencies`
+    /// alone: `kept`/`rejected` live in their own blob (BR-77), so a word can
+    /// carry a dispute with no frequency, and a whitelisted word may never have
+    /// been typed. Enumerating only the frequency map would silently miss both.
+    #[must_use]
+    pub fn opinionated_words(&self) -> BTreeSet<&str> {
+        self.frequencies
+            .keys()
+            .chain(self.disputes.keys())
+            .chain(self.whitelist.iter())
+            .map(String::as_str)
+            .collect()
+    }
+
     /// Everything the user's own behaviour says about `word`, gathered into the
     /// shape the standing policy consumes.
     ///

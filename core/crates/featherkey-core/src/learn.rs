@@ -21,7 +21,9 @@ use featherkey_kernel::KeyId;
 use featherkey_neural_lm::NextWordLm;
 use featherkey_neural_ranker::{NeuralRanker, RankFeatures};
 use featherkey_neural_tap::{TapWarp, WARP_LR};
+use featherkey_gesture::standing_discount;
 use featherkey_personalization::Personalization;
+use featherkey_word_standing::standing;
 use featherkey_touch_model::TouchModel;
 
 use crate::correct::{AutocorrectOutcome, KEPT_TARGET, REACHED_TARGET, REVERT_TARGET};
@@ -182,8 +184,35 @@ impl FeatherKeyCore {
         self.personalization.import(frequencies);
     }
 
-    /// Every learned word paired with its observed frequency, for the shell's
-    /// swipe/gesture decoder (which ranks gesture paths by learned usage).
+    /// The swipe decoder's bias: every word the user has an opinion about,
+    /// paired with the discount that opinion has earned it (BR-78).
+    ///
+    /// An **override map, not a discount table** — a word appears only when
+    /// [`standing_discount`] has a verdict, and the decoder falls back to the
+    /// bundled-frequency curve for everything absent. A word graded `Unknown`
+    /// (possible: rejected but never typed) is therefore omitted rather than
+    /// handed a discount that would outrank the curve.
+    ///
+    /// This is what `learned_frequencies` used to do for the gesture path, and
+    /// does it correctly: presence in the frequency map cannot express *degree*,
+    /// so two learned words tied exactly and the user could never break the tie.
+    #[must_use]
+    pub fn swipe_bias(&self) -> Vec<(String, f32)> {
+        self.personalization
+            .opinionated_words()
+            .into_iter()
+            .filter_map(|word| {
+                let evidence = self.personalization.evidence(word);
+                standing_discount(standing(&evidence)).map(|d| (word.to_owned(), d))
+            })
+            .collect()
+    }
+
+    /// Every learned word paired with its observed frequency.
+    ///
+    /// No longer the swipe decoder's input — see [`Self::swipe_bias`] — but kept
+    /// as the FFI-observable read-back of what learning has actually recorded,
+    /// which is how the BR-22 consent and BR-26 sensitivity gates are asserted.
     #[must_use]
     pub fn learned_frequencies(&self) -> Vec<(String, u32)> {
         self.personalization

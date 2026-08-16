@@ -30,3 +30,29 @@ Feature: FeatherKey decodes swipe gestures in the shared core
     When the core returns more than one candidate for the path
     Then the remaining candidates appear in the suggestion strip
     And picking one replaces the committed word in place
+
+  # A finger cannot trace a repeated letter, so "geet" and "gëtt" fold to the
+  # same key path and their ideal polylines are identical — the location and
+  # shape channels tie exactly and the discount decides alone. Whose evidence
+  # breaks that tie is BR-78.
+
+  @BR-78
+  Scenario: A word the user has earned beats a commoner word of the same shape
+    Given two words whose key paths trace the same polyline
+    And the commoner one carries no evidence from the user
+    And the rarer one has been defended by the user
+    When the gesture is decoded
+    Then the rarer, defended word ranks first
+
+  @BR-78
+  Scenario: A profile with no learned data decodes by bundled frequency alone
+    Given no word carries any evidence from the user
+    When a gesture is decoded
+    Then the ranking is exactly the bundled-frequency ranking
+
+  @BR-78
+  Scenario: The keyboard's own guess does not outrank the word the user chose
+    Given the keyboard has committed the same wrong word from a gesture repeatedly
+    And the user has replaced it every time
+    When the same gesture is decoded again
+    Then the word the user chose ranks first

@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use featherkey_fold::fold_char;
+use featherkey_word_standing::Standing;
 
 use crate::GestureIndex;
 
@@ -19,10 +20,38 @@ pub struct Point {
 // Constants copied verbatim from GestureDecoder.kt.
 const SAMPLES: usize = 24;
 const SHAPE_WEIGHT: f32 = 0.3;
-const LEARNED_BOOST: f32 = 0.55;
 const FREQ_MIN: f32 = 0.70;
 const FREQ_SPAN: f32 = 8000.0;
 const MAX_KEYS: usize = 48;
+
+/// Discounts for words the user has an opinion about (BR-78).
+///
+/// **Guesses, exactly as `EARN` is** — chosen to sit below `FREQ_MIN` so any
+/// evidence outranks any unlearned word, with `Mine` clearly ahead of `Seen`.
+/// The tests pin the *ordering*; none may pin these numbers, or tuning them
+/// becomes an exercise in editing tests. They move on a device observation
+/// showing them wrong, and the observation is recorded with the change.
+const MINE_DISCOUNT: f32 = 0.45;
+const SEEN_DISCOUNT: f32 = 0.62;
+
+/// The multiplicative discount a word of this `standing` has earned (lower =
+/// likelier), or `None` when the user has expressed no opinion and the
+/// bundled-frequency curve should decide.
+///
+/// `None` rather than a default is what lets a caller build an *override map*
+/// instead of a full discount table: a word absent from the map and a word the
+/// user has no opinion about are then the same fact, and cannot drift apart.
+/// Building the full table would need an entry per vocabulary word — around
+/// 240 000 across five languages, rebuilt per gesture — and any word it omitted
+/// would silently lose its frequency ordering.
+#[must_use]
+pub fn standing_discount(standing: Standing) -> Option<f32> {
+    match standing {
+        Standing::Mine => Some(MINE_DISCOUNT),
+        Standing::Seen => Some(SEEN_DISCOUNT),
+        Standing::Unknown => None,
+    }
+}
 
 /// The frequency discount for a word at 0-based `rank` (lower discount = better).
 /// `u32::MAX` marks an unranked word (no discount). Mirrors the Kotlin `when` arm.
@@ -165,14 +194,19 @@ fn geometric_base(
 
 /// Best-matching words for `path`, most likely first (empty if not a gesture).
 /// `path` and `centers` must be in the same coordinate space. `rank_of` returns a
-/// word's 0-based frequency rank (`u32::MAX` = unranked); `learned` maps a word to
-/// its learned frequency (presence alone applies `LEARNED_BOOST`).
+/// word's 0-based frequency rank (`u32::MAX` = unranked).
+///
+/// `bias` is an **override map**, not a discount table: it carries only the words
+/// the user has evidence about (see [`standing_discount`]), and a word absent
+/// from it falls through to the bundled-frequency curve. That fallback is what
+/// keeps a profile with no learned data decoding exactly as bundled frequency
+/// dictates (BR-78, invariant I-3).
 pub fn decode(
     path: &[Point],
     centers: &HashMap<char, Point>,
     index: &GestureIndex,
     rank_of: impl Fn(&str) -> u32,
-    learned: &HashMap<String, u32>,
+    bias: &HashMap<String, f32>,
     limit: usize,
 ) -> Vec<String> {
     if path.len() < 3 || centers.is_empty() {
@@ -210,11 +244,10 @@ pub fn decode(
                 Some(b) => b,
                 None => continue,
             };
-            let discount = if learned.contains_key(&entry.word) {
-                LEARNED_BOOST
-            } else {
-                freq_discount(rank_of(&entry.word))
-            };
+            let discount = bias
+                .get(&entry.word)
+                .copied()
+                .unwrap_or_else(|| freq_discount(rank_of(&entry.word)));
             scored.push((entry.word.clone(), base * discount));
         }
     }
@@ -353,17 +386,92 @@ mod tests {
             decode(&path, &centers, &idx, |_| u32::MAX, &none, 2),
             vec!["ba".to_string(), "be".to_string()]
         );
-        // "be" learned → it wins the tie.
-        let be_learned = HashMap::from([("be".to_string(), 1u32)]);
+        // "be" carries user evidence → it wins the tie.
+        let be_learned = HashMap::from([("be".to_string(), SEEN_DISCOUNT)]);
         assert_eq!(
             decode(&path, &centers, &idx, |_| u32::MAX, &be_learned, 1),
             vec!["be".to_string()]
         );
-        // "ba" learned → it wins instead.
-        let ba_learned = HashMap::from([("ba".to_string(), 1u32)]);
+        // "ba" carries it instead → "ba" wins.
+        let ba_learned = HashMap::from([("ba".to_string(), SEEN_DISCOUNT)]);
         assert_eq!(
             decode(&path, &centers, &idx, |_| u32::MAX, &ba_learned, 1),
             vec!["ba".to_string()]
+        );
+    }
+
+    #[test]
+    fn standing_orders_the_discount_mine_then_seen_then_unlearned() {
+        // The ORDER is the contract. The constants are guesses (design §9.1) and
+        // no test may pin them, or tuning them becomes a test-editing exercise.
+        let mine = standing_discount(Standing::Mine).expect("Mine has an opinion");
+        let seen = standing_discount(Standing::Seen).expect("Seen has an opinion");
+        assert!(mine < seen, "an earned word must beat a merely-seen one");
+        assert!(
+            seen < freq_discount(0),
+            "any evidence must beat even the commonest word the user has never used"
+        );
+        assert_eq!(
+            standing_discount(Standing::Unknown),
+            None,
+            "no opinion must be absence, so the frequency curve decides"
+        );
+    }
+
+    #[test]
+    fn an_empty_bias_map_reproduces_the_bundled_frequency_ranking() {
+        // I-3: a profile with no learned data must decode exactly as before this
+        // change. The failure this guards against is an override map whose
+        // absent entries collapse to one flat discount, which would destroy the
+        // frequency ordering for every word the user has never touched.
+        let centers = symmetric();
+        let idx = GestureIndex::build(&["ba", "be"]);
+        let path = straight_down();
+        let rank = |w: &str| if w == "be" { 0 } else { 500 };
+        assert_eq!(
+            decode(&path, &centers, &idx, rank, &HashMap::new(), 2),
+            vec!["be".to_string(), "ba".to_string()],
+            "commoner word first, exactly as bundled frequency dictates"
+        );
+    }
+
+    #[test]
+    fn a_defended_word_beats_a_commoner_one_of_the_same_shape() {
+        // The reported bug, reduced: "ba" is far commoner, the paths tie, and the
+        // user has earned "be". Their evidence must decide.
+        let centers = symmetric();
+        let idx = GestureIndex::build(&["ba", "be"]);
+        let path = straight_down();
+        let rank = |w: &str| if w == "ba" { 0 } else { 500 };
+        assert_eq!(
+            decode(&path, &centers, &idx, rank, &HashMap::new(), 1),
+            vec!["ba".to_string()],
+            "without evidence the commoner word wins"
+        );
+        let bias = HashMap::from([(
+            "be".to_string(),
+            standing_discount(Standing::Mine).unwrap_or(0.0),
+        )]);
+        assert_eq!(
+            decode(&path, &centers, &idx, rank, &bias, 1),
+            vec!["be".to_string()],
+            "one defence outweighs a 500-rank frequency gap"
+        );
+    }
+
+    #[test]
+    fn merely_seen_loses_to_earned_but_still_beats_the_unlearned() {
+        let centers = symmetric();
+        let idx = GestureIndex::build(&["ba", "be"]);
+        let path = straight_down();
+        let rank = |_: &str| 0u32; // both maximally common: only standing differs
+        let bias = HashMap::from([
+            ("ba".to_string(), standing_discount(Standing::Seen).unwrap_or(0.0)),
+            ("be".to_string(), standing_discount(Standing::Mine).unwrap_or(0.0)),
+        ]);
+        assert_eq!(
+            decode(&path, &centers, &idx, rank, &bias, 2),
+            vec!["be".to_string(), "ba".to_string()]
         );
     }
 

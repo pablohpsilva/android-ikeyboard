@@ -12,6 +12,7 @@ layer = "domain"
 
 [dependencies]
 featherkey-fold = { path = "../fold" }
+featherkey-word-standing = { path = "../word-standing" }
 
 [lints]
 workspace = true

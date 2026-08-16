@@ -436,6 +436,7 @@ dependencies = [
  "featherkey-smart-typing",
  "featherkey-tap-sequence",
  "featherkey-touch-model",
+ "featherkey-word-standing",
  "proptest",
  "tempfile",
  "thiserror 2.0.19",
@@ -507,6 +508,7 @@ name = "featherkey-gesture"
 version = "0.0.0"
 dependencies = [
  "featherkey-fold",
+ "featherkey-word-standing",
 ]
 
 [[package]]
