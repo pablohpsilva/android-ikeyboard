@@ -40,7 +40,7 @@ silence about something real is the one answer this index must never give.
 
 ## 1. Rust core — crate map
 
-35 crates in the `core/` Cargo workspace. Layers run inward:
+36 crates in the `core/` Cargo workspace. Layers run inward:
 `foundation` → `port` → `domain` → `adapter` → `composition`; a crate may
 only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 
@@ -49,7 +49,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-crash-guard` | adapter | Isolate panics at the FFI seam and provide safe-mode fallback. | — |
 | `featherkey-secure-store` | adapter | Encrypt and persist all personal data — implements the `SecureStore` port; redb + AES-256-GCM. | contracts |
 | `featherkey-core` | composition | Be the composition root — wire the domain crates behind the `contracts` ports and present one narrow, UniFFI-ready use-case API to the shell. | autocorrect, autocorrect-gate, candidate-ranker, context, contracts, correction-events, corrections, diagnostics, dictionary, easter-egg, editing, emoji, fold, gesture, input-decoder, kernel, keymap, language-momentum, layout-engine, locale-manager, neural-lm, neural-ranker, neural-tap, personalization, prediction, propercase, secure-store, sensitive-context, smart-typing, tap-sequence, touch-model |
-| `featherkey-autocorrect` | domain | Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12). | candidate-ranker, contracts, dictionary, language-momentum, locale-manager, personalization |
+| `featherkey-autocorrect` | domain | Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12). | candidate-ranker, contracts, dictionary, language-momentum, locale-manager, personalization, word-standing |
 | `featherkey-autocorrect-gate` | domain | Decide whether to trust an autocorrect — a tiny per-user neural gate over the structural features of one correction decision (`GateFeatures`). | contracts, nn |
 | `featherkey-candidate-ranker` | domain | Merge and rank candidates from all sources using language momentum. | contracts, language-momentum |
 | `featherkey-context` | domain | On-device next-word (bigram) model, persisted encrypted under PersonalLm via the SecureStore port. | contracts |
@@ -78,6 +78,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-smart-typing` | domain | Decide capitalization and punctuation as pure, deterministic | — |
 | `featherkey-tap-sequence` | domain | decide which real words a *sequence* of ambiguous taps explains. | — |
 | `featherkey-touch-model` | domain | Maintain the per-user adaptive tap-distribution model — the sole writer of tap geometry (ADR-14). | contracts, kernel |
+| `featherkey-word-standing` | domain | Decide whether a learned word has earned the right to veto an autocorrect (BR-77). | — |
 | `featherkey-kernel` | foundation | Define shared value objects and error types that cross module boundaries — no logic, no dependencies. | — |
 | `featherkey-contracts` | port | Define the port traits (driven & driving) that domain crates depend on instead of adapters — no logic, no dependencies beyond `kernel` (ADR-12). | kernel |
 | `uniffi-bindgen-tool` | tooling | Standalone UniFFI bindgen CLI, split out of featherkey-core so the shipped crate does not carry the cli feature tree. | — |
@@ -104,7 +105,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 
 - **Path:** `core/crates/autocorrect` — **Layer:** domain
 - **One job:** Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12).
-- **Depends on:** `featherkey-candidate-ranker`, `featherkey-contracts`, `featherkey-dictionary`, `featherkey-language-momentum`, `featherkey-locale-manager`, `featherkey-personalization`
+- **Depends on:** `featherkey-candidate-ranker`, `featherkey-contracts`, `featherkey-dictionary`, `featherkey-language-momentum`, `featherkey-locale-manager`, `featherkey-personalization`, `featherkey-word-standing`
 - **Serves:** BR-12, BR-15, BR-18, BR-45
 - **Structs:** `AvailableCorrection`, `CorrectionAssessment`, `LexiconPack`, `NoClobberCorrector`
 - **Constants:** `CORE_FUZZY_PRIOR`
@@ -367,7 +368,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Depends on:** `featherkey-contracts`
 - **Serves:** BR-7, BR-9, BR-11, BR-13, BR-14, BR-57
 - **Structs:** `Personalization`
-- **Methods:** `Personalization::frequencies`, `Personalization::frequency`, `Personalization::import`, `Personalization::is_known`, `Personalization::load`, `Personalization::new`, `Personalization::observe`, `Personalization::observe_proper_noun`, `Personalization::persist`, `Personalization::proper_nouns`, `Personalization::whitelist`
+- **Methods:** `Personalization::frequencies`, `Personalization::frequency`, `Personalization::import`, `Personalization::is_known`, `Personalization::is_whitelisted`, `Personalization::kept`, `Personalization::load`, `Personalization::new`, `Personalization::note_kept`, `Personalization::note_rejected`, `Personalization::observe`, `Personalization::observe_proper_noun`, `Personalization::persist`, `Personalization::proper_nouns`, `Personalization::rejected`, `Personalization::whitelist`
 - **Integration tests:** `tests/roundtrip.rs`
 
 ### featherkey-prediction
@@ -443,6 +444,17 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Enums:** `TouchModelError`
 - **Methods:** `TouchModel::covariance`, `TouchModel::is_unbiased`, `TouchModel::load`, `TouchModel::observations`, `TouchModel::observe`, `TouchModel::offset`, `TouchModel::offsets`, `TouchModel::persist`, `TouchModel::unbiased`
 - **Integration tests:** `tests/learning_improves_targeting.rs`
+
+### featherkey-word-standing
+
+- **Path:** `core/crates/word-standing` — **Layer:** domain
+- **One job:** Decide whether a learned word has earned the right to veto an autocorrect (BR-77).
+- **Depends on:** nothing (leaf)
+- **Serves:** BR-12, BR-77
+- **Structs:** `WordEvidence`
+- **Enums:** `Standing`
+- **Free functions:** `standing`
+- **Constants:** `EARN`
 
 ### uniffi-bindgen-tool
 
@@ -566,7 +578,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 
 | Feature file | Title | Scenarios | Requirements |
 |---|---|---|---|
-| `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 4 | BR-12 |
+| `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 5 | BR-12, BR-77 |
 | `autocorrect.feature` | No-clobber autocorrect | 6 | BR-12, BR-18 |
 | `correction-events.feature` | Correction signals from the user's own behaviour | 8 | BR-12, BR-26 |
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |
@@ -598,6 +610,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `tap-sequence.feature` | Reading a whole word from ambiguous taps | 4 | BR-5, BR-6 |
 | `touch-model.feature` | Adaptive tap-geometry learning | 2 | BR-7, BR-46 |
 | `typing-controls.feature` | Typing behaviours can be turned off | 6 | BR-15 |
+| `word-standing.feature` | Word standing | 5 | BR-12, BR-77 |
 
 ## 6. Symbol index
 
@@ -742,6 +755,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Direction::is_rtl` | method — `featherkey-layout-engine` |
 | `double_space_period` | fn — `featherkey-smart-typing` |
 | `DOUBLE_TAP_MS` | const — `featherkey-smart-typing::shift` |
+| `EARN` | const — `featherkey-word-standing` |
 | `EasterEgg` | struct — `featherkey-core::ffi::easter_egg` *(internal)* |
 | `EasterEgg::new` | method — `featherkey-core` *(internal)* |
 | `EasterEgg::tap` | method — `featherkey-core` *(internal)* |
@@ -1227,12 +1241,17 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Personalization::frequency` | method — `featherkey-personalization` |
 | `Personalization::import` | method — `featherkey-personalization` |
 | `Personalization::is_known` | method — `featherkey-personalization` |
+| `Personalization::is_whitelisted` | method — `featherkey-personalization` |
+| `Personalization::kept` | method — `featherkey-personalization` |
 | `Personalization::load` | method — `featherkey-personalization` |
 | `Personalization::new` | method — `featherkey-personalization` |
+| `Personalization::note_kept` | method — `featherkey-personalization` |
+| `Personalization::note_rejected` | method — `featherkey-personalization` |
 | `Personalization::observe` | method — `featherkey-personalization` |
 | `Personalization::observe_proper_noun` | method — `featherkey-personalization` |
 | `Personalization::persist` | method — `featherkey-personalization` |
 | `Personalization::proper_nouns` | method — `featherkey-personalization` |
+| `Personalization::rejected` | method — `featherkey-personalization` |
 | `Personalization::whitelist` | method — `featherkey-personalization` |
 | `PhysicalKeyboardLayout` | kotlin object — `:platform-services` |
 | `PhysicalKeyboardLayout.classify` | kotlin fun — `:platform-services` |
@@ -1315,6 +1334,8 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `SpellVerdict` | kotlin object — `:platform-services` |
 | `SpellVerdict.assertsKnown` | kotlin fun — `:platform-services` |
 | `SpellVerdict.usableSuggestions` | kotlin fun — `:platform-services` |
+| `Standing` | enum — `featherkey-word-standing` |
+| `standing` | fn — `featherkey-word-standing` |
 | `StatisticalPredictor` | struct — `featherkey-prediction` |
 | `StatisticalPredictor::new` | method — `featherkey-prediction` |
 | `StatisticalPredictor::new_ranked` | method — `featherkey-prediction` |
@@ -1413,3 +1434,4 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `WARP_LR` | const — `featherkey-neural-tap` |
 | `word_left` | fn — `featherkey-editing::cursor` |
 | `word_right` | fn — `featherkey-editing::cursor` |
+| `WordEvidence` | struct — `featherkey-word-standing` |

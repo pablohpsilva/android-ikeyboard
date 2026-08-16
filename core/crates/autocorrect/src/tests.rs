@@ -45,16 +45,23 @@ fn locales(tag: &str, words: &[&str]) -> LocaleManager {
     LocaleManager::new(vec![(LangId::new(tag), dict(words))]).expect("valid active set")
 }
 
+/// A corrector over `words` with the caller's own personalization model, so a
+/// test can give a word whatever standing it needs. The sole active language
+/// has an empty lexicon, so validity comes only from the pack and the model.
+fn corrector_with(words: &[&str], personal: Personalization) -> NoClobberCorrector {
+    NoClobberCorrector::new(
+        vec![pack("xx", words)],
+        personal,
+        locales("xx", &[]),
+        mom("xx"),
+    )
+}
+
 /// A corrector whose validity comes solely from its own dictionary: the
 /// personalization model is empty and the sole active language has an empty
 /// lexicon, so neither can veto a correction on its own.
 fn corrector_over(words: &[&str]) -> NoClobberCorrector {
-    NoClobberCorrector::new(
-        vec![pack("xx", words)],
-        Personalization::new(),
-        locales("xx", &[]),
-        mom("xx"),
-    )
+    corrector_with(words, Personalization::new())
 }
 
 fn token(text: &str) -> Token {
@@ -100,21 +107,75 @@ fn a_whitelisted_word_is_never_clobbered() {
     assert!(got.alternatives.is_empty());
 }
 
+/// THE defect, end to end. This replaces `a_learned_word_is_never_clobbered`,
+/// which observed "brb" ONCE and asserted it survived — the exact behaviour
+/// BR-77 removes. "brb" is one edit from "bra"/"orb", so before BR-77 a single
+/// observation made it permanently uncorrectable, and since learning defaults
+/// on, every typo the user ever made accumulated that protection.
 #[test]
-fn a_learned_word_is_never_clobbered() {
-    // A word the user has typed before (observed, not whitelisted) is known
-    // and therefore intended.
+fn a_word_typed_once_is_no_longer_treated_as_intended() {
     let mut personal = Personalization::new();
     personal.observe("brb");
-    let c = NoClobberCorrector::new(
-        vec![pack("xx", &["bra", "orb"])],
-        personal,
-        locales("xx", &[]),
-        mom("xx"),
-    );
+    let c = corrector_with(&["bra", "orb"], personal);
+    assert!(correct(&c, "brb").applied);
+}
+
+/// The other half of the same claim: protection is available, it just has to
+/// be earned. One defence — the user undoing an autocorrect of it — is enough.
+#[test]
+fn a_word_the_user_has_stood_behind_is_never_clobbered() {
+    let mut personal = Personalization::new();
+    personal.observe("brb");
+    personal.note_kept("brb");
+    let c = corrector_with(&["bra", "orb"], personal);
     let got = correct(&c, "brb");
     assert_eq!(got.primary, "brb");
     assert!(!got.applied);
+}
+
+/// Repeated use with nothing against it also earns the veto.
+#[test]
+fn a_word_typed_often_and_never_undone_is_never_clobbered() {
+    let mut personal = Personalization::new();
+    for _ in 0..3 {
+        personal.observe("brb");
+    }
+    let c = corrector_with(&["bra", "orb"], personal);
+    assert!(!correct(&c, "brb").applied);
+}
+
+/// Standing is losable: a word the user keeps fixing themselves never
+/// graduates, however often it is typed. This is the case a plain occurrence
+/// threshold gets wrong.
+#[test]
+fn a_habitual_typo_the_user_keeps_fixing_stays_correctable() {
+    let mut personal = Personalization::new();
+    for _ in 0..10 {
+        personal.observe("brb");
+        personal.note_rejected("brb");
+    }
+    let c = corrector_with(&["bra", "orb"], personal);
+    assert!(correct(&c, "brb").applied);
+}
+
+/// Regression, BR-12: an explicit dictionary addition still wins absolutely,
+/// with no observations at all behind it. BR-77 must not weaken this.
+#[test]
+fn an_explicitly_added_word_is_never_clobbered_without_being_typed() {
+    let mut personal = Personalization::new();
+    personal.whitelist("brb");
+    let c = corrector_with(&["bra", "orb"], personal);
+    assert!(!correct(&c, "brb").applied);
+}
+
+/// A word with no fuzzy neighbour is unchanged whatever its standing — losing
+/// the veto only matters where a correction actually exists.
+#[test]
+fn a_word_with_no_neighbour_is_unchanged_even_though_it_is_only_seen() {
+    let mut personal = Personalization::new();
+    personal.observe("qqzzxx");
+    let c = corrector_with(&["bra", "orb"], personal);
+    assert!(!correct(&c, "qqzzxx").applied);
 }
 
 // --- BR-18 validity spans every active language ---------------------------

@@ -54,6 +54,10 @@ pub(crate) struct LastCorrection {
     pub(crate) winner: String,
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) applied: bool,
+    /// The word the user actually typed. Distinct from `winner`, which is what
+    /// the correction proposed: a revert defends what was TYPED, so promoting
+    /// `winner` would reward the very correction the user rejected (BR-77).
+    pub(crate) typed: String,
 }
 
 /// Real-world outcome of the last gated correction (Task 9), fed to the gate
@@ -110,7 +114,14 @@ impl FeatherKeyCore {
         );
         // No winner to weigh (BR-12 veto or no candidate): the gate is never
         // consulted and the no-clobber outcome stands verbatim.
+        //
+        // Clearing the snapshot matters. There was no correction here, so a
+        // following `observe_autocorrect_outcome` has nothing to report on; left
+        // stale it would train the gate — and, since BR-77, credit a defence —
+        // against whatever word was corrected some arbitrary time earlier,
+        // handing a permanent veto to a word the user never defended.
         let Some(av) = assessment.available else {
+            self.last_correction = None;
             return Ok(assessment.correction);
         };
         let features = self.gate_features(text, &av);
@@ -120,6 +131,7 @@ impl FeatherKeyCore {
             features,
             winner: av.winner.clone(),
             applied,
+            typed: text.to_owned(),
         });
         Ok(Correction {
             primary: if applied {

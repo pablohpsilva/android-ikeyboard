@@ -365,6 +365,7 @@ dependencies = [
  "featherkey-language-momentum",
  "featherkey-locale-manager",
  "featherkey-personalization",
+ "featherkey-word-standing",
  "proptest",
 ]
 
@@ -635,6 +636,13 @@ version = "0.0.0"
 dependencies = [
  "featherkey-contracts",
  "featherkey-kernel",
+]
+
+[[package]]
+name = "featherkey-word-standing"
+version = "0.0.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]
