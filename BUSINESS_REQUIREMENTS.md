@@ -299,6 +299,7 @@ Users report that current Android keyboards suffer from the following recurring 
 | BR-73 | The keyboard must present the same physical key size and proportions on every device, independent of the device's declared display density. A key's shape must not vary with the screen's dp width. | M | P-10, OBJ-6 |
 | BR-74 | The numeric/telephone layout must be legible and locale-correct: keys tall enough to read their E.161 letters, a decimal-separator key whose character follows the user's primary language, and long-press access to the alternate separator and to `+`. | M | P-10, OBJ-6 |
 | BR-75 | The settings screen must carry a hidden reveal: seven taps on the "Voice typing" card show a fixed message dialog, repeating on every further seventh tap. The tap threshold and the message text must be owned by the shared core, so that the shell only forwards taps and renders the result. | C | OBJ-7 |
+| BR-76 | The letters drawn on the keys must show the case that will actually be typed: lower-case when shift is off, upper-case under a one-shot shift or caps lock — so the user can see, before pressing, which case the next keystroke lands in. The same rule must govern the long-press accent popup, and the case shown and the case committed must be one decision, not two. | M | P-10, OBJ-6 |
 
 ### 8.12 Script & Language Coverage
 
