@@ -44,6 +44,20 @@ const PROPER_KEY: &[u8] = b"proper_v1";
 /// ignored (existing keys still update), so the encrypted blob stays bounded.
 const PROPER_NOUN_CAP: usize = 2000;
 
+/// Storage key for the dispute blob (BR-77) — a *third* value under
+/// [`Namespace::UserDict`], kept apart from [`BLOB_KEY`] for the same reason as
+/// [`PROPER_KEY`]: that blob classifies a line purely by the presence of a tab,
+/// so a third record kind cannot join it unambiguously. An install without this
+/// key loads an empty map (a pre-BR-77 install).
+const DISPUTE_KEY: &[u8] = b"disputes_v1";
+
+/// Upper bound on disputed words (BR-77). Once full, a *new* word is ignored and
+/// existing entries still update — the same policy as [`PROPER_NOUN_CAP`], so
+/// the encrypted blob stays bounded. This map is sparse by construction (a user
+/// cannot revert more corrections than they make), so the cap is a backstop
+/// rather than a routine limit.
+const DISPUTE_CAP: usize = 2000;
+
 /// A word is storable only if it is non-empty and free of the codec's line/field
 /// separators (`\n`, `\t`). A word containing one would corrupt the encoded blob
 /// (making the model unloadable) or silently split into two words on load. Typed
@@ -62,10 +76,16 @@ fn is_storable(word: &str) -> bool {
 /// * [`is_known`](Personalization::is_known) answers whether a word should be
 ///   treated as valid vocabulary (learned *or* whitelisted).
 ///
-/// The whole model — frequency map and whitelist together — is persisted as a
-/// single atomic blob under [`Namespace::UserDict`] (the user's dictionary)
-/// through the injected [`SecureStore`], so a persist can never leave the two
-/// halves out of step with each other.
+/// The frequency map and whitelist are persisted **together**, as one atomic
+/// blob under [`Namespace::UserDict`] (the user's dictionary) through the
+/// injected [`SecureStore`], so a persist can never leave those two halves out
+/// of step with each other — that pairing is what the atomicity is for.
+///
+/// The proper nouns (BR-69) and the dispute counters (BR-77) each ride in their
+/// own blob under the same namespace. They are independent of the frequency
+/// model and of each other, so nothing is lost by writing them separately, and
+/// each is free to use an encoding the shared blob could not represent
+/// unambiguously.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Personalization {
     /// Learned words and how often each has been observed. Counts are `>= 1`;
@@ -77,6 +97,12 @@ pub struct Personalization {
     /// learned from words the user habitually capitalizes mid-sentence. Bounded
     /// by [`PROPER_NOUN_CAP`]; persisted under [`PROPER_KEY`].
     proper_nouns: BTreeMap<String, String>,
+    /// Per-word dispute history (BR-77): how often the user defended a word and
+    /// how often they replaced it themselves. **Sparse** — an entry exists only
+    /// once a word has been disputed — so this grows with disagreements, not
+    /// with vocabulary. Bounded by [`DISPUTE_CAP`]; persisted under
+    /// [`DISPUTE_KEY`], never in the frequency blob (design §4.2.1).
+    disputes: BTreeMap<String, codec::Dispute>,
 }
 
 impl Personalization {
@@ -170,6 +196,54 @@ impl Personalization {
         &self.proper_nouns
     }
 
+    /// `true` if `word` was added to the dictionary by a deliberate user action,
+    /// as opposed to merely having been typed (BR-77). The distinction matters
+    /// because an explicit addition is unconditional evidence of intent, while
+    /// an observation is not.
+    #[must_use]
+    pub fn is_whitelisted(&self, word: &str) -> bool {
+        self.whitelist.contains(word)
+    }
+
+    /// How many times the user has actively defended `word` — reverted an
+    /// autocorrect of it, or chosen it over a higher-ranked suggestion. `0` if
+    /// it has never been disputed.
+    #[must_use]
+    pub fn kept(&self, word: &str) -> u32 {
+        self.disputes.get(word).map_or(0, |d| d.kept)
+    }
+
+    /// How many times the user has themselves replaced `word` after typing it.
+    /// `0` if it has never been disputed.
+    #[must_use]
+    pub fn rejected(&self, word: &str) -> u32 {
+        self.disputes.get(word).map_or(0, |d| d.rejected)
+    }
+
+    /// Record that the user defended `word` — reverted an autocorrect of it, or
+    /// chose it over a higher-ranked suggestion. One defence is enough to earn
+    /// the veto; see `featherkey-word-standing`.
+    pub fn note_kept(&mut self, word: &str) {
+        self.bump_dispute(word, |d| d.kept = d.kept.saturating_add(1));
+    }
+
+    /// Record that the user replaced `word` with something else after typing it.
+    pub fn note_rejected(&mut self, word: &str) {
+        self.bump_dispute(word, |d| d.rejected = d.rejected.saturating_add(1));
+    }
+
+    /// The one place the dispute map's storability and cap rules live, so the
+    /// two writers above cannot drift apart.
+    fn bump_dispute(&mut self, word: &str, f: impl FnOnce(&mut codec::Dispute)) {
+        if !is_storable(word) {
+            return;
+        }
+        if !self.disputes.contains_key(word) && self.disputes.len() >= DISPUTE_CAP {
+            return;
+        }
+        f(self.disputes.entry(word.to_owned()).or_default());
+    }
+
     /// Encrypt-and-store the whole model through the injected store.
     ///
     /// The entire model — frequency dictionary *and* whitelist — is serialized
@@ -188,7 +262,10 @@ impl Personalization {
         store.put(Namespace::UserDict, BLOB_KEY, &blob)?;
         // Proper nouns ride in their own blob (BR-69) — see `PROPER_KEY`.
         let proper = codec::encode_proper(&self.proper_nouns);
-        store.put(Namespace::UserDict, PROPER_KEY, &proper)
+        store.put(Namespace::UserDict, PROPER_KEY, &proper)?;
+        // Dispute counters likewise (BR-77) — see `DISPUTE_KEY`.
+        let disputes = codec::encode_disputes(&self.disputes);
+        store.put(Namespace::UserDict, DISPUTE_KEY, &disputes)
     }
 
     /// Load a model previously written by [`persist`](Personalization::persist).
@@ -212,209 +289,34 @@ impl Personalization {
             Some(bytes) => codec::decode_proper(&bytes)?,
             None => BTreeMap::new(),
         };
+        // A missing dispute blob is a clean pre-BR-77 install: no disputes.
+        let disputes = match store.get(Namespace::UserDict, DISPUTE_KEY)? {
+            Some(bytes) => codec::decode_disputes(&bytes)?,
+            None => BTreeMap::new(),
+        };
         Ok(Self {
             frequencies,
             whitelist,
             proper_nouns,
+            disputes,
         })
+    }
+
+    /// Seed a word's dispute counters directly. Test-only: the saturation test
+    /// must reach [`u32::MAX`] without a billion calls.
+    #[cfg(test)]
+    fn set_dispute_for_test(&mut self, word: &str, kept: u32, rejected: u32) {
+        self.disputes
+            .insert(word.to_owned(), codec::Dispute { kept, rejected });
+    }
+
+    /// How many words carry a dispute record. Test-only: the cap test needs to
+    /// see the bound hold without exposing the map.
+    #[cfg(test)]
+    fn dispute_len_for_test(&self) -> usize {
+        self.disputes.len()
     }
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn new_model_knows_nothing() {
-        let p = Personalization::new();
-        assert_eq!(p.frequency("word"), 0);
-        assert!(!p.is_known("word"));
-        // `Default` and `new` agree.
-        assert_eq!(p, Personalization::default());
-    }
-
-    #[test]
-    fn observe_increments_frequency_each_time() {
-        let mut p = Personalization::new();
-        assert_eq!(p.frequency("cat"), 0);
-        p.observe("cat");
-        assert_eq!(p.frequency("cat"), 1);
-        p.observe("cat");
-        p.observe("cat");
-        assert_eq!(p.frequency("cat"), 3);
-    }
-
-    #[test]
-    fn observing_makes_a_word_known() {
-        let mut p = Personalization::new();
-        assert!(!p.is_known("dog"));
-        p.observe("dog");
-        assert!(p.is_known("dog"));
-    }
-
-    #[test]
-    fn observe_ignores_the_empty_string() {
-        let mut p = Personalization::new();
-        p.observe("");
-        assert_eq!(p.frequency(""), 0);
-        assert!(!p.is_known(""));
-    }
-
-    #[test]
-    fn separator_bearing_words_are_rejected() {
-        let mut p = Personalization::new();
-        // A word carrying the codec's separators must not enter the model, or a
-        // persist/load round-trip would corrupt it or silently split it in two.
-        p.observe("a\nb");
-        p.observe("c\td");
-        p.whitelist("e\nf");
-        assert_eq!(p.frequency("a\nb"), 0);
-        assert!(!p.is_known("e\nf"));
-        // A clean word is still accepted.
-        p.observe("ok");
-        assert_eq!(p.frequency("ok"), 1);
-    }
-
-    #[test]
-    fn whitelist_makes_a_word_known_without_frequency() {
-        let mut p = Personalization::new();
-        p.whitelist("acme");
-        assert!(p.is_known("acme"));
-        // Whitelisting is not an observation: frequency stays 0.
-        assert_eq!(p.frequency("acme"), 0);
-    }
-
-    #[test]
-    fn whitelist_ignores_the_empty_string() {
-        let mut p = Personalization::new();
-        p.whitelist("");
-        assert!(!p.is_known(""));
-    }
-
-    // --- BR-69: personal proper nouns ----------------------------------------
-
-    #[derive(Default)]
-    struct MemStore {
-        map: std::cell::RefCell<std::collections::HashMap<Vec<u8>, Vec<u8>>>,
-    }
-    impl SecureStore for MemStore {
-        fn put(&self, _ns: Namespace, key: &[u8], val: &[u8]) -> Result<(), StoreError> {
-            self.map.borrow_mut().insert(key.to_vec(), val.to_vec());
-            Ok(())
-        }
-        fn get(&self, _ns: Namespace, key: &[u8]) -> Result<Option<Vec<u8>>, StoreError> {
-            Ok(self.map.borrow().get(key).cloned())
-        }
-    }
-
-    #[test]
-    fn learns_and_reads_back_a_personal_proper_noun() {
-        let mut p = Personalization::new();
-        p.observe_proper_noun("zoe", "Zoë");
-        assert_eq!(p.proper_nouns().get("zoe").map(String::as_str), Some("Zoë"));
-    }
-
-    #[test]
-    fn proper_noun_rejects_separator_bearing_strings() {
-        let mut p = Personalization::new();
-        p.observe_proper_noun("a\tb", "X");
-        p.observe_proper_noun("k", "A\nB");
-        p.observe_proper_noun("", "X");
-        assert!(p.proper_nouns().is_empty());
-    }
-
-    #[test]
-    fn proper_noun_map_is_bounded_but_updates_existing_keys() {
-        let mut p = Personalization::new();
-        for i in 0..(PROPER_NOUN_CAP + 50) {
-            p.observe_proper_noun(&format!("k{i}"), &format!("K{i}"));
-        }
-        assert_eq!(p.proper_nouns().len(), PROPER_NOUN_CAP);
-        // An existing key still updates its canonical form even when full.
-        p.observe_proper_noun("k0", "Updated");
-        assert_eq!(
-            p.proper_nouns().get("k0").map(String::as_str),
-            Some("Updated")
-        );
-    }
-
-    #[test]
-    fn proper_nouns_survive_persist_and_load() {
-        let store = MemStore::default();
-        let mut p = Personalization::new();
-        p.observe("cat"); // the frequency blob rides alongside, untouched
-        p.observe_proper_noun("zoe", "Zoë");
-        p.persist(&store).unwrap();
-        let loaded = Personalization::load(&store).unwrap();
-        assert_eq!(
-            loaded.proper_nouns().get("zoe").map(String::as_str),
-            Some("Zoë")
-        );
-        assert_eq!(loaded.frequency("cat"), 1);
-    }
-
-    #[test]
-    fn load_without_a_proper_blob_yields_an_empty_set() {
-        let store = MemStore::default();
-        let mut p = Personalization::new();
-        p.observe_proper_noun("zoe", "Zoë");
-        p.persist(&store).unwrap();
-        // Simulate a pre-BR-69 install that never wrote the proper-noun blob.
-        store.map.borrow_mut().remove(&PROPER_KEY.to_vec());
-        let loaded = Personalization::load(&store).unwrap();
-        assert!(loaded.proper_nouns().is_empty());
-    }
-
-    #[test]
-    fn frequencies_exposes_the_learned_map() {
-        let mut p = Personalization::new();
-        p.observe("cat");
-        p.observe("cat");
-        p.observe("dog");
-        let f = p.frequencies();
-        assert_eq!(f.get("cat"), Some(&2));
-        assert_eq!(f.get("dog"), Some(&1));
-        assert_eq!(f.get("bird"), None);
-    }
-
-    #[test]
-    fn import_sets_counts_and_is_idempotent() {
-        let mut p = Personalization::new();
-        p.observe("cat"); // pre-existing count of 1
-        p.import([("cat".to_owned(), 5), ("dog".to_owned(), 3)]);
-        // set-semantics: "cat" is replaced (5), not incremented to 6.
-        assert_eq!(p.frequency("cat"), 5);
-        assert_eq!(p.frequency("dog"), 3);
-        // re-running the same import changes nothing (crash-safe migration).
-        p.import([("cat".to_owned(), 5), ("dog".to_owned(), 3)]);
-        assert_eq!(p.frequency("cat"), 5);
-        assert_eq!(p.frequency("dog"), 3);
-    }
-
-    #[test]
-    fn import_skips_unstorable_words_and_zero_counts() {
-        let mut p = Personalization::new();
-        p.import([
-            ("ok".to_owned(), 4),
-            ("zero".to_owned(), 0),  // non-positive → skipped
-            ("ta\tb".to_owned(), 2), // contains tab → skipped
-            ("".to_owned(), 7),      // empty → skipped
-        ]);
-        assert_eq!(p.frequency("ok"), 4);
-        assert_eq!(p.frequency("zero"), 0);
-        assert_eq!(p.frequency("ta\tb"), 0);
-        assert!(!p.is_known(""));
-    }
-
-    #[test]
-    fn distinct_words_are_counted_independently() {
-        let mut p = Personalization::new();
-        p.observe("a");
-        p.observe("b");
-        p.observe("b");
-        assert_eq!(p.frequency("a"), 1);
-        assert_eq!(p.frequency("b"), 2);
-        assert_eq!(p.frequency("c"), 0);
-    }
-}
+mod tests;
