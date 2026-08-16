@@ -1,6 +1,7 @@
 package com.featherkey.ime
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -77,5 +78,37 @@ class GestureDecoderTest {
         val idx = GestureDecoder.Index.build(listOf("a", "I", "hi"))
         assertEquals(emptySet<String>(), idx.wordsForFirstKey('a').toSet())
         assertEquals(setOf("hi"), idx.wordsForFirstKey('h').toSet())
+    }
+
+    // --- The discount: whose evidence breaks a geometric tie (BR-78) ---------
+
+    /** Bundled ranks: "ba" is the commonest word, "be" a distant 500th. */
+    private val rankOf: (String) -> Int = { if (it == "ba") 0 else 500 }
+
+    @Test fun an_absent_word_follows_the_bundled_frequency_curve() {
+        // The regression this guards: treating absence as a flat default would
+        // give every word the user has never touched the SAME discount, and the
+        // whole vocabulary's frequency ordering would vanish.
+        val commonest = GestureDecoder.discountFor("ba", emptyMap(), rankOf)
+        val rarer = GestureDecoder.discountFor("be", emptyMap(), rankOf)
+        assertTrue("a commoner word must earn a lower discount", commonest < rarer)
+        assertEquals(1f, GestureDecoder.discountFor("zz", emptyMap()) { Int.MAX_VALUE })
+    }
+
+    @Test fun the_cores_verdict_overrides_the_frequency_curve() {
+        // One defence must outweigh a 500-rank frequency gap, which is exactly
+        // what "I corrected it three times and it still types the other word"
+        // was failing to do.
+        val bias = mapOf("be" to 0.45f)
+        assertTrue(
+            GestureDecoder.discountFor("be", bias, rankOf) <
+                GestureDecoder.discountFor("ba", bias, rankOf),
+        )
+    }
+
+    @Test fun the_bias_is_consulted_before_the_rank_function() {
+        // A word the core has an opinion about must not also pay the rank cost;
+        // if the order were reversed the override could never win outright.
+        assertEquals(0.45f, GestureDecoder.discountFor("ba", mapOf("ba" to 0.45f), rankOf))
     }
 }

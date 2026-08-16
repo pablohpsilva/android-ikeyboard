@@ -56,3 +56,9 @@ Feature: FeatherKey decodes swipe gestures in the shared core
     And the user has replaced it every time
     When the same gesture is decoded again
     Then the word the user chose ranks first
+
+  @BR-79
+  Scenario: After a gesture commits, every strip slot is an alternative
+    Given a gesture has committed its best candidate
+    Then the suggestion strip does not contain that candidate
+    And picking the first suggestion still records it as the user's choice

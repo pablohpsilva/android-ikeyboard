@@ -866,6 +866,10 @@ internal open class UniffiVTableCallbackInterfaceSensitiveField(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -980,6 +984,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_observe_strip_pick(`ptr`: Pointer,`prefix`: RustBuffer.ByValue,`picked`: RustBuffer.ByValue,`field`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_featherkey_core_fn_method_keyboardcore_observe_swipe_replaced(`ptr`: Pointer,`rejected`: RustBuffer.ByValue,`picked`: RustBuffer.ByValue,`field`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_observe_tap(`ptr`: Pointer,`key`: RustBuffer.ByValue,`dx`: Float,`dy`: Float,`field`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_featherkey_core_fn_method_keyboardcore_persist(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1011,6 +1017,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_fn_method_keyboardcore_smart_quote(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`typed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_suggest(`ptr`: Pointer,`preceding`: RustBuffer.ByValue,`prefix`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_featherkey_core_fn_method_keyboardcore_swipe_bias(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_featherkey_core_fn_method_keyboardcore_tap_offsets(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1222,6 +1230,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_observe_strip_pick(
     ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_observe_swipe_replaced(
+    ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_observe_tap(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_persist(
@@ -1253,6 +1263,8 @@ internal interface UniffiLib : Library {
     fun uniffi_featherkey_core_checksum_method_keyboardcore_smart_quote(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_suggest(
+    ): Short
+    fun uniffi_featherkey_core_checksum_method_keyboardcore_swipe_bias(
     ): Short
     fun uniffi_featherkey_core_checksum_method_keyboardcore_tap_offsets(
     ): Short
@@ -1408,6 +1420,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_observe_strip_pick() != 52327.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_observe_swipe_replaced() != 39979.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_observe_tap() != 53684.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1454,6 +1469,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_suggest() != 38328.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_swipe_bias() != 59938.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_featherkey_core_checksum_method_keyboardcore_tap_offsets() != 57693.toShort()) {
@@ -2383,6 +2401,16 @@ public interface KeyboardCoreInterface {
     fun `observeStripPick`(`prefix`: kotlin.String, `picked`: kotlin.String, `field`: SensitiveField)
     
     /**
+     * The user replaced `rejected` — a word committed from a gesture — with
+     * `picked` (BR-78). Records against the displaced word and promotes the
+     * chosen one. Unless `field` is sensitive, in which case nothing is kept.
+     *
+     * Call this **or** `observe_strip_pick` for a pick, never both: the
+     * promotion is shared, so calling both counts one user action twice.
+     */
+    fun `observeSwipeReplaced`(`rejected`: kotlin.String, `picked`: kotlin.String, `field`: SensitiveField)
+    
+    /**
      * Fold a tap offset for `key` — unless `field` is sensitive (E-2 / BR-26).
      */
     fun `observeTap`(`key`: kotlin.String, `dx`: kotlin.Float, `dy`: kotlin.Float, `field`: SensitiveField)
@@ -2483,6 +2511,13 @@ public interface KeyboardCoreInterface {
      * Ranked completions for `prefix` in `preceding` context.
      */
     fun `suggest`(`preceding`: kotlin.String, `prefix`: kotlin.String): List<FfiSuggestion>
+    
+    /**
+     * The swipe decoder's bias: every word the user has an opinion about, with
+     * the discount it has earned (BR-78). An override map — a word absent here
+     * must fall through to the shell's bundled-frequency curve.
+     */
+    fun `swipeBias`(): List<FfiSwipeBias>
     
     /**
      * Every observed key's learned tap-offset bias (for gesture re-centring).
@@ -3232,6 +3267,25 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
 
     
     /**
+     * The user replaced `rejected` — a word committed from a gesture — with
+     * `picked` (BR-78). Records against the displaced word and promotes the
+     * chosen one. Unless `field` is sensitive, in which case nothing is kept.
+     *
+     * Call this **or** `observe_strip_pick` for a pick, never both: the
+     * promotion is shared, so calling both counts one user action twice.
+     */override fun `observeSwipeReplaced`(`rejected`: kotlin.String, `picked`: kotlin.String, `field`: SensitiveField)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_observe_swipe_replaced(
+        it, FfiConverterString.lower(`rejected`),FfiConverterString.lower(`picked`),FfiConverterTypeSensitiveField.lower(`field`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Fold a tap offset for `key` — unless `field` is sensitive (E-2 / BR-26).
      */
     @Throws(FfiException::class)override fun `observeTap`(`key`: kotlin.String, `dx`: kotlin.Float, `dy`: kotlin.Float, `field`: SensitiveField)
@@ -3484,6 +3538,23 @@ open class KeyboardCore: Disposable, AutoCloseable, KeyboardCoreInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_suggest(
         it, FfiConverterString.lower(`preceding`),FfiConverterString.lower(`prefix`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The swipe decoder's bias: every word the user has an opinion about, with
+     * the discount it has earned (BR-78). An override map — a word absent here
+     * must fall through to the shell's bundled-frequency curve.
+     */override fun `swipeBias`(): List<FfiSwipeBias> {
+            return FfiConverterSequenceTypeFfiSwipeBias.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_featherkey_core_fn_method_keyboardcore_swipe_bias(
+        it, _status)
 }
     }
     )
@@ -4430,6 +4501,46 @@ public object FfiConverterTypeFfiSuggestion: FfiConverterRustBuffer<FfiSuggestio
     override fun write(value: FfiSuggestion, buf: ByteBuffer) {
             FfiConverterString.write(value.`word`, buf)
             FfiConverterInt.write(value.`score`, buf)
+    }
+}
+
+
+
+/**
+ * One word the user has an opinion about, and the swipe discount that opinion
+ * has earned it (lower = likelier). BR-78.
+ *
+ * The shell treats this as an **override map**: a word absent from the list has
+ * no opinion attached and must fall through to the bundled-frequency curve, not
+ * to a flat default — otherwise every unlearned word would rank identically.
+ */
+data class FfiSwipeBias (
+    var `word`: kotlin.String, 
+    var `discount`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSwipeBias: FfiConverterRustBuffer<FfiSwipeBias> {
+    override fun read(buf: ByteBuffer): FfiSwipeBias {
+        return FfiSwipeBias(
+            FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSwipeBias) = (
+            FfiConverterString.allocationSize(value.`word`) +
+            FfiConverterFloat.allocationSize(value.`discount`)
+    )
+
+    override fun write(value: FfiSwipeBias, buf: ByteBuffer) {
+            FfiConverterString.write(value.`word`, buf)
+            FfiConverterFloat.write(value.`discount`, buf)
     }
 }
 
@@ -5440,6 +5551,34 @@ public object FfiConverterSequenceTypeFfiSuggestion: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiSuggestion.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiSwipeBias: FfiConverterRustBuffer<List<FfiSwipeBias>> {
+    override fun read(buf: ByteBuffer): List<FfiSwipeBias> {
+        val len = buf.getInt()
+        return List<FfiSwipeBias>(len) {
+            FfiConverterTypeFfiSwipeBias.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiSwipeBias>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiSwipeBias.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiSwipeBias>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiSwipeBias.write(it, buf)
         }
     }
 }

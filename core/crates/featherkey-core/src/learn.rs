@@ -17,14 +17,14 @@ use featherkey_context::Context;
 use featherkey_contracts::{SecureStore, SensitiveContextSource};
 use featherkey_corrections::Corrections;
 use featherkey_diagnostics::DiagnosticCode;
+use featherkey_gesture::standing_discount;
 use featherkey_kernel::KeyId;
 use featherkey_neural_lm::NextWordLm;
 use featherkey_neural_ranker::{NeuralRanker, RankFeatures};
 use featherkey_neural_tap::{TapWarp, WARP_LR};
-use featherkey_gesture::standing_discount;
 use featherkey_personalization::Personalization;
-use featherkey_word_standing::standing;
 use featherkey_touch_model::TouchModel;
+use featherkey_word_standing::standing;
 
 use crate::correct::{AutocorrectOutcome, KEPT_TARGET, REACHED_TARGET, REVERT_TARGET};
 use crate::error::FeatherKeyError;

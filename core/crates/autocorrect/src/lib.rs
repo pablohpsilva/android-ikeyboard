@@ -143,7 +143,6 @@ impl NoClobberCorrector {
             || self.locales.recognizes(&lower)
             || device_known.iter().any(|w| w.eq_ignore_ascii_case(word))
     }
-
 }
 
 /// The no-clobber outcome: `word` committed verbatim, nothing applied.

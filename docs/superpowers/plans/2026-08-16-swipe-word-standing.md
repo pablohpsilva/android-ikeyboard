@@ -634,3 +634,34 @@ task depends on a later one.
 Not verified, and deliberately so: no test has been *run*, because no code
 exists yet. Test evidence belongs to the build gate, and claiming it here would
 be the failure the gate exists to catch.
+
+### Pass 3 (build) — deviations from the plan, recorded as they happened
+
+Three places where the code could not follow the plan as written. None changed
+the design's intent; all three are recorded rather than absorbed silently.
+
+1. **`swipe_bias` was written in Task 2, not Task 3.** Changing `decode`'s
+   parameter to a discount map leaves the core's own call site
+   (`featherkey-core/src/gesture.rs`) uncompilable, and the only honest way to
+   fix it is the real bias computation. Writing a throwaway conversion would
+   have been dead code with a live risk of being left behind. Task 3 became FFI
+   exposure only.
+2. **`Personalization::opinionated_words` was not in the plan.** `disputes` is
+   private with no enumerator, so `swipe_bias` had no way to reach a word that
+   carries a dispute but no frequency — exactly the `Unknown`-grade case Pass 2
+   of the design flagged. One method, union of the three sources.
+3. **The Kotlin decode tie test could not be written as planned.**
+   `GestureDecoder.decode` takes `android.graphics.PointF`, which is not
+   functional under plain JUnit — the existing test file says so explicitly.
+   The discount lookup was extracted as `internal fun discountFor(...)`, which
+   is pure and host-testable, and carries the behaviour that actually matters:
+   absence falls through to the frequency curve. Three tests pin it.
+
+**One planned assertion is not covered by any host test, and is not claimed to
+be.** Task 6's "picking the first suggestion still promotes it" lives in
+`CommitEngine.commitSuggestion`, an extension on `InputMethodService`, which
+cannot be constructed off-device. The `index > 0` trap is therefore guarded by
+the branch itself (which deliberately does not consult `LowerRankedPick` on the
+swipe path) and by a comment stating why — **but it is verifiable only on
+device**, and the acceptance step below is what verifies it. Treat it as
+unverified until then.

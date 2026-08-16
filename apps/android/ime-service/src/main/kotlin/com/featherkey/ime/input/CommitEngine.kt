@@ -30,8 +30,11 @@ internal fun FeatherKeyImeService.commitSuggestion(index: Int) {
     // all-caps prefix from caps lock ("HEL") completes to "HELLO".
     val out = runCatching { bridge?.matchCase(cur, word) }.getOrNull() ?: word
     // A swiped word already carries a trailing space; strip that too so the
-    // pick replaces the whole "word " unit, not just the word.
-    val extra = if (swipedWordIsSpaced()) 1 else 0
+    // pick replaces the whole "word " unit, not just the word. Captured before
+    // the commits below reset `atomicSpan`, because the promotion branch needs
+    // to know this pick displaced a gesture-committed word.
+    val wasSpacedSwipe = swipedWordIsSpaced()
+    val extra = if (wasSpacedSwipe) 1 else 0
     if (cur.isNotEmpty()) ic.deleteSurroundingText(cur.length + extra, 0)
     ic.commitText("$out ", 1)
     // Picking a suggestion is an intervening edit: if it lands right after a
@@ -40,9 +43,24 @@ internal fun FeatherKeyImeService.commitSuggestion(index: Int) {
     clearCorrectionLookback()
     // A non-top pick is a signal the ranking was off for this prefix; feed it to
     // the core (gated exactly like learning) before advancing the context.
+    // `correctionOnSuggestionPicked` is called either way for its own bookkeeping
+    // (it clears the pending-autocorrect slot); only the promotion branches.
     val pick = runCatching { bridge?.correctionOnSuggestionPicked(cur.lowercase(), index, out) }.getOrNull()
-    if (pick is CorrectionSignal.LowerRankedPick && observeGate())
-        runCatching { bridge?.observeStripPick(pick.prefix, pick.picked, field) }
+    if (observeGate()) {
+        if (wasSpacedSwipe) {
+            // The word was committed by a gesture, so ANY pick replaces it — and
+            // the index carries no information. It must not be gated on
+            // `LowerRankedPick`: that signal only fires for index > 0, and the
+            // strip no longer echoes the committed word, so the alternative the
+            // user wants now sits at index 0. Gating here would mean nothing
+            // records the replacement and the correction would never stick.
+            runCatching { bridge?.observeSwipeReplaced(cur, out, field) }
+        } else if (pick is CorrectionSignal.LowerRankedPick) {
+            // Exactly one of the two: they share the promotion, so firing both
+            // would count one user action as two defences (BR-77/BR-78).
+            runCatching { bridge?.observeStripPick(pick.prefix, pick.picked, field) }
+        }
+    }
     // Picking the exact word a correction was withheld in favour of confirms the
     // gate should have applied it (the counterfactual REACHED signal).
     val reached = runCatching { bridge?.correctionOnManualWord(out.lowercase()) }.getOrNull()

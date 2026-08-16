@@ -479,7 +479,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 ### :ffi-bridge
 
 - **Path:** `apps/android/ffi-bridge`
-- `FeatherKeyBridge.kt` — `class Language`; `class LayoutKeyDto`; `enum class LayoutPage`; `enum class LatinLayout`; `enum class AutocorrectOutcome`; `enum class ShiftState`; `class CorrectionSignal`; `class DialKeyDto`; `fun interface FieldSensitivity`; `class FeatherKeyBridge` — fun `FeatherKeyBridge.activeLanguages`, `FeatherKeyBridge.addToDictionary`, `FeatherKeyBridge.alternatesFor`, `FeatherKeyBridge.autoCapitalize`, `FeatherKeyBridge.chooseCorrection`, `FeatherKeyBridge.close`, `FeatherKeyBridge.collapsesPrecedingSpace`, `FeatherKeyBridge.correctionClear`, `FeatherKeyBridge.correctionExpireWithheld`, `FeatherKeyBridge.correctionNoteWithheld`, `FeatherKeyBridge.correctionOnAutocorrect`, `FeatherKeyBridge.correctionOnBackspaceUndo`, `FeatherKeyBridge.correctionOnDeleteRetype`, `FeatherKeyBridge.correctionOnManualWord`, `FeatherKeyBridge.correctionOnSuggestionPicked`, `FeatherKeyBridge.correctionReset`, `FeatherKeyBridge.decimalSeparator`, `FeatherKeyBridge.decode`, `FeatherKeyBridge.dialpadRows`, `FeatherKeyBridge.doubleSpacePeriod`, `FeatherKeyBridge.emojiCategories`, `FeatherKeyBridge.emojiRecents`, `FeatherKeyBridge.importContext`, `FeatherKeyBridge.importEmojiRecents`, `FeatherKeyBridge.importFrequencies`, `FeatherKeyBridge.layoutKeys`, `FeatherKeyBridge.learnWord`, `FeatherKeyBridge.learnedFrequencies`, `FeatherKeyBridge.matchCase`, `FeatherKeyBridge.observeAutocorrectOutcome`, `FeatherKeyBridge.observeDeleteRetype`, `FeatherKeyBridge.observeLanguage`, `FeatherKeyBridge.observeProperNoun`, `FeatherKeyBridge.observeStripPick`, `FeatherKeyBridge.observeTap`, `FeatherKeyBridge.open`, `FeatherKeyBridge.persist`, `FeatherKeyBridge.precedingWordStartsSentence`, `FeatherKeyBridge.properCase`, `FeatherKeyBridge.rank`, `FeatherKeyBridge.rankSuggestions`, `FeatherKeyBridge.recordEmojiUse`, `FeatherKeyBridge.setActiveLanguages`, `FeatherKeyBridge.setLatinLayout`, `FeatherKeyBridge.setPage`, `FeatherKeyBridge.shiftAfterAutoCaps`, `FeatherKeyBridge.shiftAfterLetter`, `FeatherKeyBridge.shiftOnTap`, `FeatherKeyBridge.smartQuote`, `FeatherKeyBridge.suggest`, `FeatherKeyBridge.tapOffsets`, `FieldSensitivity.isSensitive` — val/var `LayoutKeyDto.height`, `LayoutKeyDto.label`, `LayoutKeyDto.width`, `LayoutKeyDto.x`, `LayoutKeyDto.y`
+- `FeatherKeyBridge.kt` — `class Language`; `class LayoutKeyDto`; `enum class LayoutPage`; `enum class LatinLayout`; `enum class AutocorrectOutcome`; `enum class ShiftState`; `class CorrectionSignal`; `class DialKeyDto`; `fun interface FieldSensitivity`; `class FeatherKeyBridge` — fun `FeatherKeyBridge.activeLanguages`, `FeatherKeyBridge.addToDictionary`, `FeatherKeyBridge.alternatesFor`, `FeatherKeyBridge.autoCapitalize`, `FeatherKeyBridge.chooseCorrection`, `FeatherKeyBridge.close`, `FeatherKeyBridge.collapsesPrecedingSpace`, `FeatherKeyBridge.correctionClear`, `FeatherKeyBridge.correctionExpireWithheld`, `FeatherKeyBridge.correctionNoteWithheld`, `FeatherKeyBridge.correctionOnAutocorrect`, `FeatherKeyBridge.correctionOnBackspaceUndo`, `FeatherKeyBridge.correctionOnDeleteRetype`, `FeatherKeyBridge.correctionOnManualWord`, `FeatherKeyBridge.correctionOnSuggestionPicked`, `FeatherKeyBridge.correctionReset`, `FeatherKeyBridge.decimalSeparator`, `FeatherKeyBridge.decode`, `FeatherKeyBridge.dialpadRows`, `FeatherKeyBridge.doubleSpacePeriod`, `FeatherKeyBridge.emojiCategories`, `FeatherKeyBridge.emojiRecents`, `FeatherKeyBridge.importContext`, `FeatherKeyBridge.importEmojiRecents`, `FeatherKeyBridge.importFrequencies`, `FeatherKeyBridge.layoutKeys`, `FeatherKeyBridge.learnWord`, `FeatherKeyBridge.learnedFrequencies`, `FeatherKeyBridge.matchCase`, `FeatherKeyBridge.observeAutocorrectOutcome`, `FeatherKeyBridge.observeDeleteRetype`, `FeatherKeyBridge.observeLanguage`, `FeatherKeyBridge.observeProperNoun`, `FeatherKeyBridge.observeStripPick`, `FeatherKeyBridge.observeSwipeReplaced`, `FeatherKeyBridge.observeTap`, `FeatherKeyBridge.open`, `FeatherKeyBridge.persist`, `FeatherKeyBridge.precedingWordStartsSentence`, `FeatherKeyBridge.properCase`, `FeatherKeyBridge.rank`, `FeatherKeyBridge.rankSuggestions`, `FeatherKeyBridge.recordEmojiUse`, `FeatherKeyBridge.setActiveLanguages`, `FeatherKeyBridge.setLatinLayout`, `FeatherKeyBridge.setPage`, `FeatherKeyBridge.shiftAfterAutoCaps`, `FeatherKeyBridge.shiftAfterLetter`, `FeatherKeyBridge.shiftOnTap`, `FeatherKeyBridge.smartQuote`, `FeatherKeyBridge.suggest`, `FeatherKeyBridge.swipeBias`, `FeatherKeyBridge.tapOffsets`, `FieldSensitivity.isSensitive` — val/var `LayoutKeyDto.height`, `LayoutKeyDto.label`, `LayoutKeyDto.width`, `LayoutKeyDto.x`, `LayoutKeyDto.y`
 - **Tests:** 1 file(s) — `NativeCoreSmokeTest.kt`
 
 ### :ime-service
@@ -589,7 +589,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `editing.feature` | Cursor movement and text selection | 7 | BR-49 |
 | `emoji.feature` | Emoji catalog and recently-used emoji | 6 | BR-44 |
 | `featherkey-core.feature` | The composed keyboard core | 7 | BR-5, BR-7, BR-8, BR-10, BR-12, BR-16, BR-26 |
-| `gesture.feature` | FeatherKey decodes swipe gestures in the shared core | 6 | BR-41, BR-70, BR-78 |
+| `gesture.feature` | FeatherKey decodes swipe gestures in the shared core | 7 | BR-41, BR-70, BR-78, BR-79 |
 | `input-decoder.feature` | Model-biased keystroke decoding | 3 | BR-6, BR-7, BR-46 |
 | `ios_keyboard.feature` | FeatherKey types on iOS through the shared core | 4 | BR-10, BR-12, BR-47, BR-69, BR-70 |
 | `keymap.feature` | Long-press key alternates | 12 | BR-18, BR-72 |
@@ -812,6 +812,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FeatherKeyBridge.observeLanguage` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.observeProperNoun` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.observeStripPick` | kotlin fun — `:ffi-bridge` |
+| `FeatherKeyBridge.observeSwipeReplaced` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.observeTap` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.open` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.persist` | kotlin fun — `:ffi-bridge` |
@@ -828,6 +829,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `FeatherKeyBridge.shiftOnTap` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.smartQuote` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.suggest` | kotlin fun — `:ffi-bridge` |
+| `FeatherKeyBridge.swipeBias` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyBridge.tapOffsets` | kotlin fun — `:ffi-bridge` |
 | `FeatherKeyCore` | struct — `featherkey-core` |
 | `FeatherKeyCore::active_languages` | method — `featherkey-core` |
