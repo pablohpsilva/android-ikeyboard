@@ -567,3 +567,41 @@ wrong. Both are corrected above rather than left for the build to discover.
 
 The plan carries its own audit log with four further findings, all of which are
 about the plan's fidelity to the code rather than about this design.
+
+### Pass 4 — ⚠️ Design realized; one duplication it did not know about
+
+Built as `283459e`, `65072c2`, `68820a9`, `fb6d939`. The design held: no FFI
+change (`bindings_check --check` OK), `frequencies` and every reader untouched,
+`BLOB_KEY` untouched, the sparse map in its own blob, and the policy crate free
+of any dependency. See the plan's Pass 3 for the build evidence and for two
+defects the build turned up.
+
+**The finding this design missed, and should have.** §5.1 wired
+`CorrectionSignal::RevertAfterAutocorrect` to `note_kept`, presenting it as the
+mechanism that makes one revert enough. The Android shell **already** does this,
+and more strongly: `CommitEngine.kt:246-248` calls `bridge.addToDictionary(word)`
+on that same signal, and `add_to_dictionary` **whitelists**. So on a real device
+a reverted word was already `Standing::Mine` — via `whitelisted`, not `kept` —
+before this slice existed.
+
+Three consequences, none of which invalidate the work:
+
+1. **The defect BR-77 actually fixes is the `observe`/`is_known` path**, not the
+   revert path. `learnWord` observes every committed word, and `is_known` was
+   `contains_key`, so one typed typo bought permanent protection. That is what
+   Task 4 removes, and it was never reachable through the revert route.
+2. **The revert rule now exists twice** — as a Kotlin whitelist and as a Rust
+   `kept` counter. They agree, so nothing is broken, but two copies of one rule
+   is the duplication CLAUDE.md §4 calls a defect rather than a style issue.
+3. **The two copies are not equivalent, and the Kotlin one is worse.** A
+   whitelist entry is permanent and unconditional; `kept` is evidence that a
+   later policy could weigh, decay or overturn. BR-77 asks for protection that
+   is *losable*, and `addToDictionary` cannot lose.
+
+**Follow-up (not in this slice):** drop `addToDictionary` from the shell's
+revert path and let the core's `note_kept` own the rule, so it lives in one
+place and stays revisable. That is a behaviour change on the device path and
+deserves its own increment and its own device acceptance — it is not a
+tidy-up to fold into this one.
+
+**Why ⚠️:** device acceptance (§9.4) has not been run.

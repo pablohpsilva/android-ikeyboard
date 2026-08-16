@@ -1072,6 +1072,70 @@ Design coverage — every §4 and §5 element maps to a task:
 hidden: the `TYPO` fixture choice in Task 3, and whether `EARN = 3` survives
 contact with a real person's typing (Task 5).
 
+### Pass 3 — ⚠️ Tasks 1–4 built and host-verified; Task 5 (device) not run
+
+Commits: `283459e` (crate), `65072c2` (store), `68820a9` (wiring), `fb6d939`
+(veto). Evidence: `cargo test --workspace` 860 passed / 0 failed;
+`ci-local.sh` ALL GATES PASSED; coverage 98.71% region / **99.05% line** (floor
+99%); `bindings_check --check` OK, so the zero-FFI claim held and no `.so`
+rebuild is owed.
+
+TDD order was followed and the failure seen at every task, not assumed:
+
+| Task | The RED that was actually observed |
+|---|---|
+| 1 | `unresolved imports super::standing, super::Standing, super::WordEvidence, super::EARN` |
+| 2 | `cannot find struct Dispute`; then `cannot find value DISPUTE_CAP`, `no method named note_kept` |
+| 3 | 3 failed: `reverting_an_autocorrect_defends_the_word_the_user_typed`, `deleting_and_retyping_a_word_rejects_it`, `picking_a_word_from_the_strip_defends_it` |
+| 4 | 2 failed: `a_word_typed_once_is_no_longer_treated_as_intended`, `a_habitual_typo_the_user_keeps_fixing_stays_correctable` |
+
+**Deviations from this plan, all deliberate:**
+
+1. **Task 1 Step 5 said "in sorted position".** `core/Cargo.toml`'s `members`
+   list is append-ordered, not sorted. Appended, following the file.
+2. **Two file splits the plan did not foresee**, both forced by the 500-line
+   fitness limit and both pure moves: `personalization/src/lib.rs` → `tests.rs`
+   (618 lines), `featherkey-core/src/learn/tests.rs` → `tests/disputes.rs`
+   (529 lines). No test content changed in either.
+3. **Task 2's saturation test was widened** to assert `rejected` saturates too,
+   not only `kept`. The plan tested one of the two `saturating_add` calls.
+
+**Two findings the build produced that the plan did not predict:**
+
+4. **A stale-snapshot defect in `choose_correction` (`correct.rs`).** The
+   no-winner path returned early *without* clearing `last_correction`, so a
+   later `observe_autocorrect_outcome` trained the gate against whatever word
+   was corrected some arbitrary time earlier. Pre-existing and near-harmless
+   while it only nudged a gate — but once a revert also grants a permanent
+   veto, it would hand that veto to a word the user never defended. Fixed in
+   `fb6d939` with the regression test
+   `a_revert_after_a_vetoed_word_defends_nothing`.
+
+5. **A second pre-existing test had its premise retired**, beyond the one this
+   plan predicted. `repeatedly_reverting_one_correction_suppresses_it`
+   (`tests/autocorrect_gate.rs`) reverted "xat" eight times and asserted the
+   gate had pushed it under the floor with `withheld: Some("cat")`. One revert
+   now makes "xat" the user's word, so the veto fires *before* the gate and
+   there is no withheld candidate. Replaced by
+   `reverting_a_correction_once_stops_it_recurring` (the stronger claim) plus
+   `a_revert_still_trains_the_gate_for_other_words` (pinning that BR-77
+   short-circuits the repeat of one word, not the gate's cross-word learning).
+   The BDD scenarios in `features/autocorrect-gate.feature` moved with them.
+   Decided, not patched green: the old test asserted a *mechanism* that BR-77
+   supersedes, while its user-visible claim ("stop repeating a fix I keep
+   reverting") is now satisfied after one revert instead of eight.
+
+**Consent gating, checked rather than assumed.** `should_suppress` covers BR-26
+only. BR-22 (the "learn from what I type" switch) is enforced in the shell:
+`observeGate() = learningEnabled && !field.isSensitive()`
+(`LearningHandler.kt:57`) guards all three call sites —
+`CommitEngine.kt:45`, `:239`, and `emitOutcome`. The new writes inherit that
+gate; none was added, moved or widened.
+
+**Why ⚠️ and not ✅:** Task 5 has not been run. Every claim above is a host
+claim. Nothing here is evidence the keyboard behaves correctly on a phone
+(CLAUDE.md §3.1), and `EARN = 3` remains an unvalidated guess.
+
 ## Rollback
 
 Each task is one commit and they are independent in the reverse order they landed. Task 4 alone restores the old behaviour (`git revert` the autocorrect commit) while leaving the crate and the counters in place, harmlessly collecting evidence. No persisted data is destroyed by a revert: the dispute blob simply stops being read. There is no schema migration to undo, which is the main reason §8 chose a separate blob over a version bump.
