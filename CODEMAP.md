@@ -94,7 +94,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 | `:app` | `com.featherkey.app` | 1 | 0 |
 | `:ffi-bridge` | `com.featherkey.ffi` | 1 | 1 |
 | `:ime-service` | `com.featherkey.ime`, `com.featherkey.ime.input` | 20 | 9 |
-| `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 17 | 5 |
+| `:keyboard-view` | `com.featherkey.keyboard`, `com.featherkey.keyboard.render` | 17 | 6 |
 | `:onboarding` | `com.featherkey.onboarding` | 4 | 1 |
 | `:platform-services` | `com.featherkey.platform` | 14 | 8 |
 | `:settings-ui` | `com.featherkey.settings`, `com.featherkey.settings.sections` | 10 | 0 |
@@ -517,7 +517,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `KeyRepeat.kt` — `object KeyRepeat` — fun `KeyRepeat.next` — val/var `KeyRepeat.INITIAL_MS`, `KeyRepeat.MIN_MS`, `KeyRepeat.START_MS`, `KeyRepeat.STEP_MS`
 - `KeyboardGeometry.kt` — `object KeyboardGeometry`; `class Rect4`; `class StripRects`; `class CellLayoutKey` — fun `KeyboardGeometry.bottomBandPx`, `KeyboardGeometry.contentTopPx`, `KeyboardGeometry.dialRowPx`, `KeyboardGeometry.metricScale`, `KeyboardGeometry.stripSubRects`, `KeyboardGeometry.totalHeightPx` — val/var `CellLayoutKey.affixKeys`, `CellLayoutKey.dialRowsVersion`, `CellLayoutKey.height`, `CellLayoutKey.keysVersion`, `CellLayoutKey.pageOrdinal`, `CellLayoutKey.width`, `KeyboardGeometry.DIAL_ROW_FACTOR`, `KeyboardGeometry.MAX_METRIC_SCALE`, `KeyboardGeometry.MIN_METRIC_SCALE`, `KeyboardGeometry.REFERENCE_SHORT_SIDE_DP`
 - `KeyboardView.kt` — `class RenderKey`; `enum class FunctionKey`; `enum class InitialPage`; `class KeyboardView` — fun `KeyboardView.applyAppearance`, `KeyboardView.armShift`, `KeyboardView.consumeShift`, `KeyboardView.onAttachedToWindow`, `KeyboardView.onConfigurationChanged`, `KeyboardView.onDetachedFromWindow`, `KeyboardView.onDraw`, `KeyboardView.onMeasure`, `KeyboardView.onTouchEvent`, `KeyboardView.resetPage`, `KeyboardView.setDialpadRows` — val/var `KeyboardView.affixKeys`, `KeyboardView.capsLocked`, `KeyboardView.emojiCategories`, `KeyboardView.hapticsEnabled`, `KeyboardView.heightScale`, `KeyboardView.imeNavBarPresent`, `KeyboardView.keyOutlines`, `KeyboardView.keys`, `KeyboardView.onAccentAlternates`, `KeyboardView.onAccentKey`, `KeyboardView.onCharKey`, `KeyboardView.onEmoji`, `KeyboardView.onFunctionKey`, `KeyboardView.onGesture`, `KeyboardView.onKeyTouch`, `KeyboardView.onShiftTap`, `KeyboardView.onSuggestion`, `KeyboardView.recents`, `KeyboardView.shiftMode`, `KeyboardView.shifted`, `KeyboardView.spaceHint`, `KeyboardView.suggestions`
-- `ShiftMode.kt` — `enum class ShiftMode`
+- `ShiftMode.kt` — `enum class ShiftMode` — fun `ShiftMode`
 - `CellLayout.kt` — *(no public declarations)*
 - `EmojiPage.kt` — *(no public declarations)*
 - `HeightAnimation.kt` — *(no public declarations)*
@@ -527,7 +527,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - `Palette.kt` — *(no public declarations)*
 - `SystemBars.kt` — *(no public declarations)*
 - `TouchDispatch.kt` — *(no public declarations)*
-- **Tests:** 5 file(s) — `AccentSessionTest.kt`, `AlternatesTest.kt`, `DialpadTest.kt`, `KeyRepeatTest.kt`, `KeyboardGeometryTest.kt`
+- **Tests:** 6 file(s) — `AccentSessionTest.kt`, `AlternatesTest.kt`, `DialpadTest.kt`, `KeyCapTest.kt`, `KeyRepeatTest.kt`, `KeyboardGeometryTest.kt`
 
 ### :onboarding
 
@@ -1325,7 +1325,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `shift_after_auto_caps` | fn — `featherkey-smart-typing::shift` |
 | `shift_after_letter` | fn — `featherkey-smart-typing::shift` |
 | `shift_on_tap` | fn — `featherkey-smart-typing::shift` |
-| `ShiftMode` | enum — `featherkey-smart-typing::shift`; kotlin enum class — `:keyboard-view` |
+| `ShiftMode` | enum — `featherkey-smart-typing::shift`; kotlin enum class — `:keyboard-view`; kotlin fun — `:keyboard-view` |
 | `ShiftState` | kotlin enum class — `:ffi-bridge` |
 | `smart_quote` | fn — `featherkey-smart-typing` |
 | `Source` | enum — `featherkey-contracts` |

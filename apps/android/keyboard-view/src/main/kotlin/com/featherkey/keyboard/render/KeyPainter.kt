@@ -22,6 +22,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import com.featherkey.keyboard.KeyboardView
+import com.featherkey.keyboard.keyCap
 
 internal class KeyPainter : KeyIcons() {
 
@@ -92,8 +93,12 @@ internal class KeyPainter : KeyIcons() {
 
     private fun KeyboardView.drawKeys(canvas: Canvas, c: Palette) {
         for (cell in cells) when (cell) {
+            // The letter shown is the letter that will commit: keyCap is the same
+            // rule TouchHandler applies on commit (BR-76). The single-char guard
+            // predates it and stays — a multi-character label is a word, not a
+            // letter, and casing it whole would be wrong.
             is Cell.Letter -> drawTextKey(canvas, cell.rect, c, cell === pressed,
-                if (cell.label.length == 1) cell.label.uppercase() else cell.label, rowHeight * 0.44f)
+                if (cell.label.length == 1) shiftMode.keyCap(cell.label) else cell.label, rowHeight * 0.44f)
             is Cell.Char ->
                 // On the dialpad every digit renders through drawDialKey so 1/0/./,
                 // (no letters) match the size and baseline of 2-9 (an empty sub draws
@@ -173,7 +178,7 @@ internal class KeyPainter : KeyIcons() {
             } else {
                 labelPaint.color = c.label
             }
-            val text = if (shifted) variants[i].uppercase() else variants[i]
+            val text = shiftMode.keyCap(variants[i])
             val cy = cell.centerY() - (labelPaint.ascent() + labelPaint.descent()) / 2
             canvas.drawText(text, cell.centerX(), cy, labelPaint)
         }

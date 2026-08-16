@@ -511,6 +511,49 @@ def check_ffi_portable_types(v: Violations) -> None:
                       "(spec §0.1 portable subset)")
 
 
+# The board's letter labels and the letters the board commits are one piece of
+# knowledge, and it lives in exactly one place: `ShiftMode.keyCap` in
+# :keyboard-view. It got split once — KeyPainter drew `label.uppercase()`
+# unconditionally while TouchHandler upper-cased only when shifted — and the
+# result was a keyboard whose keys all read `A` and typed `a`, with no way for
+# the user to see which case the next keystroke would land in (BR-76).
+#
+# Rather than trust a comment, fail the build on the shape of the mistake: a
+# shift-state test in the same expression as an upper-casing call.
+KEY_CAP_HOME = "ShiftMode.kt"
+_SHIFT_STATE = re.compile(r"\b(?:shifted|shiftMode)\b")
+_UPPERCASING = re.compile(r"\.uppercase\s*\(")
+
+
+def key_cap_reimplementations(src: str) -> list[tuple[int, str]]:
+    """(line number, line) for each line deriving a key's case from shift state.
+
+    Line-scoped, like every other scan here: a copy of the rule split across
+    two lines would slip through. That is an accepted limit, not an oversight —
+    the check exists to catch the idiom someone reaches for when they need a
+    capital letter in a hurry, which is written on one line.
+    """
+    out: list[tuple[int, str]] = []
+    for n, line in enumerate(src.splitlines(), 1):
+        code = _strip_noncode(line)
+        if _SHIFT_STATE.search(code) and _UPPERCASING.search(code):
+            out.append((n, line.strip()))
+    return out
+
+
+def check_one_key_cap_rule(v: Violations) -> None:
+    """Only ShiftMode.kt may decide a key's case from the shift state (BR-76)."""
+    for path in kotlin_sources():
+        if path.name == KEY_CAP_HOME:
+            continue
+        for n, line in key_cap_reimplementations(path.read_text(encoding="utf-8")):
+            v.add("one-key-cap-rule",
+                  f"{path.relative_to(REPO.parent).as_posix()}:{n}",
+                  f"derives a key's case from the shift state ({line!r}) — call "
+                  f"`ShiftMode.keyCap` instead, so what a key shows is what it "
+                  f"commits (BR-76)")
+
+
 def main() -> int:
     v = Violations()
     check_file_sizes(v)
@@ -521,12 +564,13 @@ def main() -> int:
     check_layered_dependencies(v)
     check_ffi_portable_types(v)
     check_tools_do_not_mutate_the_tree(v)
+    check_one_key_cap_rule(v)
 
     if v.ok():
         print("fitness: all architectural rules pass "
               f"(<= {MAX_FILE_LINES} lines/file, <= {MAX_FN_LINES} lines/fn, "
               "core purity, acyclic DAG, inward dependency rule, "
-              "portable FFI types, gates are read-only)")
+              "portable FFI types, gates are read-only, one key-cap rule)")
         return 0
 
     print(f"fitness: {len(v.items)} violation(s):", file=sys.stderr)

@@ -14,6 +14,8 @@ import com.featherkey.ime.FeatherKeyImeService
 import com.featherkey.ime.FeatherKeyImeService.Companion.AMBIGUOUS_TAP_RATIO
 import com.featherkey.ime.TapDisambiguator
 import com.featherkey.keyboard.RenderKey
+import com.featherkey.keyboard.ShiftMode
+import com.featherkey.keyboard.keyCap
 
 internal fun FeatherKeyImeService.renderKeys(): List<RenderKey> =
     runCatching {
@@ -36,7 +38,9 @@ internal fun FeatherKeyImeService.handleTouch(x: Float, y: Float) {
     val decoded = chooseKey(result) ?: return
     observeTap(decoded, x, y)
     val kb = keyboard
-    val ch = if (kb?.shifted == true) decoded.uppercase() else decoded
+    // keyCap, not a local upper-case: the board draws its letters through the
+    // same call, so what the key shows is what this commits (BR-76).
+    val ch = (kb?.shiftMode ?: ShiftMode.OFF).keyCap(decoded)
     // A typed character is an intervening event: it clears the autocorrect
     // revert lookback so a later backspace isn't misread as undoing a correction
     // that happened words ago (CorrectionDetector's one-slot contract).
@@ -80,7 +84,9 @@ internal fun FeatherKeyImeService.handleAccent(ch: String) {
     val ic = currentInputConnection ?: return
     atomicSpan = 0 // an explicit letter pick edits the word char-by-char
     val kb = keyboard
-    val out = if (kb?.shifted == true) ch.uppercase() else ch
+    // Same rule as the popup that offered it — drawAccentPopup draws each
+    // variant through keyCap, so `É` in the popup commits `É` (BR-76).
+    val out = (kb?.shiftMode ?: ShiftMode.OFF).keyCap(ch)
     // An explicit letter pick is an intervening event, like a decoded tap: it
     // clears the autocorrect revert lookback (CorrectionDetector's contract).
     clearCorrectionLookback()
