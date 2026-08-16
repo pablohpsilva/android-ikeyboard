@@ -43,7 +43,7 @@ use featherkey_dictionary::Dictionary;
 use featherkey_language_momentum::Momentum;
 use featherkey_locale_manager::LocaleManager;
 use featherkey_personalization::Personalization;
-use featherkey_word_standing::{standing, Standing, WordEvidence};
+use featherkey_word_standing::{standing, Standing};
 
 mod rank;
 
@@ -129,7 +129,7 @@ impl NoClobberCorrector {
         // BR-77: the user's own vocabulary vetoes a correction only once the
         // word has EARNED it. The test here used to be `is_known`, which
         // answered "have I ever typed this" — so one typo became permanent.
-        if standing(&self.evidence(word)) == Standing::Mine {
+        if standing(&self.personalization.evidence(word)) == Standing::Mine {
             return true;
         }
         // Validity is case-insensitive so a legitimately capitalized word (e.g.
@@ -144,17 +144,6 @@ impl NoClobberCorrector {
             || device_known.iter().any(|w| w.eq_ignore_ascii_case(word))
     }
 
-    /// Join the store's plain counters into the policy crate's evidence. Kept
-    /// here rather than on [`Personalization`] so the store never depends on
-    /// the policy's vocabulary — the two have different reasons to change.
-    fn evidence(&self, word: &str) -> WordEvidence {
-        WordEvidence {
-            typed: self.personalization.frequency(word),
-            kept: self.personalization.kept(word),
-            rejected: self.personalization.rejected(word),
-            whitelisted: self.personalization.is_whitelisted(word),
-        }
-    }
 }
 
 /// The no-clobber outcome: `word` committed verbatim, nothing applied.

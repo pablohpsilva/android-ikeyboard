@@ -300,3 +300,35 @@ fn distinct_words_are_counted_independently() {
     assert_eq!(p.frequency("b"), 2);
     assert_eq!(p.frequency("c"), 0);
 }
+
+// ---- The evidence join (design 2026-08-16-swipe-word-standing §4.1) --------
+
+#[test]
+fn evidence_joins_the_four_counters_the_policy_needs() {
+    let mut p = Personalization::new();
+    p.observe("cat");
+    p.observe("cat");
+    p.note_kept("cat");
+    p.note_rejected("cat");
+    p.whitelist("dog");
+    assert_eq!(
+        p.evidence("cat"),
+        WordEvidence {
+            typed: 2,
+            kept: 1,
+            rejected: 1,
+            whitelisted: false
+        }
+    );
+    assert_eq!(
+        p.evidence("dog"),
+        WordEvidence {
+            typed: 0,
+            kept: 0,
+            rejected: 0,
+            whitelisted: true
+        }
+    );
+    // A word with no history at all is the zero value, not an error.
+    assert_eq!(p.evidence("zzz"), WordEvidence::default());
+}

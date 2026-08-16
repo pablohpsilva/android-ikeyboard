@@ -584,6 +584,7 @@ name = "featherkey-personalization"
 version = "0.0.0"
 dependencies = [
  "featherkey-contracts",
+ "featherkey-word-standing",
  "proptest",
 ]
 

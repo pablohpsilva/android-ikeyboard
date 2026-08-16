@@ -26,6 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use featherkey_contracts::{Namespace, SecureStore, StoreError};
+use featherkey_word_standing::WordEvidence;
 
 mod codec;
 
@@ -218,6 +219,26 @@ impl Personalization {
     #[must_use]
     pub fn rejected(&self, word: &str) -> u32 {
         self.disputes.get(word).map_or(0, |d| d.rejected)
+    }
+
+    /// Everything the user's own behaviour says about `word`, gathered into the
+    /// shape the standing policy consumes.
+    ///
+    /// The join lives here, beside the four counters it reads, so it has one
+    /// definition: both the autocorrect veto (BR-12/BR-77) and the swipe bias
+    /// (BR-78) need it, and a second copy would be two places to update when
+    /// the evidence gains a term. Only the *gathering* is here — the policy
+    /// over it (`standing`, `EARN`, the tiers) stays in
+    /// `featherkey-word-standing`, so tuning still never touches the crate that
+    /// owns the encrypted blob.
+    #[must_use]
+    pub fn evidence(&self, word: &str) -> WordEvidence {
+        WordEvidence {
+            typed: self.frequency(word),
+            kept: self.kept(word),
+            rejected: self.rejected(word),
+            whitelisted: self.is_whitelisted(word),
+        }
     }
 
     /// Record that the user defended `word` — reverted an autocorrect of it, or

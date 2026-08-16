@@ -71,7 +71,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-neural-ranker` | domain | Tiny neural re-ranker: a 9-slot feature vector (including the confidence-gated lm_logprob LM term) and a cold-start prior that reproduces the linear candidate ranking. | contracts, nn |
 | `featherkey-neural-tap` | domain | Learn a per-user coordinate warp — a bounded `(Δx, Δy)` pixel shift over a normalized tap position `(nx, ny)` in `[-1,1]` — that generalizes a person's systematic tap bias across keys, rather than per-key. | contracts, nn |
 | `featherkey-nn` | domain | Tiny, dependency-free neural substrate — 1-hidden-layer MLP | — |
-| `featherkey-personalization` | domain | Learn the user's vocabulary/whitelist and own the user dictionary — the sole writer of the lexical learned-data domain (`Namespace::UserDict`, ADR-14). | contracts |
+| `featherkey-personalization` | domain | Learn the user's vocabulary/whitelist and own the user dictionary — the sole writer of the lexical learned-data domain (`Namespace::UserDict`, ADR-14). | contracts, word-standing |
 | `featherkey-prediction` | domain | Rank prefix-completion suggestions from the active-language lexicons behind the `Predictor` port. | context, contracts, dictionary, fold |
 | `featherkey-propercase` | domain | Proper-noun capitalization decision: fold-keyed lexicon lookup with a common-word guard. | fold |
 | `featherkey-sensitive-context` | domain | Decide whether the current editor field is sensitive and must therefore suppress learning and prediction (the BR-26 gate). | contracts |
@@ -365,10 +365,10 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 
 - **Path:** `core/crates/personalization` — **Layer:** domain
 - **One job:** Learn the user's vocabulary/whitelist and own the user dictionary — the sole writer of the lexical learned-data domain (`Namespace::UserDict`, ADR-14).
-- **Depends on:** `featherkey-contracts`
+- **Depends on:** `featherkey-contracts`, `featherkey-word-standing`
 - **Serves:** BR-7, BR-9, BR-11, BR-13, BR-14, BR-57
 - **Structs:** `Personalization`
-- **Methods:** `Personalization::frequencies`, `Personalization::frequency`, `Personalization::import`, `Personalization::is_known`, `Personalization::is_whitelisted`, `Personalization::kept`, `Personalization::load`, `Personalization::new`, `Personalization::note_kept`, `Personalization::note_rejected`, `Personalization::observe`, `Personalization::observe_proper_noun`, `Personalization::persist`, `Personalization::proper_nouns`, `Personalization::rejected`, `Personalization::whitelist`
+- **Methods:** `Personalization::evidence`, `Personalization::frequencies`, `Personalization::frequency`, `Personalization::import`, `Personalization::is_known`, `Personalization::is_whitelisted`, `Personalization::kept`, `Personalization::load`, `Personalization::new`, `Personalization::note_kept`, `Personalization::note_rejected`, `Personalization::observe`, `Personalization::observe_proper_noun`, `Personalization::persist`, `Personalization::proper_nouns`, `Personalization::rejected`, `Personalization::whitelist`
 - **Integration tests:** `tests/roundtrip.rs`
 
 ### featherkey-prediction
@@ -1237,6 +1237,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `OnboardingFlow` | kotlin fun — `:onboarding` |
 | `Outcome` | enum — `featherkey-correction-events` |
 | `Personalization` | struct — `featherkey-personalization` |
+| `Personalization::evidence` | method — `featherkey-personalization` |
 | `Personalization::frequencies` | method — `featherkey-personalization` |
 | `Personalization::frequency` | method — `featherkey-personalization` |
 | `Personalization::import` | method — `featherkey-personalization` |
