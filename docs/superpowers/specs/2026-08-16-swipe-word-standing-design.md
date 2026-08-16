@@ -644,3 +644,47 @@ droppable (§4.5, §9.3); the stale `lb` lexicon is out of scope (§9.4).
 
 Design phase exits. No verification command was run because no code exists yet —
 the build phase's gate is where test evidence belongs.
+
+### Pass 4 (build) — ⚠️ Done but unverified on device
+
+Increments 1–6 are built. Task 7 (§4.5, the context signal) is **not built** and
+remains droppable.
+
+```
+bash core/tools/ci-local.sh   ->  ci-local: ALL GATES PASSED
+                                  18 steps, 0 FAIL
+Rust     1964 passed / 0 failed
+Kotlin    182 tests / 0 skipped / 0 failures
+          (ime-service 87, keyboard-view 56, platform-services 37, ffi-bridge 2)
+Coverage  99.18% line (gate: >= 99%)
+```
+
+**The first gate run failed with four violations and is recorded because the
+way it nearly passed matters more than the failures.** The run was invoked as
+`ci-local.sh; echo "CI EXIT=$?"`, so the reported exit code was `echo`'s — `0` —
+while `ci-local.sh` itself exited `1`. A verdict was available that said the
+opposite of the truth, from a command that looked reasonable. The log said
+`ci-local: FAILURES ABOVE`. This is §6's "green, silent, wrong" reproduced by
+the harness rather than the script: **never let anything follow a gate on the
+same command line.**
+
+The four real failures, all introduced by this work: `rustfmt` (4 files);
+`kt-fn-length` (`handleGesture` 66 > 60, from added comments); CODEMAP stale
+(the BR-79 scenario was added after the last regeneration); and the tooling
+tests, which caught the latter two independently. Fixing the function length
+pushed `score.rs` to 506 > 500, so its tests moved to `score/tests.rs` — the
+count held at 20, which is what distinguishes a split from a loss.
+
+**What is NOT verified, stated plainly:**
+
+- **Nothing has run on a phone.** The FFI checksum changed (§5), so all three
+  ABIs' `.so` must be rebuilt before an APK, or the bridge is dead on-device
+  while every gate above stays green.
+- **I-4's second half has no host test.** "Picking the first suggestion still
+  promotes it" lives in `CommitEngine.commitSuggestion`, an extension on
+  `InputMethodService`, which cannot be constructed off-device. The `index > 0`
+  trap is guarded by the branch and its comment only. Device acceptance is the
+  verification, and until it runs this invariant is asserted by construction,
+  not by evidence.
+- **The two discount constants remain guesses** (§9.1). Nothing measured them;
+  the tests pin only their ordering.
