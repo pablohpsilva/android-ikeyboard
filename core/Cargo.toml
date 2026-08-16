@@ -50,6 +50,7 @@ members = [
     "crates/emoji",
     "crates/keymap",
     "crates/easter-egg",
+    "crates/word-standing",
 ]
 
 [workspace.package]

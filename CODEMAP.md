@@ -40,7 +40,7 @@ silence about something real is the one answer this index must never give.
 
 ## 1. Rust core — crate map
 
-35 crates in the `core/` Cargo workspace. Layers run inward:
+36 crates in the `core/` Cargo workspace. Layers run inward:
 `foundation` → `port` → `domain` → `adapter` → `composition`; a crate may
 only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 
@@ -78,6 +78,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-smart-typing` | domain | Decide capitalization and punctuation as pure, deterministic | — |
 | `featherkey-tap-sequence` | domain | decide which real words a *sequence* of ambiguous taps explains. | — |
 | `featherkey-touch-model` | domain | Maintain the per-user adaptive tap-distribution model — the sole writer of tap geometry (ADR-14). | contracts, kernel |
+| `featherkey-word-standing` | domain | Decide whether a learned word has earned the right to veto an autocorrect (BR-77). | — |
 | `featherkey-kernel` | foundation | Define shared value objects and error types that cross module boundaries — no logic, no dependencies. | — |
 | `featherkey-contracts` | port | Define the port traits (driven & driving) that domain crates depend on instead of adapters — no logic, no dependencies beyond `kernel` (ADR-12). | kernel |
 | `uniffi-bindgen-tool` | tooling | Standalone UniFFI bindgen CLI, split out of featherkey-core so the shipped crate does not carry the cli feature tree. | — |
@@ -444,6 +445,17 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 - **Methods:** `TouchModel::covariance`, `TouchModel::is_unbiased`, `TouchModel::load`, `TouchModel::observations`, `TouchModel::observe`, `TouchModel::offset`, `TouchModel::offsets`, `TouchModel::persist`, `TouchModel::unbiased`
 - **Integration tests:** `tests/learning_improves_targeting.rs`
 
+### featherkey-word-standing
+
+- **Path:** `core/crates/word-standing` — **Layer:** domain
+- **One job:** Decide whether a learned word has earned the right to veto an autocorrect (BR-77).
+- **Depends on:** nothing (leaf)
+- **Serves:** BR-12, BR-77
+- **Structs:** `WordEvidence`
+- **Enums:** `Standing`
+- **Free functions:** `standing`
+- **Constants:** `EARN`
+
 ### uniffi-bindgen-tool
 
 - **Path:** `core/tools/uniffi-bindgen-tool` — **Layer:** tooling
@@ -598,6 +610,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `tap-sequence.feature` | Reading a whole word from ambiguous taps | 4 | BR-5, BR-6 |
 | `touch-model.feature` | Adaptive tap-geometry learning | 2 | BR-7, BR-46 |
 | `typing-controls.feature` | Typing behaviours can be turned off | 6 | BR-15 |
+| `word-standing.feature` | Word standing | 5 | BR-12, BR-77 |
 
 ## 6. Symbol index
 
@@ -742,6 +755,7 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `Direction::is_rtl` | method — `featherkey-layout-engine` |
 | `double_space_period` | fn — `featherkey-smart-typing` |
 | `DOUBLE_TAP_MS` | const — `featherkey-smart-typing::shift` |
+| `EARN` | const — `featherkey-word-standing` |
 | `EasterEgg` | struct — `featherkey-core::ffi::easter_egg` *(internal)* |
 | `EasterEgg::new` | method — `featherkey-core` *(internal)* |
 | `EasterEgg::tap` | method — `featherkey-core` *(internal)* |
@@ -1315,6 +1329,8 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `SpellVerdict` | kotlin object — `:platform-services` |
 | `SpellVerdict.assertsKnown` | kotlin fun — `:platform-services` |
 | `SpellVerdict.usableSuggestions` | kotlin fun — `:platform-services` |
+| `Standing` | enum — `featherkey-word-standing` |
+| `standing` | fn — `featherkey-word-standing` |
 | `StatisticalPredictor` | struct — `featherkey-prediction` |
 | `StatisticalPredictor::new` | method — `featherkey-prediction` |
 | `StatisticalPredictor::new_ranked` | method — `featherkey-prediction` |
@@ -1413,3 +1429,4 @@ a hit means it exists; extend it instead of writing a parallel implementation.
 | `WARP_LR` | const — `featherkey-neural-tap` |
 | `word_left` | fn — `featherkey-editing::cursor` |
 | `word_right` | fn — `featherkey-editing::cursor` |
+| `WordEvidence` | struct — `featherkey-word-standing` |
