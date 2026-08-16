@@ -26,12 +26,25 @@ Feature: The autocorrect gate learns when to trust a correction
     Then a correction is applied
     And the primary candidate is "cat"
 
-  @BR-12
-  Scenario: Repeatedly reverting one correction suppresses it
-    Given I have reverted the "xat" correction to "cat" eight times
+  # Until BR-77 this needed eight reverts and left "cat" surfaced as the
+  # withheld candidate, because suppression was the gate's job alone. One
+  # revert now makes "xat" the user's own word, so the no-clobber veto fires
+  # before the gate is consulted and there is no withheld candidate to report.
+  @BR-77
+  Scenario: Reverting a correction once stops it recurring
+    Given I have reverted the "xat" correction to "cat" once
     When I finish typing the token "xat"
     Then no correction is applied
-    And "cat" is surfaced as the withheld candidate
+    And the committed word is "xat"
+    And no withheld candidate is surfaced
+
+  # BR-77 short-circuits the repeat of ONE word; it does not stop the gate
+  # learning across words.
+  @BR-12
+  Scenario: Reverts on other words still train the gate
+    Given I have reverted the correction for ten other typos once each
+    When I finish typing the token "bxt", which I have never typed before
+    Then no correction is applied
 
   @BR-12
   Scenario: A known word is never clobbered no matter how eager the gate has become

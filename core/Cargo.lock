@@ -365,6 +365,7 @@ dependencies = [
  "featherkey-language-momentum",
  "featherkey-locale-manager",
  "featherkey-personalization",
+ "featherkey-word-standing",
  "proptest",
 ]
 

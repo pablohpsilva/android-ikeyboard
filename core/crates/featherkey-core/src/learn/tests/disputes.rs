@@ -68,3 +68,28 @@ fn nothing_is_recorded_in_a_sensitive_field() {
     assert_eq!(core.personalization.rejected("secret"), 0);
     assert_eq!(core.personalization.kept("secret"), 0);
 }
+
+/// A correction attempt with no winner (the BR-12 veto, or simply no candidate)
+/// must clear the snapshot. Left stale, the next revert would credit a defence
+/// to whatever word was corrected some arbitrary time earlier — handing a
+/// permanent veto to a word the user never defended.
+#[test]
+fn a_revert_after_a_vetoed_word_defends_nothing() {
+    let mut core = correction_core();
+    let c = core
+        .choose_correction(TYPO, &[], no_device())
+        .expect("choose_correction");
+    assert!(c.applied, "fixture must actually correct {TYPO}");
+    // "cat" is in the lexicon, so it is intended and no correction is offered.
+    let vetoed = core
+        .choose_correction("cat", &[], no_device())
+        .expect("choose_correction");
+    assert!(!vetoed.applied);
+    core.observe_autocorrect_outcome(AutocorrectOutcome::Reverted, &non_sensitive());
+    assert_eq!(
+        core.personalization.kept(TYPO),
+        0,
+        "the earlier correction must not be credited by a later, unrelated revert"
+    );
+    assert_eq!(core.personalization.kept("cat"), 0);
+}

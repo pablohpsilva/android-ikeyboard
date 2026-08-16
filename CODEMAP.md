@@ -49,7 +49,7 @@ only depend on the same or an inner layer (ARCHITECTURE.md §3.2, ADR-12).
 | `featherkey-crash-guard` | adapter | Isolate panics at the FFI seam and provide safe-mode fallback. | — |
 | `featherkey-secure-store` | adapter | Encrypt and persist all personal data — implements the `SecureStore` port; redb + AES-256-GCM. | contracts |
 | `featherkey-core` | composition | Be the composition root — wire the domain crates behind the `contracts` ports and present one narrow, UniFFI-ready use-case API to the shell. | autocorrect, autocorrect-gate, candidate-ranker, context, contracts, correction-events, corrections, diagnostics, dictionary, easter-egg, editing, emoji, fold, gesture, input-decoder, kernel, keymap, language-momentum, layout-engine, locale-manager, neural-lm, neural-ranker, neural-tap, personalization, prediction, propercase, secure-store, sensitive-context, smart-typing, tap-sequence, touch-model |
-| `featherkey-autocorrect` | domain | Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12). | candidate-ranker, contracts, dictionary, language-momentum, locale-manager, personalization |
+| `featherkey-autocorrect` | domain | Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12). | candidate-ranker, contracts, dictionary, language-momentum, locale-manager, personalization, word-standing |
 | `featherkey-autocorrect-gate` | domain | Decide whether to trust an autocorrect — a tiny per-user neural gate over the structural features of one correction decision (`GateFeatures`). | contracts, nn |
 | `featherkey-candidate-ranker` | domain | Merge and rank candidates from all sources using language momentum. | contracts, language-momentum |
 | `featherkey-context` | domain | On-device next-word (bigram) model, persisted encrypted under PersonalLm via the SecureStore port. | contracts |
@@ -105,7 +105,7 @@ concerns only; typing logic belongs in the Rust core (SEDD §5.5 rule 2).
 
 - **Path:** `core/crates/autocorrect` — **Layer:** domain
 - **One job:** Decide a correction for a typed token, never clobbering a word the user clearly intended (no-clobber policy, BR-12).
-- **Depends on:** `featherkey-candidate-ranker`, `featherkey-contracts`, `featherkey-dictionary`, `featherkey-language-momentum`, `featherkey-locale-manager`, `featherkey-personalization`
+- **Depends on:** `featherkey-candidate-ranker`, `featherkey-contracts`, `featherkey-dictionary`, `featherkey-language-momentum`, `featherkey-locale-manager`, `featherkey-personalization`, `featherkey-word-standing`
 - **Serves:** BR-12, BR-15, BR-18, BR-45
 - **Structs:** `AvailableCorrection`, `CorrectionAssessment`, `LexiconPack`, `NoClobberCorrector`
 - **Constants:** `CORE_FUZZY_PRIOR`
@@ -578,7 +578,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 
 | Feature file | Title | Scenarios | Requirements |
 |---|---|---|---|
-| `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 4 | BR-12 |
+| `autocorrect-gate.feature` | The autocorrect gate learns when to trust a correction | 5 | BR-12, BR-77 |
 | `autocorrect.feature` | No-clobber autocorrect | 6 | BR-12, BR-18 |
 | `correction-events.feature` | Correction signals from the user's own behaviour | 8 | BR-12, BR-26 |
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |

@@ -17,6 +17,7 @@ featherkey-personalization = { path = "../personalization" }
 featherkey-locale-manager = { path = "../locale-manager" }
 featherkey-candidate-ranker = { path = "../candidate-ranker" }
 featherkey-language-momentum = { path = "../language-momentum" }
+featherkey-word-standing = { path = "../word-standing" }
 
 [lints]
 workspace = true

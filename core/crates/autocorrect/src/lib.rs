@@ -9,8 +9,12 @@
 //! * exactly present in the corrector's own [`Dictionary`], **or**
 //! * exactly present in any active language's lexicon via
 //!   [`LocaleManager::recognizes`], **or**
-//! * known to the user via [`Personalization::is_known`] (learned or
-//!   whitelisted).
+//! * the user's own word — but only once it has **earned** that standing
+//!   (BR-77), which `featherkey-word-standing` decides from the user's own
+//!   behaviour. Merely having typed a word once is not enough: that test was
+//!   [`Personalization::is_known`], and because learning defaults on it made
+//!   every typo the user ever made permanently uncorrectable. An explicit
+//!   dictionary addition still protects a word absolutely.
 //!
 //! Validity is always *exact membership*, never [`LocaleManager::detect`]:
 //! detect answers "which language is this token from?" and scores prefix breadth
@@ -39,6 +43,7 @@ use featherkey_dictionary::Dictionary;
 use featherkey_language_momentum::Momentum;
 use featherkey_locale_manager::LocaleManager;
 use featherkey_personalization::Personalization;
+use featherkey_word_standing::{standing, Standing, WordEvidence};
 
 mod rank;
 
@@ -118,7 +123,13 @@ impl NoClobberCorrector {
     /// held intended because Luxembourgish contains `teheran`, and `cax` because
     /// Portuguese contains `caxias`. A prefix is not a word.
     fn is_intended(&self, word: &str, device_known: &[String]) -> bool {
-        if word.is_empty() || self.personalization.is_known(word) {
+        if word.is_empty() {
+            return true;
+        }
+        // BR-77: the user's own vocabulary vetoes a correction only once the
+        // word has EARNED it. The test here used to be `is_known`, which
+        // answered "have I ever typed this" — so one typo became permanent.
+        if standing(&self.evidence(word)) == Standing::Mine {
             return true;
         }
         // Validity is case-insensitive so a legitimately capitalized word (e.g.
@@ -131,6 +142,18 @@ impl NoClobberCorrector {
             || self.locales.recognizes(word)
             || self.locales.recognizes(&lower)
             || device_known.iter().any(|w| w.eq_ignore_ascii_case(word))
+    }
+
+    /// Join the store's plain counters into the policy crate's evidence. Kept
+    /// here rather than on [`Personalization`] so the store never depends on
+    /// the policy's vocabulary — the two have different reasons to change.
+    fn evidence(&self, word: &str) -> WordEvidence {
+        WordEvidence {
+            typed: self.personalization.frequency(word),
+            kept: self.personalization.kept(word),
+            rejected: self.personalization.rejected(word),
+            whitelisted: self.personalization.is_whitelisted(word),
+        }
     }
 }
 

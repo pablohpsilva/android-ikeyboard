@@ -114,7 +114,14 @@ impl FeatherKeyCore {
         );
         // No winner to weigh (BR-12 veto or no candidate): the gate is never
         // consulted and the no-clobber outcome stands verbatim.
+        //
+        // Clearing the snapshot matters. There was no correction here, so a
+        // following `observe_autocorrect_outcome` has nothing to report on; left
+        // stale it would train the gate — and, since BR-77, credit a defence —
+        // against whatever word was corrected some arbitrary time earlier,
+        // handing a permanent veto to a word the user never defended.
         let Some(av) = assessment.available else {
+            self.last_correction = None;
             return Ok(assessment.correction);
         };
         let features = self.gate_features(text, &av);

@@ -1,8 +1,9 @@
 //! Task 12 — the personalized autocorrect gate, end-to-end via the public API.
 //!
-//! Pins the four BDD scenarios in `core/features/autocorrect-gate.feature`
-//! (`@BR-12`): a strong correction still applies at cold start; repeated
-//! reverts of one correction suppress it; a known/intended word is never
+//! Pins the BDD scenarios in `core/features/autocorrect-gate.feature`: a strong
+//! correction still applies at cold start; one revert stops that correction
+//! recurring (BR-77 — it used to take eight, and the gate alone did the work);
+//! reverts on other words still train the gate; a known/intended word is never
 //! clobbered no matter how eager the gate has become (the no-clobber veto is
 //! absolute and runs *before* the gate is ever consulted); and a sensitive
 //! field records nothing, so the identical revert sequence that suppresses the
@@ -63,21 +64,32 @@ fn a_strong_correction_still_applies_at_cold_start() {
     assert_eq!(got.primary, "cat");
 }
 
+/// BR-77 retired this test's original premise, and the replacement records why.
+///
+/// It used to revert "xat" **eight** times and assert the gate had pushed the
+/// correction under its floor while still surfacing `withheld: Some("cat")` for
+/// the counterfactual signal. That took eight reverts because suppression was
+/// the gate's job alone.
+///
+/// Since BR-77 a single revert makes "xat" the user's own word, so the
+/// no-clobber veto (BR-12) fires first and `choose_correction` returns before
+/// the gate is consulted at all — which is why `withheld` is now `None`. The
+/// user gets what they asked for after one correction instead of eight, and
+/// this asserts that stronger claim rather than the old weaker one.
 #[test]
-fn repeatedly_reverting_one_correction_suppresses_it() {
+fn reverting_a_correction_once_stops_it_recurring() {
     let mut fk = core();
-    // The feature-sensitive prior converges smoothly: a strong correction
-    // crosses the floor in ~4 reverts (product-approved 3-5); 8 is the margin
-    // (mirrors `learn.rs::revert_suppresses_a_repeatedly_reverted_correction`,
-    // proven here through the public API instead of a crate-internal field).
-    for _ in 0..8 {
-        let _ = fk.choose_correction("xat", &[], vec![]).expect("ok");
-        fk.observe_autocorrect_outcome(AutocorrectOutcome::Reverted, &Ordinary);
-    }
+    let first = fk.choose_correction("xat", &[], vec![]).expect("ok");
+    assert!(
+        first.applied,
+        "the fixture must actually correct 'xat' — otherwise this proves nothing"
+    );
+    fk.observe_autocorrect_outcome(AutocorrectOutcome::Reverted, &Ordinary);
+
     let got = fk.choose_correction("xat", &[], vec![]).expect("ok");
     assert!(
         !got.applied,
-        "the user's reverts must push this specific correction under the floor"
+        "one revert must be enough to stop the keyboard fighting the user"
     );
     assert_eq!(
         got.primary, "xat",
@@ -85,8 +97,40 @@ fn repeatedly_reverting_one_correction_suppresses_it() {
     );
     assert_eq!(
         got.withheld.as_deref(),
-        Some("cat"),
-        "the withheld winner is still surfaced for the counterfactual signal"
+        None,
+        "the veto runs before the gate, so there is no withheld winner to report"
+    );
+}
+
+/// The gate still trains on reverts — BR-77 short-circuits the *repeat* of one
+/// word, not the feature-based learning that generalizes across words. Reverts
+/// on one typo must still move the gate's residual for another.
+#[test]
+fn a_revert_still_trains_the_gate_for_other_words() {
+    let mut fk = core();
+    let before = fk
+        .choose_correction("bxt", &[], vec![])
+        .expect("ok")
+        .applied;
+    // Each word can contribute only ONE revert now (the second time round it is
+    // the user's own word), so the eight-ish updates the gate needs to cross its
+    // floor have to come from eight different words.
+    for typo in [
+        "xat", "xog", "xot", "xas", "cxt", "dxg", "hxt", "cax", "dox", "hax",
+    ] {
+        let _ = fk.choose_correction(typo, &[], vec![]).expect("ok");
+        fk.observe_autocorrect_outcome(AutocorrectOutcome::Reverted, &Ordinary);
+    }
+    // "bxt" was never typed by the user, so it has no standing of its own; any
+    // change here is the gate's doing, not the BR-77 veto's.
+    let after = fk
+        .choose_correction("bxt", &[], vec![])
+        .expect("ok")
+        .applied;
+    assert!(
+        before && !after,
+        "reverts elsewhere must still push an untouched word's correction under \
+         the floor (before={before}, after={after})"
     );
 }
 
@@ -118,10 +162,11 @@ fn a_known_word_is_never_clobbered_regardless_of_gate_state() {
 #[test]
 fn a_sensitive_field_records_nothing_for_the_gate() {
     let mut fk = core();
-    // The identical 8-revert sequence that suppresses the correction in an
-    // ordinary field (see `repeatedly_reverting_one_correction_suppresses_it`)
+    // A revert sequence that in an ordinary field would suppress this after the
+    // very first one (see `reverting_a_correction_once_stops_it_recurring`)
     // must leave it fully applying here — proving the sensitive-field gate
     // drops the signal entirely, rather than merely training it more slowly.
+    // Eight rounds, not one, so the assertion also covers the gate path.
     for _ in 0..8 {
         let _ = fk.choose_correction("xat", &[], vec![]).expect("ok");
         fk.observe_autocorrect_outcome(AutocorrectOutcome::Reverted, &Sensitive);
