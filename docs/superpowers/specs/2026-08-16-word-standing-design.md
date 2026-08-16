@@ -320,13 +320,29 @@ than silently mis-parsed." Today's line format is `count<TAB>word` for
 frequencies, decoded with `split_once(FIELD_SEP)`, plus bare words for the
 whitelist. Two counters per word are added, so:
 
-- **Encoding.** Bump the key to `b"v2"`. On load, read `v2`; if absent, read
-  `v1` and construct the model with `kept = rejected = 0`. The alternative —
-  keeping `v1` and making the line format self-describing by tab count — parses
-  correctly (words cannot contain a tab, guaranteed by `is_storable`) but is
-  cleverness where the constant already promised explicitness. Take the key bump.
-- **The stale `v1` blob** should be removed only after the first successful
-  `v2` write, never before, so an interrupted upgrade cannot lose learned data.
+- **Encoding — corrected during planning.** An earlier draft of this section
+  proposed bumping `BLOB_KEY` to `b"v2"` with a `v1` fallback. That is more work
+  than the problem needs and touches a format that has no reason to change.
+  `codec.rs`'s own module doc explains why the proper-noun map got its **own
+  blob**: the main blob classifies a line purely by whether it contains a tab, so
+  a third record kind cannot safely share it.
+
+  Disputes take the same route: a new key `DISPUTE_KEY = b"disputes_v1"` under
+  the same `Namespace::UserDict`, with its own encode/decode pair. `BLOB_KEY`,
+  its format, and every reader of it are then **completely untouched**.
+
+- **Migration becomes a non-event.** `PROPER_KEY` already establishes the
+  pattern and the wording — "an install without this key loads an empty set"
+  (`lib.rs:38`). A pre-BR-77 install simply has no dispute blob and loads an
+  empty map. There is no version fallback to write, no stale blob to delete, and
+  no upgrade path that can lose data. The un-poisoning still happens for free,
+  because it comes from the `standing()` rule, not from the storage.
+
+- **Atomicity.** `persist` will now write three blobs rather than two. They are
+  independent by construction — a dispute entry for a word absent from
+  `frequencies` is meaningful and harmless — so a partial write cannot produce
+  an inconsistent model. The atomicity promise that matters (frequencies and
+  whitelist landing together) is unchanged, since they still share one blob.
 
 ### 8.1 The frequency map is unbounded — a pre-existing condition
 
@@ -349,6 +365,26 @@ policy, and the same wording, as `observe_proper_noun`.
 
 The unbounded `frequencies` map is recorded as a **separate follow-up**, not
 silently absorbed here.
+
+### 8.2 A second symptom of the same root, found while planning
+
+`FeatherKeyCore::build_corrector` (`correct.rs:154`) runs on **every**
+`choose_correction` — that is, once per word boundary, on the typing path — and
+line 167 does `self.personalization.clone()`. `Personalization` owns the
+unbounded `frequencies` map, so every word boundary deep-clones every word the
+user has ever typed.
+
+This is the same class of defect as the per-keystroke `Dictionary` deep-clone
+fixed earlier with an `Arc`, one level less severe because it is per word rather
+than per keystroke. It is **pre-existing and out of scope here**, but it is
+recorded because SP4 touches this exact structure and because it compounds §8.1:
+an unbounded map that is also cloned per word gets worse along two axes at once.
+
+What SP4 owes it: **do not make it measurably worse.** The sparse, capped
+`disputes` map adds a clone of a structure bounded by the number of words the
+user has actively fought over — a set that cannot grow faster than the user
+reverts corrections. The plan must not, for convenience, put dispute data
+anywhere that grows with vocabulary.
 - **Migration is deliberately absent, and that is the point.** An existing
   install's counts are already on the device. Under the new rule every word
   typed fewer than `EARN` times silently loses its veto the moment the new
@@ -499,5 +535,35 @@ The claims that could be checked against the code, were:
 design cannot be "verified" in the sense §1.1 means — that verdict belongs to
 the build. The remaining risk is not in the analysis but in the two things only
 running code can settle: whether `EARN = 3` behaves well for a real person
-(§9.1), and whether the v1→v2 load path is correct on a device carrying real
-learned data (§8). Both are named, both are on the plan's critical path.
+(§9.1), and whether the load path is correct on a device carrying real learned
+data (§8). Both are named, both are on the plan's critical path.
+
+### Pass 3 — ⚠️ Design revised by the planning phase
+
+Writing the plan against the actual code found two things this document had
+wrong. Both are corrected above rather than left for the build to discover.
+
+1. **§8's storage plan was more work than the problem needed.** It proposed
+   bumping `BLOB_KEY` to `b"v2"` with a `v1` fallback and a stale-blob deletion.
+   But `codec.rs`'s module doc already explains why the proper-noun map got its
+   **own blob** — the main blob classifies a line purely by whether it contains
+   a tab, so a third record kind cannot safely share it. Disputes take the same
+   route: a new `DISPUTE_KEY`, its own encode/decode pair, `BLOB_KEY` and every
+   reader of it completely untouched.
+
+   This is strictly better on every axis that matters here: no format change to
+   an existing blob, no version fallback, no stale blob to delete, no upgrade
+   path that can lose data, and a rollback that destroys nothing. It also
+   follows a pattern already established in the same file, which is the DRY
+   answer to *how* rather than *what*.
+
+2. **New §8.2 — a second symptom of the unbounded map.**
+   `build_corrector` (`correct.rs:154`) runs per word boundary on the typing
+   path and clones the whole `Personalization`, unbounded `frequencies` and all.
+   Same class as the per-keystroke `Dictionary` clone fixed earlier with an
+   `Arc`, one level less severe. Pre-existing and out of scope, but recorded
+   because SP4 touches this structure and because it constrains the design: the
+   dispute map must stay bounded by *disagreements*, never by vocabulary.
+
+The plan carries its own audit log with four further findings, all of which are
+about the plan's fidelity to the code rather than about this design.
