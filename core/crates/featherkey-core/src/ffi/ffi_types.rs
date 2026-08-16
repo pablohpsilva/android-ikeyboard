@@ -267,6 +267,18 @@ pub struct FfiWordFreq {
     pub freq: i32,
 }
 
+/// One word the user has an opinion about, and the swipe discount that opinion
+/// has earned it (lower = likelier). BR-78.
+///
+/// The shell treats this as an **override map**: a word absent from the list has
+/// no opinion attached and must fall through to the bundled-frequency curve, not
+/// to a flat default — otherwise every unlearned word would rank identically.
+#[derive(uniffi::Record)]
+pub struct FfiSwipeBias {
+    pub word: String,
+    pub discount: f32,
+}
+
 /// One key's learned tap-offset bias, for the shell to re-centre gesture key
 /// positions before swipe decoding.
 #[derive(uniffi::Record)]

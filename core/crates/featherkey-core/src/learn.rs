@@ -95,6 +95,36 @@ impl FeatherKeyCore {
         self.reinforce_from_pick(prefix, picked);
     }
 
+    /// Record that the user replaced `rejected` — a word this keyboard chose and
+    /// committed from a gesture — with `picked` (BR-78).
+    ///
+    /// The swipe path commits before the user has expressed any opinion, and
+    /// `learn_word` then counts that commit as if the user had typed it. Without
+    /// a matching signal the other way, every wrong guess is evidence *for*
+    /// itself and nothing is ever evidence against it — so after `EARN` repeats
+    /// the keyboard promotes its own guess to `Standing::Mine` and the user can
+    /// never outvote it. This is that missing signal.
+    ///
+    /// The promotion of `picked` delegates to [`Self::observe_strip_pick`] so it
+    /// keeps exactly one implementation; callers must therefore invoke **one**
+    /// of the two per pick, never both, or a single user action would count as
+    /// two defences.
+    pub fn observe_swipe_replaced(
+        &mut self,
+        rejected: &str,
+        picked: &str,
+        field: &dyn SensitiveContextSource,
+    ) {
+        if self.sensitivity.should_suppress(field) {
+            return;
+        }
+        // The word the keyboard chose was rejected by the user having seen it —
+        // the swipe equivalent of a delete-retype, and what stops `typed` from
+        // outgrowing `rejected` while the user keeps fixing it.
+        self.personalization.note_rejected(rejected);
+        self.observe_strip_pick(rejected, picked, field);
+    }
+
     /// Reinforce the neural re-ranker toward `chosen` using the cached shown-set
     /// snapshot for `prefix`, then **consume** that snapshot (Task 12).
     ///

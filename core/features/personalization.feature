@@ -31,3 +31,11 @@ Feature: On-device personal vocabulary learning
     When the model is persisted and reloaded through the on-device secure store
     Then the frequency of "hyperloop" is 2
     And no network or off-device channel was used
+
+  @BR-78
+  Scenario: Replacing a swiped word counts against it and for its replacement
+    Given the keyboard committed a word from a gesture
+    When the user replaces it with an alternative
+    Then the replaced word gains a rejection
+    And the chosen word gains a defence
+    And the chosen word gains exactly one defence, not two

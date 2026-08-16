@@ -44,6 +44,33 @@ impl KeyboardCore {
             .collect()
     }
 
+    /// The swipe decoder's bias: every word the user has an opinion about, with
+    /// the discount it has earned (BR-78). An override map — a word absent here
+    /// must fall through to the shell's bundled-frequency curve.
+    pub fn swipe_bias(&self) -> Vec<FfiSwipeBias> {
+        self.lock()
+            .swipe_bias()
+            .into_iter()
+            .map(|(word, discount)| FfiSwipeBias { word, discount })
+            .collect()
+    }
+
+    /// The user replaced `rejected` — a word committed from a gesture — with
+    /// `picked` (BR-78). Records against the displaced word and promotes the
+    /// chosen one. Unless `field` is sensitive, in which case nothing is kept.
+    ///
+    /// Call this **or** `observe_strip_pick` for a pick, never both: the
+    /// promotion is shared, so calling both counts one user action twice.
+    pub fn observe_swipe_replaced(
+        &self,
+        rejected: String,
+        picked: String,
+        field: std::sync::Arc<dyn SensitiveField>,
+    ) {
+        let mut core = self.lock();
+        core.observe_swipe_replaced(&rejected, &picked, &FieldSource(field.as_ref()));
+    }
+
     /// Every observed key's learned tap-offset bias (for gesture re-centring).
     pub fn tap_offsets(&self) -> Vec<FfiTapOffset> {
         self.lock()
