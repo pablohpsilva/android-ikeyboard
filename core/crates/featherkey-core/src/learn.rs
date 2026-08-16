@@ -84,6 +84,9 @@ impl FeatherKeyCore {
             return;
         }
         self.corrections.note_pick(prefix, picked);
+        // Choosing a word over what was ranked above it is the user standing
+        // behind it — one such defence earns the veto (BR-77).
+        self.personalization.note_kept(picked);
         // Past the sensitivity gate, so training is structurally suppressed in a
         // sensitive field (this line is never reached there). Reinforce the net
         // toward the picked word against the shown-set snapshot it was chosen from.
@@ -125,6 +128,9 @@ impl FeatherKeyCore {
             return;
         }
         self.corrections.note_unwanted(word);
+        // The user replaced their own word: evidence against it, so a habitual
+        // typo they keep fixing never earns the veto (BR-77).
+        self.personalization.note_rejected(word);
     }
 
     /// Train the gate on `outcome` for the last correction — gated (BR-26).
@@ -144,8 +150,16 @@ impl FeatherKeyCore {
             AutocorrectOutcome::Kept => KEPT_TARGET,
             AutocorrectOutcome::Reached => REACHED_TARGET,
         };
+        // Undoing an autocorrect is the most explicit "leave my word alone" a
+        // user can give without opening settings, so one is enough to earn the
+        // veto (BR-77). It defends what they TYPED, never the winner they just
+        // rejected. Cloned out of the shared borrow before the mutable one.
+        let defended = matches!(outcome, AutocorrectOutcome::Reverted).then(|| last.typed.clone());
         self.autocorrect_gate
             .reinforce(&last.features, target, GATE_LR);
+        if let Some(word) = defended {
+            self.personalization.note_kept(&word);
+        }
     }
 
     /// Bulk-load pre-computed `(prev, next, count)` bigram transitions into the

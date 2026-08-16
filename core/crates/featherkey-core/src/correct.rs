@@ -54,6 +54,10 @@ pub(crate) struct LastCorrection {
     pub(crate) winner: String,
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) applied: bool,
+    /// The word the user actually typed. Distinct from `winner`, which is what
+    /// the correction proposed: a revert defends what was TYPED, so promoting
+    /// `winner` would reward the very correction the user rejected (BR-77).
+    pub(crate) typed: String,
 }
 
 /// Real-world outcome of the last gated correction (Task 9), fed to the gate
@@ -120,6 +124,7 @@ impl FeatherKeyCore {
             features,
             winner: av.winner.clone(),
             applied,
+            typed: text.to_owned(),
         });
         Ok(Correction {
             primary: if applied {
