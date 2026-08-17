@@ -9,6 +9,15 @@ import Foundation
 /// frequency rank. A missing or unreadable file yields an empty list, matching the
 /// Android loader's tolerance — the keyboard still renders (its layout comes from the
 /// core, not from the word list).
+///
+/// ## `lexicons/` is NOT a stale copy of `freq/` (BR-80)
+///
+/// `freq/` is a frequency ranking from a web corpus and contains misspellings;
+/// `lexicons/` is a spelling authority derived from Hunspell dictionaries (see
+/// `NOTICES`). Their differences are two deliberate filters: a word a bundled
+/// companion language carries is not duplicated (`lb` activates `de, fr, en`),
+/// and corpus artefacts are excluded. **Never regenerate a lexicon from `freq/`.**
+/// Analysis: `docs/superpowers/specs/2026-08-17-lexicon-single-source-design.md`.
 public enum BundledLexicon {
     /// Builds a `LanguageData` per tag from the resources in `bundle`.
     public static func load(tags: [String], from bundle: Bundle) -> [LanguageData] {

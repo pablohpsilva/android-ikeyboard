@@ -40,3 +40,22 @@ Feature: Per-language lexicon lookup
     When I ask for fuzzy matches of "cet"
     Then "cat" and "cot" are offered
     And the exact query is not offered as its own match
+
+  # The core's accent/apostrophe variant guarantee reads the bundled lexicons
+  # and nothing else, so a form absent from them is unreachable however well the
+  # machinery works. Apostrophe forms had been filtered out of every bundled
+  # lexicon, leaving half of that contract dead.
+  @BR-80
+  Scenario: A bundled lexicon offers the apostrophe form of a bare stem
+    Given the bundled English lexicon is active
+    When the user has typed "ive"
+    Then the suggestions include "I've"
+
+  # The companion rule: Luxembourgish shares its everyday vocabulary with
+  # German, French and English, which are activated alongside it, so a word one
+  # of them carries is not duplicated into the lb list. Deliberate, not rot.
+  @BR-80
+  Scenario: A word a companion language carries is not duplicated
+    Given the bundled Luxembourgish lexicon is active
+    Then it does not contain "net", which German carries
+    And it does not contain "gët", a misspelling from the frequency corpus

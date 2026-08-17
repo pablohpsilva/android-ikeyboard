@@ -23,6 +23,35 @@ elsewhere; only its order is generated here. The tool refuses to write a file
 whose word set would change, so a malformed frequency list can never quietly add
 or drop vocabulary.
 
+**The two lists are not duplicates, and `lexicons/` is not a stale copy of
+`freq/`** (BR-80). They answer different questions, from different sources:
+
+* `freq/<tag>.txt` is a **frequency ranking** derived from a web/news/Wikipedia
+  corpus. It contains whatever the corpus contained — including misspellings.
+* `lexicons/<tag>.txt` is a **spelling authority** derived from Hunspell
+  dictionaries (see `NOTICES`). It answers "is this a word?".
+
+`lexicons` is a strict subset of `freq` in all seven languages, which makes it
+*look* like a truncated copy that rotted. It is not. Two deliberate filters
+account for every difference, and both must be preserved:
+
+1. **Companion dedup.** A word carried by a bundled companion language is not
+   duplicated. `LanguageBundle.COMPANIONS` activates `de, fr, en` alongside `lb`
+   because Luxembourgish is written by mixing them, and the core code-switches
+   across active languages. So `net`, `och`, `mat`, `dat`, `eng`, `ass` are
+   absent from `lexicons/lb.txt` *on purpose* — German carries them. Measured:
+   70% of lb's exclusions, and 86 of its top 200, are supplied by the bundle.
+2. **Spelling authority.** Corpus artefacts are excluded. `freq/lb.txt` contains
+   `gët`, `nët`, `waat`, `emmer`, `gudd` — web-crawl misspellings of `gëtt`,
+   `net`, `wat`, `ëmmer`, `gutt`. Hunspell rejects them; so must we. **Never
+   regenerate a lexicon from `freq/`:** it would load misspellings into the
+   autocorrect dictionary, and `gët` is one edit from `gëtt` (BR-12, BR-78).
+
+A third difference — apostrophe forms — *was* a real defect, since the core's
+variant machinery reads only these lexicons. Closed by `apostrophe_forms.py`.
+
+Full analysis: `docs/superpowers/specs/2026-08-17-lexicon-single-source-design.md`.
+
 Stdlib only, no network — like every other tool in this directory.
 """
 
