@@ -688,3 +688,57 @@ count held at 20, which is what distinguishes a split from a loss.
   not by evidence.
 - **The two discount constants remain guesses** (§9.1). Nothing measured them;
   the tests pin only their ordering.
+
+### Pass 5 (device) — ✅ Complete and verified
+
+**The first device build failed, and the way it failed is the finding.** On the
+Galaxy A16 the user swiped `geet`, picked `geet` from the strip, swiped again —
+and got `gëtt` a second time. Instrumented build, real log:
+
+```
+pick   index=1 cur='Gëtt' word='geet' out='Geet' wasSpacedSwipe=true gate=true
+observeSwipeReplaced('Gëtt','Geet') -> Success(kotlin.Unit)
+decode bias=3 biasHas(geet)=null biasHas(gëtt)=null
+```
+
+Every mechanism this design added worked: the pick was recognised as displacing
+a swiped word, the consent gate was open, the FFI call succeeded, the bias map
+grew. **The keys were wrong.** The swipe was sentence-initial, so auto-caps
+capitalised it and the evidence was filed as `"Geet"`/`"Gëtt"` while the
+decoder's vocabulary words are `geet`/`gëtt`. The lookup missed every time.
+
+Nothing anywhere failed. No exception, no empty map, no error path — the
+correction was recorded perfectly into a key nobody reads.
+
+**Why every host test passed over it.** All of them — including the real-lexicon
+reproduction written specifically to model the device — fed lowercase words in
+and read lowercase keys back. They tested the *core*, never the **seam** where
+the shell's display casing meets the decoder's vocabulary casing. A defect
+living exactly in the gap between two correct components is invisible to tests
+that never cross it. §4.2 discussed the map's *contents* at length and never
+once its *key space*.
+
+**Fix.** `swipe_bias()` keys by lowercase and merges case variants, taking the
+strongest discount any earned — casing is not evidence, since defending a word
+at a sentence start is the same statement as defending it mid-sentence. Because
+4 of 244 666 shipped vocabulary words are genuinely capitalised (`I'm`, `I've`,
+`I'll`, `I'd`), both decoder twins precompute a `bias_key`/`biasKey` per index
+entry, once per vocabulary load and only when it differs — so those still match
+without allocating on a path that scans thousands of candidates per gesture.
+
+Three regression tests, each failing against the pre-fix code, one reproducing
+the device sequence verbatim (capital `G` included). Rust gesture 20 → 21;
+Kotlin decoder 12 → 13.
+
+**Device acceptance, 2026-08-17, Galaxy A16 `RZCY51D0T1K`, release build with
+the `.so` rebuilt first:** user swiped `geet` (committed `gëtt`), tapped `geet`
+in the strip (second chip, after `get`), swiped `geet` again — **`geet`
+committed. Reported: "it worked now."** One correction, as designed.
+
+Instrumentation removed before this pass's gate run. I-4's second half is now
+verified by that sequence: the picked word sat at strip index 1 and the
+promotion fired, which is exactly what the `index > 0` trap would have
+suppressed.
+
+**Still open, unchanged:** the two discount constants are unmeasured (§9.1);
+Task 7 (§4.5) is not built; the stale `lb` lexicon (§9.4) is its own work.

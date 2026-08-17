@@ -89,10 +89,10 @@ class GestureDecoderTest {
         // The regression this guards: treating absence as a flat default would
         // give every word the user has never touched the SAME discount, and the
         // whole vocabulary's frequency ordering would vanish.
-        val commonest = GestureDecoder.discountFor("ba", emptyMap(), rankOf)
-        val rarer = GestureDecoder.discountFor("be", emptyMap(), rankOf)
+        val commonest = GestureDecoder.discountFor("ba", "ba", emptyMap(), rankOf)
+        val rarer = GestureDecoder.discountFor("be", "be", emptyMap(), rankOf)
         assertTrue("a commoner word must earn a lower discount", commonest < rarer)
-        assertEquals(1f, GestureDecoder.discountFor("zz", emptyMap()) { Int.MAX_VALUE })
+        assertEquals(1f, GestureDecoder.discountFor("zz", "zz", emptyMap()) { Int.MAX_VALUE })
     }
 
     @Test fun the_cores_verdict_overrides_the_frequency_curve() {
@@ -101,14 +101,28 @@ class GestureDecoderTest {
         // was failing to do.
         val bias = mapOf("be" to 0.45f)
         assertTrue(
-            GestureDecoder.discountFor("be", bias, rankOf) <
-                GestureDecoder.discountFor("ba", bias, rankOf),
+            GestureDecoder.discountFor("be", "be", bias, rankOf) <
+                GestureDecoder.discountFor("ba", "ba", bias, rankOf),
         )
     }
 
     @Test fun the_bias_is_consulted_before_the_rank_function() {
         // A word the core has an opinion about must not also pay the rank cost;
         // if the order were reversed the override could never win outright.
-        assertEquals(0.45f, GestureDecoder.discountFor("ba", mapOf("ba" to 0.45f), rankOf))
+        assertEquals(0.45f, GestureDecoder.discountFor("ba", "ba", mapOf("ba" to 0.45f), rankOf))
+    }
+
+    @Test fun a_capitalised_word_is_looked_up_by_its_lowercase_bias_key() {
+        // THE DEVICE DEFECT (2026-08-17): auto-caps capitalised a sentence-initial
+        // swipe, so the correction was filed as "Geet" while the vocabulary word
+        // is "geet" — the lookup missed and the fix could never take effect.
+        // The index precomputes the lowercase key so the two meet.
+        val idx = GestureDecoder.Index.build(listOf("I'm", "geet"))
+        val entry = idx.bucket('i').first { it.word == "I'm" }
+        assertEquals("i'm", entry.biasKey)
+        assertEquals(
+            0.45f,
+            GestureDecoder.discountFor(entry.word, entry.biasKey, mapOf("i'm" to 0.45f), rankOf),
+        )
     }
 }

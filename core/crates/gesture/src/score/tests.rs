@@ -232,3 +232,19 @@ fn freq_discount_matches_the_kotlin_curve() {
     assert!((freq_discount(20000) - 1.0).abs() < 1e-6); // clamp holds past span
     assert!((freq_discount(u32::MAX) - 1.0).abs() < 1e-6); // unranked
 }
+
+#[test]
+fn a_capitalised_vocabulary_word_is_still_found_in_the_lowercase_bias_map() {
+    // The bias map is keyed lowercase (casing is not evidence), but a few
+    // vocabulary words are genuinely capitalised — "I'm", "I've", "I'll", "I'd".
+    // Without the precomputed key those four could never receive a bias.
+    let centers = symmetric();
+    let idx = GestureIndex::build(&["Ba", "be"]);
+    let path = straight_down();
+    let bias = HashMap::from([("ba".to_string(), MINE_DISCOUNT)]);
+    assert_eq!(
+        decode(&path, &centers, &idx, |_| u32::MAX, &bias, 1),
+        vec!["Ba".to_string()],
+        "the entry is filed under its lowercase form but committed as spelled"
+    );
+}

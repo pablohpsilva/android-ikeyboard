@@ -35,6 +35,23 @@ pub fn key_path(word: &str, has_key: impl Fn(char) -> bool) -> Vec<char> {
 struct Entry {
     word: String,
     last: char,
+    /// The key this word's swipe bias is filed under — its lowercase form, and
+    /// `None` when that is the word itself.
+    ///
+    /// The bias map is keyed lowercase because casing is not evidence (a word
+    /// defended at a sentence start is the same word), but a handful of
+    /// vocabulary entries are genuinely capitalised — `I'm`, `I've`, `I'll`,
+    /// `I'd`: 4 of 244 666 in the shipped lists. Computing this once per
+    /// vocabulary, and only when it differs, keeps the lookup allocation-free
+    /// on a hot path that scans thousands of candidates per gesture.
+    bias_key: Option<String>,
+}
+
+impl Entry {
+    /// The key to look this word up by in the swipe bias map.
+    fn bias_key(&self) -> &str {
+        self.bias_key.as_deref().unwrap_or(&self.word)
+    }
 }
 
 /// The precomputed, first-key-bucketed candidate set a decode scans — built once per
@@ -63,9 +80,12 @@ impl GestureIndex {
                 continue;
             }
             let (first, last) = (keys[0], keys[keys.len() - 1]);
+            let lower = w.to_lowercase();
+            let bias_key = (lower != **w).then_some(lower);
             by_first_key.entry(first).or_default().push(Entry {
                 word: (*w).to_string(),
                 last,
+                bias_key,
             });
         }
         Self { by_first_key }

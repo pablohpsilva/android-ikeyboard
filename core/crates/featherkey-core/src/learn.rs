@@ -12,6 +12,8 @@
 //! not passive learning, so they are intentionally *not* gated — the user asked
 //! for that word to be remembered.
 
+use std::collections::BTreeMap;
+
 use featherkey_autocorrect_gate::{AutocorrectGate, GATE_LR};
 use featherkey_context::Context;
 use featherkey_contracts::{SecureStore, SensitiveContextSource};
@@ -226,16 +228,31 @@ impl FeatherKeyCore {
     /// This is what `learned_frequencies` used to do for the gesture path, and
     /// does it correctly: presence in the frequency map cannot express *degree*,
     /// so two learned words tied exactly and the user could never break the tie.
+    /// Keys are **lowercased**, because that is how the decoder looks a word up.
+    ///
+    /// The user's evidence is recorded under whatever casing they committed, and
+    /// auto-caps capitalises a sentence-initial word — so a swipe corrected at
+    /// the start of a sentence filed its evidence under `"Geet"` while the
+    /// vocabulary word is `"geet"`. The lookup missed every time and the
+    /// correction could never take effect, with nothing failing anywhere: the
+    /// signal fired, the call succeeded, the map grew. Only the key was wrong.
+    ///
+    /// Casing is not evidence — defending a word at a sentence start is the same
+    /// statement as defending it mid-sentence — so case variants collapse to one
+    /// entry taking the strongest (lowest) discount any of them earned.
     #[must_use]
     pub fn swipe_bias(&self) -> Vec<(String, f32)> {
-        self.personalization
-            .opinionated_words()
-            .into_iter()
-            .filter_map(|word| {
-                let evidence = self.personalization.evidence(word);
-                standing_discount(standing(&evidence)).map(|d| (word.to_owned(), d))
-            })
-            .collect()
+        let mut best: BTreeMap<String, f32> = BTreeMap::new();
+        for word in self.personalization.opinionated_words() {
+            let evidence = self.personalization.evidence(word);
+            let Some(discount) = standing_discount(standing(&evidence)) else {
+                continue;
+            };
+            best.entry(word.to_lowercase())
+                .and_modify(|d| *d = d.min(discount))
+                .or_insert(discount);
+        }
+        best.into_iter().collect()
     }
 
     /// Every learned word paired with its observed frequency.

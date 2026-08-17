@@ -245,7 +245,7 @@ pub fn decode(
                 None => continue,
             };
             let discount = bias
-                .get(&entry.word)
+                .get(entry.bias_key())
                 .copied()
                 .unwrap_or_else(|| freq_discount(rank_of(&entry.word)));
             scored.push((entry.word.clone(), base * discount));

@@ -68,8 +68,13 @@ object GestureDecoder {
      * Kept `internal` and pure so it is host-testable: [decode] itself needs
      * `android.graphics.PointF` geometry, which does not run under plain JUnit.
      */
-    internal fun discountFor(word: String, bias: Map<String, Float>, rankOf: (String) -> Int): Float {
-        bias[word]?.let { return it }
+    internal fun discountFor(
+        word: String,
+        biasKey: String,
+        bias: Map<String, Float>,
+        rankOf: (String) -> Int,
+    ): Float {
+        bias[biasKey]?.let { return it }
         val r = rankOf(word)
         return if (r >= Int.MAX_VALUE) 1f else FREQ_MIN + (1f - FREQ_MIN) * minOf(1f, r / FREQ_SPAN)
     }
@@ -92,7 +97,21 @@ object GestureDecoder {
     ) {
         /** One swipeable word: its first key is the bucket it lives in; [last] is
          *  its final typeable key (for the end-of-gesture prune). */
-        internal class Entry(val word: String, val last: Char)
+        /**
+         * One swipeable word. [biasKey] is the key its swipe bias is filed
+         * under — the lowercase form, computed once per vocabulary and only
+         * when it differs from [word].
+         *
+         * The bias map is keyed lowercase because casing is not evidence: a
+         * word defended at a sentence start is the same word. But a few
+         * vocabulary entries are genuinely capitalised ("I'm", "I've", "I'll",
+         * "I'd" — 4 of 244,666 in the shipped lists), and lowercasing inside
+         * the scoring loop would allocate for every candidate on a hot path
+         * that scans thousands per gesture.
+         */
+        internal class Entry(val word: String, val last: Char) {
+            val biasKey: String = word.lowercase().let { if (it == word) word else it }
+        }
 
         internal fun bucket(firstKey: Char): List<Entry> = byFirstKey[firstKey] ?: emptyList()
 
@@ -236,7 +255,7 @@ object GestureDecoder {
                 loc /= SAMPLES
                 shape /= SAMPLES
                 var score = loc + SHAPE_WEIGHT * g.step * shape
-                score *= discountFor(e.word, bias, rankOf)
+                score *= discountFor(e.word, e.biasKey, bias, rankOf)
                 scored.add(e.word to score)
             }
         }

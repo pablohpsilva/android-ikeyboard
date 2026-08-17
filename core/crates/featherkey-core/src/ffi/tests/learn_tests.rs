@@ -335,3 +335,34 @@ fn a_swipe_replacement_records_nothing_in_a_sensitive_field() {
     c.observe_swipe_replaced("gett".into(), "geet".into(), sensitive());
     assert!(bias_of(&c).is_empty());
 }
+
+#[test]
+fn swipe_bias_is_keyed_the_way_the_decoder_looks_words_up() {
+    // THE DEVICE DEFECT (BR-78, found 2026-08-17). Auto-caps capitalises a
+    // sentence-initial swipe, so the shell recorded note_rejected("Gëtt") and
+    // note_kept("Geet") — while the decoder's vocabulary words are lowercase.
+    // The evidence was filed under a key nothing ever looks up, so the
+    // correction could never take effect. Every core test passed because they
+    // all fed lowercase words in and read lowercase keys back out; only the
+    // seam was wrong.
+    let c = core();
+    // The device sequence exactly: the swipe commits and is learned under the
+    // auto-capitalised form (GestureHandler `learnWord(out)`), then the user
+    // picks the alternative, which is also case-matched to the sentence start.
+    c.learn_word("".into(), "Gëtt".into(), ordinary());
+    c.observe_swipe_replaced("Gëtt".into(), "Geet".into(), ordinary());
+    let bias = bias_of(&c);
+    assert!(
+        bias.contains_key("geet"),
+        "evidence recorded for a capitalised word must be findable by the \
+         lowercase vocabulary spelling: {bias:?}"
+    );
+    assert!(
+        bias.contains_key("gëtt"),
+        "and so must the rejected word: {bias:?}"
+    );
+    assert!(
+        bias["geet"] < bias["gëtt"],
+        "and the ordering must survive the normalisation"
+    );
+}
