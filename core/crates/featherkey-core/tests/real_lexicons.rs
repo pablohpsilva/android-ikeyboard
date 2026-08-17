@@ -160,7 +160,17 @@ const EXPECTED_EN_CONTRACTIONS: [&str; 46] = [
 #[test]
 fn the_bundled_lexicon_offers_english_contractions() {
     let mut core = device_core();
-    for (typed, want) in [("ive", "I've"), ("dont", "don't"), ("hell", "he'll")] {
+    for (typed, want) in [
+        ("ive", "I've"),
+        ("dont", "don't"),
+        ("hell", "he'll"),
+        // Auto-caps sends the sentence-initial token capitalised, so the device
+        // asks for "Dont" where the host test asked for "dont". The fold is
+        // case-insensitive, so this must behave identically — it is the seam
+        // where learned-vs-vocabulary case has bitten this codebase before.
+        ("Dont", "don't"),
+        ("Ive", "I've"),
+    ] {
         let got = core.rank_suggestions("", typed, vec![]);
         assert!(
             got.iter().any(|c| c.word == want),
