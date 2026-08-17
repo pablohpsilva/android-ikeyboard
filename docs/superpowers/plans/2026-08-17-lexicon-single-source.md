@@ -617,3 +617,52 @@ absent from the lexicon — asserted by
 this work, but the end-to-end gesture path is unconfirmed.
 
 **Verdict:** ✅ Complete and verified on device, with one named exception above.
+
+### Pass 5 — 🚧 Pass 4's device verdict was WRONG: stale `.so`. Re-verified.
+
+**Pass 4 claimed the ranking fix was verified on device. Half of it was not on the
+device at all.**
+
+The fix has two halves — `rank.rs::guarantee_fold_variant` (Rust, ships inside
+`libfeatherkey_core.so`) and `TypingRules.withGuaranteedVariant` (Kotlin). Gradle
+only *packages* the `.so`; it never rebuilds it. Timestamps:
+
+| Artifact | Time |
+|---|---|
+| `libfeatherkey_core.so` (all three ABIs) | **08:27** — built from `master`, before any of this work |
+| `rank.rs` edited | 11:41 |
+| APK built and installed | 11:48 |
+
+So the 11:48 APK carried a `.so` predating the Rust fix by three hours. Every
+Pass 4 screenshot was produced by the **Kotlin half alone** — the OS spell checker
+supplied `don't/en` as a device variant (it is in the logged `dev=[…]` list) and
+Kotlin promoted it. The Rust half was untested.
+
+Task 6 Step 1 says "Rebuild the native libs, then the release APK". It was
+skipped on the reasoning recorded in Pass 3 deviation 4 — *"no Rust library code
+changed, only tests and tools"* — which was true **then** and stopped being true
+the moment the ranking fix was written. The deviation was never revisited.
+
+**Corrected and re-verified.** `.so` rebuilt (arm64 1,972,144 → **1,972,856**
+bytes — the size change is itself evidence the code differs), APK rebuilt, the
+embedded `.so` confirmed byte-count-identical to the rebuild, installed 11:56.
+
+| Check | Result |
+|---|---|
+| `verify-on-device.sh` | PASSED |
+| type `dont` | `font \| **don't** \| Sony` ✅ |
+| type `deischt` | `discutir \| **d'éischt** \| discute` ✅ |
+| uniffi / checksum / `UnsatisfiedLink` / fatal in logcat | **0** |
+| `FKStrip` instrumentation lines | **0** |
+
+The outcome is unchanged — but it is now evidenced for the build that is actually
+installed, which the previous verdict was not.
+
+**The lesson, stated so it is not re-learned.** "No Rust source changed" is a
+claim with a shelf life of exactly one commit. The check that would have caught
+it is mechanical and cheap: compare the `.so` mtime against
+`git log -1 --format=%cd -- core/crates` before *every* device claim, rather than
+reasoning about what changed since the last rebuild.
+
+**Verdict:** ✅ Complete and verified on device — against the installed binary,
+with the swipe-gesture exception from Pass 4 still outstanding.
