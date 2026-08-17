@@ -285,6 +285,7 @@ geschitt
 leeft
 ewech
 immens
+d'leit
 eemol
 hiert
 aarbecht
@@ -346,6 +347,7 @@ dovun
 redaktioun
 klengen
 beschte
+d'éischt
 halen
 bréngt
 gegrënnt
@@ -414,6 +416,7 @@ haaptsächlech
 freet
 gudden
 politesch
+d'lëtzebuerger
 gewisen
 gaang
 uertschaft
@@ -489,6 +492,7 @@ gefouert
 mëtt
 obwuel
 minutte
+d'etzella
 opgeholl
 muller
 missten
@@ -507,6 +511,7 @@ buergermeeschter
 sonn
 fänkt
 forcéiert
+d'stad
 schreiwen
 europäesche
 stonn
@@ -605,6 +610,8 @@ agesat
 gehéieren
 tëschent
 wanter
+d'gemeng
+d'geschicht
 escher
 elteren
 drock
@@ -624,6 +631,7 @@ wäerten
 reen
 säiten
 jee
+d'fro
 stär
 gebai
 gebuertsdag
@@ -717,6 +725,8 @@ schlass
 geschéckt
 fouss
 rees
+d'kanner
+d'lescht
 duerchmiesser
 bierg
 alleguer
@@ -792,6 +802,8 @@ mamer
 sief
 feieren
 bësch
+d'joer
+d'liewe
 hierscht
 schmit
 gläichzäiteg
@@ -869,6 +881,7 @@ vakanz
 kontrakt
 plaze
 aktioun
+d'kierch
 fréieren
 positioun
 engagéiert
@@ -982,6 +995,7 @@ wiere
 luucht
 mataarbechter
 ënnen
+d'sonn
 jidderee
 doropshin
 fliger
@@ -1026,6 +1040,7 @@ amerikanesch
 feelt
 reagéiert
 vertrieder
+d'zuel
 schold
 deet
 bréif
@@ -1034,6 +1049,7 @@ aler
 gespaart
 betraff
 realiséiert
+d'plaz
 findel
 opginn
 schäfferot
@@ -1055,6 +1071,7 @@ eenzege
 héije
 leeschtung
 déngscht
+d'nächst
 schlëmm
 spuenier
 lieser
@@ -1085,6 +1102,7 @@ dohin
 stëmm
 agedroen
 rëtsch
+d'luucht
 jonglënster
 daach
 zefridden
@@ -1101,6 +1119,7 @@ fernand
 fréijoer
 heeschen
 léif
+d'liewen
 dp
 gesond
 schwaarze
@@ -1178,6 +1197,7 @@ leie
 vergaangenheet
 weideren
 zanterhier
+d'situatioun
 gléck
 behalen
 direktioun
@@ -1212,12 +1232,15 @@ citroën
 réck
 wannen
 zoustand
+d'waasser
 fuere
 geheimdéngscht
 wënschen
 astronom
 ageweit
 gestart
+d'méiglechkeet
+d'strooss
 schrëftsteller
 sougenannt
 hänken
@@ -1268,6 +1291,7 @@ freiden
 krankheet
 feelen
 iwwerrascht
+d'csv
 historesch
 maacher
 souvill
@@ -1307,18 +1331,21 @@ zeie
 dominéiert
 méiglechkeet
 asbl
+d'famill
 pabeier
 séi
 verloossen
 weeër
 ännert
 asteroid
+d'gebai
 klëmmt
 tëschenzäit
 neen
 wonsch
 entgéint
 olympesche
+d'fra
 munneref
 stierft
 heiheem
@@ -1341,6 +1368,7 @@ komesch
 ausgesäit
 amerikaneschen
 belscher
+d'belsch
 iwwerreecht
 propper
 wierkt
@@ -1373,6 +1401,7 @@ schoulen
 verstäerkt
 fréierer
 stäre
+d'iddi
 fiels
 siicht
 stoe
@@ -1389,6 +1418,7 @@ ae
 honnert
 wosst
 aufgab
+d'musel
 dréchen
 verschwonnen
 zolwer
@@ -1425,6 +1455,8 @@ wäin
 resp
 ënnerschiddlech
 béier
+d'schoul
+d'zäit
 englesche
 installéiert
 décke
@@ -1482,12 +1514,15 @@ wonnerbar
 adress
 geescht
 ugebueden
+d'äerd
 dausende
 informatioune
 zeeche
+d'uertschaft
 duebel
 fuerschung
 jidderengem
+d'koppel
 garantéiert
 gefierer
 giel
@@ -1588,6 +1623,7 @@ wichtegen
 gewise
 méiglechkeeten
 wunneng
+d'zil
 preparéiert
 biever
 siwe
@@ -1706,11 +1742,13 @@ uewerfläch
 dënschden
 häre
 bezéiung
+d'awunner
 geflunn
 héijer
 stéiert
 ëffentleche
 bekanntlech
+d'enn
 kopp
 besat
 blouf
@@ -1728,13 +1766,16 @@ fanger
 gerett
 pensioun
 véierel
+d'streck
 gefeelt
 iwwerraschung
 jeannot
 majo
 méinden
 rezent
+d'schlass
 nominéiert
+d'wuert
 däin
 fridden
 genéissen
@@ -1760,6 +1801,8 @@ hippert
 kaschten
 koméit
 analyséiert
+d'europäesch
+d'mandy
 erfollegräich
 schluecht
 stréch
@@ -1774,6 +1817,7 @@ wëlles
 federatioun
 abréch
 bestëmmten
+d'bréck
 erausfonnt
 etlech
 grapp
@@ -1805,6 +1849,7 @@ neies
 riichter
 vigel
 wëllkomm
+d'musek
 natioun
 südlech
 wiisst
@@ -1859,6 +1904,7 @@ inspiréiert
 klierf
 soubal
 virgänger
+d'resultater
 héichpunkt
 initiativ
 leedung
@@ -1899,6 +1945,7 @@ domm
 fréie
 heiten
 joers
+d'aarbecht
 dram
 eventer
 grënner
@@ -1945,6 +1992,7 @@ walen
 aalt
 kommunikatioun
 ofstand
+d'grupp
 finanzéiert
 konzentréiert
 satellit
@@ -1958,10 +2006,12 @@ verluecht
 ënnerscheet
 chouer
 gesongen
+d'linn
 historesche
 réimesch
 ukucken
 ursprénglech
+d'kommissioun
 departement
 gedrénks
 renovéiert
@@ -1998,6 +2048,7 @@ inneminister
 philharmonie
 russesch
 spuenesch
+d'spidol
 esouvill
 mëscht
 ofstëmmung
@@ -2009,6 +2060,7 @@ souwäit
 auteuren
 blieder
 clement
+d'lëscht
 opgepasst
 optrieden
 ausgeschwat
@@ -2045,6 +2097,8 @@ opgehalen
 rouspert
 uechter
 wandstéiss
+d'gefill
+d'selwecht
 equippe
 geschloe
 kuch
@@ -2111,6 +2165,7 @@ loosst
 reaktiounen
 uci
 auserneen
+d'kapell
 episod
 fusioun
 fënster
@@ -2142,6 +2197,7 @@ verhalen
 wierklechkeet
 abléck
 bodry
+d'entwécklung
 géigeniwwer
 amgaang
 etzella
@@ -2191,14 +2247,17 @@ gebidder
 kaméidi
 moossen
 beliicht
+d'bierger
 käschte
 schwéiere
 spectateuren
 wësst
+d'mamm
 kierchen
 klouschter
 labber
 millen
+d'decisioun
 midd
 phas
 reunioun
@@ -2262,6 +2321,8 @@ tricolore
 aktiounen
 beroden
 cfl
+d'haaptstad
+d'kontroll
 donnéeën
 entstane
 filmregisseur
@@ -2315,6 +2376,8 @@ luxair
 spéiden
 éislek
 autoritéiten
+d'kand
+d'lidd
 eschduerf
 geplangte
 méiglechst
@@ -2340,6 +2403,7 @@ schéisst
 wäitem
 cactus
 cyclocross
+d'grenz
 damp
 decisiounen
 dierfe
@@ -2364,6 +2428,7 @@ ferm
 opgewuess
 trainéiert
 weiblech
+d'saach
 gronn
 gräifen
 héchsten
@@ -2371,11 +2436,13 @@ militäresch
 plack
 beschreiwen
 bewonneren
+d'fotoen
 offréiert
 schéinste
 stiechen
 belount
 changementer
+d'fola
 disponibel
 jorelaang
 ëmwelt
@@ -2386,6 +2453,7 @@ kräizung
 observatioun
 ëmgebaut
 aarbechte
+d'produktioun
 iwwerleeën
 verkeeft
 kriibskrank
@@ -2415,6 +2483,7 @@ unhuelen
 zëmmer
 biwer
 brout
+d'präisser
 kenger
 kinnigin
 krecké
@@ -2425,6 +2494,7 @@ studéieren
 versuergt
 béiwen
 communautéit
+d'spiller
 eech
 kéis
 laangem
@@ -2434,6 +2504,7 @@ zougänglech
 akzeptéiert
 batter
 bestueden
+d'éischte
 daags
 dokteren
 dräimol
@@ -2463,6 +2534,8 @@ transportéiert
 virmëtteg
 wichtegsten
 begéinen
+d'affer
+d'sparta
 gefreet
 liichten
 ministeren
@@ -2471,6 +2544,7 @@ planéiten
 reservéiert
 aarmut
 bloen
+d'lsap
 erfëllen
 mindestloun
 aktualitéit
@@ -2513,6 +2587,7 @@ livestream
 rieder
 technesche
 beweegung
+d'sond
 flaach
 gleeft
 ieweschte
@@ -2533,6 +2608,8 @@ wëlls
 zäitfueren
 ëmlafbunn
 ausgedréckt
+d'stëmmung
+d'äntwert
 helleg
 investéieren
 konzentréieren
@@ -2544,6 +2621,7 @@ spektralklass
 troun
 verginn
 zypern
+d'tierkei
 geméis
 gewannt
 linnen
@@ -2601,6 +2679,7 @@ mierken
 patt
 zesummegesat
 zorte
+d'loft
 gestouss
 haiteg
 hellt
@@ -2611,6 +2690,7 @@ unzefänken
 verdeedegen
 administrativ
 ausernee
+d'muecht
 eegestänneg
 erauskoum
 etappen
@@ -2629,6 +2709,8 @@ geblëtzt
 gefillt
 prozedur
 ageschriwwen
+d'fraen
+d'gäscht
 ergëtt
 glacis
 haitege
@@ -2655,6 +2737,8 @@ reseau
 ubruecht
 untrieden
 ënnerscheeder
+d'elteren
+d'organisatioun
 matbierger
 schléissen
 virkommen
@@ -2662,6 +2746,7 @@ wouvun
 zentralbank
 zeremonie
 achs
+d'spëtzt
 deementspriechend
 ieweschter
 iwwerleeungen
@@ -2698,6 +2783,7 @@ radioshack
 televisioun
 veräi
 wooltz
+d'qualitéit
 dobausse
 enthalen
 gerechtegkeet
@@ -2731,6 +2817,7 @@ waarde
 wierkung
 acteuren
 bäidroen
+d'lëtzebuergerin
 geck
 gedeeft
 griichescher
@@ -2761,6 +2848,8 @@ lount
 ronne
 weideres
 wäiner
+d'schwäiz
+d'suen
 deelhuelen
 frëndschaft
 gereent
@@ -2769,6 +2858,7 @@ neisten
 riseg
 ruffen
 ukënnt
+d'häerz
 fläsch
 funktionéieren
 héiere
@@ -2787,6 +2877,8 @@ méisseg
 wilmes
 agaangen
 bibliothéik
+d'biller
+d'sécherheet
 déng
 fléisst
 hëtzt
@@ -2814,6 +2906,7 @@ unhänger
 verdeelen
 breede
 broscht
+d'pompjeeë
 fotoapparat
 konsequenze
 leefer
@@ -2833,6 +2926,7 @@ zwecker
 ausfluch
 begleeder
 bieden
+d'majoritéit
 gewonne
 konstruktiv
 männlech
@@ -2875,6 +2969,7 @@ beefort
 bistum
 blat
 cavendish
+d'presidentin
 detailléiert
 etabléiert
 gefaart
@@ -2894,6 +2989,7 @@ theaterstéck
 theis
 zäitchen
 ëmgang
+d'fransousen
 duergoen
 däiwel
 eelefmeter
@@ -2905,6 +3001,7 @@ rouder
 ueleg
 asteroiden
 bedriwwen
+d'rout
 déiere
 erauskommen
 goungen
@@ -2977,6 +3074,7 @@ ruff
 spëtznumm
 venedeg
 wourecht
+d'mier
 fläisseg
 foussgänger
 gekacht
@@ -3038,6 +3136,7 @@ bartolomeo
 beliichtung
 beschter
 caritas
+d'vollek
 erweidert
 erënnerungen
 explodéiert
@@ -3049,6 +3148,7 @@ stralung
 säll
 variéiert
 äerdmound
+d'mënschen
 ewald
 fëmmen
 geéiert
@@ -3063,6 +3163,7 @@ ubidden
 virbild
 ënnersträicht
 abstrakt
+d'fondatioun
 déierenasyl
 féiere
 gelount
@@ -3072,6 +3173,8 @@ nidderaanwen
 stéieren
 upassen
 ëmfaasst
+d'galaxis
+d'stären
 dorëms
 fixéiert
 gestuerwe
@@ -3085,7 +3188,9 @@ stäerkt
 ugestouss
 veränneren
 virgesi
+z'erreechen
 berechent
+d'membere
 eurozon
 keelt
 louchen
@@ -3098,6 +3203,7 @@ zeen
 ëffentlecher
 arabesch
 behuelen
+d'buerg
 décken
 feiere
 fréizäiteg
@@ -3115,6 +3221,7 @@ virstellung
 vollekspartei
 wichtegt
 beweegen
+d'arméi
 fënsteren
 parteie
 spigel
@@ -3124,6 +3231,8 @@ vereedegt
 ëstlech
 arcelormittal
 biissen
+d'duerf
+d'nuecht
 danzen
 diskussioune
 erméiglechen
@@ -3142,6 +3251,7 @@ nationalekipp
 plakeg
 ronnen
 samschdegowend
+d'kris
 dicks
 distrikt
 entspriechen
@@ -3185,6 +3295,7 @@ wéineger
 ambulanz
 biergerkrich
 chorale
+d'geriicht
 gewënn
 haiteger
 obschonns
@@ -3195,6 +3306,7 @@ vereenzelt
 zougang
 agespaart
 astronomesch
+d'säit
 demissionéiert
 drénkwaasser
 eelere
@@ -3221,6 +3333,7 @@ virdeeler
 aarten
 arbed
 championstitel
+d'riichterin
 danz
 eenzegaarteg
 ensembel
@@ -3263,6 +3376,8 @@ beruffer
 besonnesche
 bewunnt
 bezuch
+d'dp
+d'gréisst
 decouverten
 dreiwen
 eestëmmeg
@@ -3345,6 +3460,8 @@ zaldote
 annoncen
 atelieren
 bockel
+d'formatioun
+d'géigend
 diederich
 eendeiteg
 erausgestallt
@@ -3421,6 +3538,7 @@ probleem
 schwedesch
 waff
 bussen
+d'vakanz
 friichten
 geläscht
 géigenden
@@ -3436,6 +3554,8 @@ zesummegestallt
 agoen
 austrëtt
 begeeschteren
+d'déier
+d'sprooch
 eemoleg
 gehéiere
 gesellschaftlech
@@ -3461,6 +3581,8 @@ ausgerechent
 belair
 bestanddeel
 bréiwer
+d'ganzt
+d'liicht
 fenteng
 flëss
 gewanne
@@ -3478,6 +3600,7 @@ widderhuelen
 zeechnungen
 betreit
 bulli
+d'bunn
 dengen
 dorobber
 equipéiert
@@ -3492,6 +3615,8 @@ theaterstécker
 wuerzelen
 wéinege
 ënnerschriwwe
+d'hochzäit
+d'schëld
 enseignéiert
 fuerdere
 gibéryen
@@ -3507,6 +3632,8 @@ baseng
 braz
 chrëschtleche
 coureure
+d'hallschent
+d'ursaach
 ermëttelt
 eurogrupp
 fräier
@@ -3528,6 +3655,9 @@ animatioun
 artisten
 ausmaachen
 beréiert
+d'paus
+d'pläng
+d'rei
 freeë
 geplot
 gewiert
@@ -3552,6 +3682,12 @@ aarbechtsplaze
 ablack
 astellung
 camionen
+d'bezeechnung
+d'etapp
+d'hänn
+d'rees
+d'schëff
+d'stater
 déiererubrik
 faszinéiert
 knipsen
@@ -3572,6 +3708,7 @@ zugläich
 bassist
 bestoung
 brauchs
+d'woch
 déidlech
 freedefeier
 geschwë
@@ -3619,6 +3756,7 @@ wech
 beschriwwe
 bilt
 chefredakter
+d'duechter
 duelem
 dynamesch
 edmond
@@ -3639,6 +3777,7 @@ banne
 blesséierter
 bléien
 butteker
+d'adr
 dirigéiert
 dréchene
 duecht
@@ -3662,6 +3801,8 @@ zalot
 éieren
 adem
 bannenzeg
+d'fuerscher
+d'gefor
 duergaangen
 educatioun
 erëmfonnt
@@ -3678,12 +3819,14 @@ schei
 speciale
 séngt
 ugeklote
+z'iessen
 zréckzeféieren
 ëmginn
 antenn
 baséieren
 bessert
 beweiser
+d'dier
 fluchhafe
 gëllene
 huel
@@ -3714,6 +3857,8 @@ wonneren
 wuer
 aventuren
 beléifte
+d'kopp
+d'längt
 gefaange
 grosjean
 identesch
@@ -3729,6 +3874,8 @@ aflëss
 autosmaart
 baachen
 buergermeeschtesch
+d'gemengen
+d'pensioun
 explosioun
 gei
 goalchancen
@@ -3744,6 +3891,7 @@ zeenen
 alstad
 ausgläichen
 bicherdeeg
+d'impressioun
 deemnächst
 drot
 equipage
@@ -3781,6 +3929,7 @@ widder
 wopen
 üblech
 ausgemaach
+d'coureuren
 enke
 evitéieren
 formuléiert
@@ -3807,6 +3956,7 @@ weiderginn
 akzeptéieren
 beluecht
 cyclist
+d'aarbechten
 europäescht
 festsall
 frot
@@ -3895,6 +4045,7 @@ zon
 äerm
 biergop
 bouwen
+d'aen
 dekoréiert
 dispositioun
 explizéiert
@@ -3920,6 +4071,7 @@ bemierkt
 carine
 corinne
 crèche
+d'franséisch
 duerstellung
 eruewert
 erzéiung
@@ -3957,6 +4109,9 @@ affären
 astana
 aurélien
 bänk
+d'cfl
+d'deputéiert
+d'geleeënheet
 ell
 equiliber
 flüchtlingskris
@@ -3977,6 +4132,7 @@ zeechner
 barroso
 bekanntsten
 cliente
+d'pompjeeën
 dammebasket
 haapttableau
 héijem
@@ -3989,6 +4145,9 @@ zäitgläich
 ëmsetzen
 ausgesot
 bistro
+d'aarbechte
+d'hoer
+d'problemer
 droe
 dummeldeng
 ewechgeholl
@@ -4010,6 +4169,10 @@ aféierung
 ausbezuelt
 auszebauen
 chrëschten
+d'fotoe
+d'gesiicht
+d'mëtt
+d'olympesch
 dréibuchauteur
 duebele
 duerzestellen
@@ -4035,6 +4198,9 @@ applizéiert
 arabeschen
 autoritéit
 betraffenen
+d'baach
+d'läscht
+d'uewerfläch
 doru
 eigentleche
 erënnere
@@ -4062,6 +4228,7 @@ bedeelegen
 bildopbau
 buschtaf
 chemesch
+d'matcher
 fabrizéiert
 gonschte
 hoffenheim
@@ -4111,6 +4278,8 @@ auszeechnung
 autonom
 begleedung
 bijouen
+d'organisateuren
+d'universitéit
 delvaux
 eenheet
 ekonomie
@@ -4141,6 +4310,9 @@ assuréiert
 ausmécht
 auswierkungen
 betzder
+d'atmosphär
+d'faarwen
+d'regioun
 deelzehuelen
 duerchschnëttlech
 dënschdes
@@ -4171,6 +4343,9 @@ ausbléck
 behandelen
 bestoe
 bestëmmter
+d'autobunn
+d'frënn
+d'oppositioun
 debutalbum
 demokratescher
 doruechter
@@ -4194,6 +4369,7 @@ verloschter
 weiderer
 analyséieren
 associatiounen
+d'réimer
 dorëmmer
 erfuerscht
 finanzement
@@ -4218,6 +4394,8 @@ zäitweis
 äppel
 ëmsaz
 astra
+d'missioun
+d'spuenier
 déckkäpp
 kompetitioun
 legislaturperiod
@@ -4234,6 +4412,7 @@ wëssenschaftleche
 baken
 bemierkbar
 bomm
+d'associatioun
 dohannert
 donneschdegowend
 drëps
@@ -4261,6 +4440,7 @@ akafen
 ausgeliwwert
 bezunn
 changéiert
+d'léift
 derselwechter
 doudege
 dëschtennis
@@ -4348,6 +4528,9 @@ zoumaachen
 zënterhier
 ënnersich
 benefice
+d'bommeleeër
+d'héicht
+d'wierk
 dees
 dréche
 eeleren
@@ -4404,6 +4587,8 @@ weiderentwéckelt
 astronomeschen
 ausgeluecht
 ausgewielt
+d'gewënner
+d'stéck
 dierfte
 dréckerei
 facto
@@ -4435,6 +4620,7 @@ ustrengend
 verdeelung
 verséchert
 wisen
+z'organiséieren
 zeimet
 zougesprach
 zéisseng
@@ -4471,6 +4657,8 @@ anlag
 ausléiser
 ausverkaf
 bedaueren
+d'eltere
+d'europaparlament
 duerchsicht
 ekonomesch
 empfaangen
@@ -4500,6 +4688,8 @@ virwëtzeg
 änlech
 arrangéiert
 besonnescht
+d'fréijoer
+d'kinnigin
 duerchzesetzen
 däischteren
 entwécklungen
@@ -4565,6 +4755,11 @@ betraffen
 bruet
 bëtong
 cockpit
+d'aktualitéit
+d'blieder
+d'damme
+d'entscheedung
+d'stroosse
 deemoleg
 equipagen
 faassen
@@ -4599,6 +4794,10 @@ ausgeruff
 bedeelegung
 berechtegt
 büroen
+d'dokteren
+d'fräiheet
+d'länner
+d'reaktioun
 decisioune
 drastesch
 finanzsecteur
@@ -4634,6 +4833,7 @@ bastioun
 berlusconi
 biekerech
 britt
+d'uergel
 datebank
 erausgi
 freide
@@ -4661,6 +4861,7 @@ aschreiwen
 ausgewandert
 beméit
 capellen
+d'escher
 daf
 dausenden
 distanzéiert
@@ -4690,11 +4891,14 @@ trouscht
 verduebelt
 virleefeg
 wanne
+z'ënnerstëtzen
 zerstéierung
 alliéierten
 bezéiungen
 blessuren
 critèren
+d'englänner
+d'statioun
 eenzeger
 erhéijen
 festzestellen
@@ -4728,6 +4932,11 @@ ardennen
 ausgebilt
 auszeschaffen
 beliichten
+d'fouer
+d'gëlle
+d'memberen
+d'positioun
+d'zweet
 deposéiert
 dervu
 dusch
@@ -4752,11 +4961,17 @@ vermëscht
 viséiert
 weltall
 willibrord
+z'iwwerhuelen
 astronomen
 ausdrécken
 ausgab
 ausgeloust
 berouegen
+d'auer
+d'autoen
+d'finall
+d'griichen
+d'lidder
 diere
 dréngend
 décker
@@ -4794,6 +5009,7 @@ befaassen
 beschëllegt
 bäibehalen
 claudine
+d'feierdeeg
 drénkt
 emissiounen
 equator
@@ -4828,6 +5044,8 @@ betounen
 bloussem
 béisen
 conclusioun
+d'käschte
+d'texter
 deelercher
 exemplairen
 fortschrëtter
@@ -4855,6 +5073,10 @@ automobilisten
 behënnert
 biergof
 brasilianer
+d'aart
+d'angscht
+d'gebaier
+d'haaptroll
 deemoleger
 encadréiert
 entwécklungshëllef
@@ -4896,6 +5118,11 @@ accessibel
 beschtens
 charakteristesch
 cyclisten
+d'direktioun
+d'diskussioun
+d'féierung
+d'gemenge
+d'zäitschrëft
 dachs
 devis
 däischtere
@@ -4945,6 +5172,9 @@ bebauungsplang
 bezéien
 bronge
 chamberwale
+d'fuerschung
+d'gewiicht
+d'ëffentlechkeet
 efforte
 erwaarde
 exzellenten
@@ -4982,6 +5212,8 @@ belaaschtung
 beleeën
 boufer
 buuschten
+d'déieren
+d'gespréich
 europäeschem
 evakuéiert
 gewerkschaftsbond
@@ -5017,6 +5249,8 @@ breeden
 caféen
 camionnette
 clibb
+d'lëtzebuergescht
+d'meedercher
 datéiert
 dohannen
 duuscht
@@ -5057,6 +5291,7 @@ adaptatioun
 annerhallef
 bak
 beschäftegung
+d'politesch
 deele
 deit
 demokratesche
@@ -5095,6 +5330,7 @@ automobilsport
 beandrockt
 befestegt
 clairefontaine
+d'asbl
 dreift
 dänesch
 efforten
@@ -5133,6 +5369,9 @@ zougeholl
 aktivéiert
 blumm
 chrëschtentum
+d'observatioun
+d'schluecht
+d'viviane
 dorëm
 dréi
 entwéckele
@@ -5170,6 +5409,8 @@ aserbaidschan
 auslänneschen
 autosmarché
 batteur
+d'léisung
+d'stëmm
 dateschutz
 delai
 dorops
@@ -5221,6 +5462,8 @@ archiven
 australesche
 bahrain
 bezierker
+d'rakéit
+d'schauspillerin
 diagramm
 dieschbourg
 duerfen
@@ -5272,6 +5515,8 @@ bedruch
 bekloen
 besonneschen
 brasilianesche
+d'affär
+d'gesetzer
 enquêtéiert
 festzehalen
 gestridden
@@ -5319,6 +5564,12 @@ algerien
 attraktioun
 béides
 cahen
+d'editioun
+d'funktioun
+d'gesondheet
+d'häre
+d'populatioun
+d'realitéit
 dertëscht
 dorausser
 drénke
@@ -5355,6 +5606,7 @@ ugehalen
 verstäerken
 vollmound
 wuertwiertlech
+z'erënneren
 ëmkomm
 abegraff
 albedo
@@ -5366,6 +5618,9 @@ besuergt
 blosen
 brongen
 buchpräis
+d'museker
+d'plazen
+d'stäerkt
 doum
 echec
 erfreelech
@@ -5415,6 +5670,10 @@ aneres
 ausdrécklech
 beschwéiert
 bëllegen
+d'federatioun
+d'gefier
+d'initiativ
+d'konscht
 däller
 entsat
 entspaant
@@ -5460,6 +5719,10 @@ ausriichtung
 behale
 blëtzer
 chargéiert
+d'aufgab
+d'persoun
+d'stroossen
+d'wourecht
 duechteren
 enquêteuren
 erakommen
@@ -5506,6 +5769,8 @@ auswee
 biologesch
 brennwäit
 bräichten
+d'kathoulesch
+d'stäre
 doktorat
 dräieck
 drëpsen
@@ -5565,6 +5830,12 @@ besiche
 biedem
 broch
 chamberkommissioun
+d'auteuren
+d'bevëlkerung
+d'faarf
+d'kaz
+d'lëtzebuergesch
+d'onofhängegkeet
 dichteg
 diplomatesch
 diversitéit
@@ -5605,6 +5876,8 @@ agefall
 andeelung
 bestsellerlëscht
 chroniken
+d'bridder
+d'fusioun
 dezent
 dän
 déckt
@@ -5654,6 +5927,9 @@ autorisatioun
 bankgeheimnis
 benodeelegt
 confirméieren
+d'goler
+d'haiser
+d'wëssenschaft
 departementer
 elsass
 encouragéiert
@@ -5701,6 +5977,10 @@ beige
 beleeft
 bäibruecht
 concernéierte
+d'fënster
+d'hollänner
+d'weltmeeschterschaft
+d'ëmwelt
 designéiert
 deum
 doudesdag
@@ -5767,7 +6047,13 @@ bommen
 buedemfrascht
 bunnen
 bësselche
+d'attentater
+d'dammen
+d'meedchen
+d'millen
+d'ministesch
 d'union
+d'vergaangenheet
 debattéiert
 deiere
 deieren
@@ -5828,6 +6114,8 @@ berifft
 besteiert
 betreiung
 blesséierten
+d'bedeitung
+d'ënnerstëtzung
 deierst
 draach
 dréchenem
@@ -5892,6 +6180,12 @@ beäntweren
 botz
 breeder
 constitutioun
+d'amerikanesch
+d'hëllef
+d'informatioun
+d'patronat
+d'prozedur
+d'zesummenaarbecht
 dekoratioun
 eidele
 eraushuelen
@@ -5951,6 +6245,11 @@ bartrenger
 bauere
 bestëmmung
 blockéieren
+d'grënnung
+d'kräiz
+d'organisateure
+d'provënz
+d'relatioun
 demonstratiounen
 derhannert
 dreifstoff
@@ -6032,6 +6331,10 @@ chassis
 chaufferen
 chevrolet
 chrysler
+d'ae
+d'aktioun
+d'frae
+d'gebuert
 depensen
 deportéiert
 dictée
@@ -6108,6 +6411,15 @@ beleidegt
 besonnesches
 capot
 chrëscht
+d'emissioun
+d'hëtzt
+d'iessen
+d'kroun
+d'leeschtung
+d'mënsche
+d'passagéier
+d'traditioun
+d'wëssenschaftler
 direktiv
 dréchenen
 eidelen
@@ -6175,6 +6487,9 @@ bäigesat
 bäiträg
 cadréiert
 crèchen
+d'fiels
+d'klouschter
+d'lydie
 duch
 eisebunnsstreck
 entschiedegung
@@ -6219,6 +6534,7 @@ ugepaakt
 verwiesselen
 waldbëlleg
 wues
+z'entwéckelen
 zeechnunge
 zudeem
 agräifen
@@ -6232,6 +6548,14 @@ boni
 busser
 camper
 chamberpresident
+d'aarbechter
+d'jongen
+d'maschinn
+d'qualifikatioun
+d'skulptur
+d'steierreform
+d'stärebild
+d'ukrain
 déifste
 eicht
 empfaange
@@ -6287,6 +6611,10 @@ ausgesi
 ausgestuerwen
 bauschelt
 bestuete
+d'ausso
+d'gestioun
+d'tatsaach
+d'äis
 dignitéit
 euphorie
 fauna
@@ -6355,6 +6683,8 @@ blumme
 bäitrëtt
 chaotesch
 charakteriséiert
+d'hellegkeet
+d'verdeelung
 demonstréiert
 dicher
 dimensiounen
@@ -6433,6 +6763,13 @@ biergem
 bëllege
 cden
 concoursen
+d'abtei
+d'echappée
+d'froen
+d'geschäfter
+d'gléck
+d'kommunikatioun
+d'presidence
 dauere
 detektiv
 distanzen
@@ -6489,6 +6826,7 @@ verzielen
 verzweiwelt
 wonnerbare
 wänn
+z'observéieren
 zréckkomm
 anersäits
 anhuelen
