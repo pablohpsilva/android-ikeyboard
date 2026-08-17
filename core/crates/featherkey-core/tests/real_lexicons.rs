@@ -314,3 +314,60 @@ fn a_real_word_in_any_active_language_is_never_clobbered() {
         assert_eq!(got.primary, w);
     }
 }
+
+/// The device-candidate set logged from a Pixel 8 Pro (2026-08-17) at the
+/// moment the strip went wrong: the OS spell checker returned the same surface
+/// words tagged **twice**, once for `en` and once for `pt`. The user writes
+/// Portuguese, so the `pt` copies carry warm momentum and sweep the top of the
+/// ranking, pushing `don't` — the exact apostrophe variant of what was typed —
+/// to position 6, far outside the three slots the strip actually shows.
+fn device_spellchecker_candidates() -> Vec<featherkey_contracts::Candidate> {
+    [
+        ("don't", "en"),
+        ("font", "en"),
+        ("song", "en"),
+        ("Sony", "en"),
+        ("done", "en"),
+        ("font", "pt"),
+        ("Sony", "pt"),
+        ("dono", "pt"),
+        ("Rony", "pt"),
+        ("fonte", "pt"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (w, lang))| featherkey_contracts::Candidate {
+        word: (*w).to_owned(),
+        lang: (*lang).to_owned(),
+        source: featherkey_contracts::Source::Device,
+        source_rank: i as u32,
+    })
+    .collect()
+}
+
+/// The fold-group variant must occupy a **visible** slot, not merely be present
+/// somewhere in the sixteen the core returns.
+///
+/// `guarantee_fold_variant` treated "already in `ranked`" as "already shown", so
+/// a variant crowded down to position 6 satisfied the guarantee while being
+/// invisible — the guarantee silently no-opped in precisely the crowded case it
+/// exists for. Observed on device: typing `dont` offered `font | Sony | dono`
+/// and never `don't`.
+#[test]
+fn the_fold_variant_is_guaranteed_a_visible_slot_not_merely_a_place_in_the_list() {
+    let mut core =
+        FeatherKeyCore::new(["en", "pt", "lb"].iter().map(|t| lexicon(t)).collect()).expect("core");
+    // The device's condition, not a cold core: this user writes Portuguese, so
+    // pt momentum is warm while en sits near the floor. That asymmetry is what
+    // lets the pt-tagged duplicates outscore every English lexicon candidate.
+    for _ in 0..20 {
+        core.observe_language(vec!["pt".into()]);
+    }
+    let got = core.rank_suggestions("", "dont", device_spellchecker_candidates());
+    let words: Vec<&str> = got.iter().map(|c| c.word.as_str()).collect();
+    let at = words.iter().position(|w| *w == "don't");
+    assert!(
+        matches!(at, Some(i) if i <= 1),
+        "don't must sit in a visible slot (index <= 1), was {at:?} in {words:?}"
+    );
+}

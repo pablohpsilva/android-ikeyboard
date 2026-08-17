@@ -37,6 +37,16 @@ const SPATIAL_WEIGHT: f64 = 0.35;
 /// `|coeff| * FEATURE_BOUND(20) < PRIOR_OFFSET_C(64)`.
 const LM_LOGPROB_COEFF: f32 = 1.0;
 
+/// The deepest index at which the typed token's fold-group variant still counts
+/// as reachable by the user (see [`FeatherKeyCore::guarantee_fold_variant`]).
+///
+/// Index 1, not 0: the guarantee must not displace the top candidate, which is
+/// usually what the user is actually typing. It is deliberately far below
+/// [`MAX_SUGGESTIONS`] (16) — this list is ranking depth, while the strip shows
+/// three, and conflating the two is what let the guarantee pass while showing
+/// the user nothing.
+const GUARANTEED_SLOT: usize = 1;
+
 /// Cold-start coefficients for the neural re-ranker, one per feature slot in
 /// `RankFeatures::to_array` order: `[positional, ln_momentum, is_lexicon,
 /// is_device, correction_promote, correction_demote, spatial, lm_logprob,
@@ -222,6 +232,16 @@ impl FeatherKeyCore {
     /// as the Kotlin `SuggestionStrip.withGuaranteedVariant` did — moved core-side
     /// (plan W5 Step 1). The **device**-derived variant stays a thin Kotlin
     /// post-step; this covers the shipped-lexicon fold group only.
+    ///
+    /// A *slot*, not a mention. This returns [`MAX_SUGGESTIONS`] (16) candidates
+    /// but the strip shows three, so "already present in `ranked`" is not the
+    /// same as "the user can see it". Treating the two as equal made the
+    /// guarantee no-op in exactly the crowded case it exists for: on a device
+    /// whose spell checker returned the same words tagged for two languages, the
+    /// copies in the warmer language swept the top and pushed `don't` to
+    /// position 6 — present, invisible, and counted as satisfied. So a variant
+    /// ranked below [`GUARANTEED_SLOT`] is **promoted** to it rather than
+    /// skipped; only one at or above it is left alone.
     fn guarantee_fold_variant(
         &self,
         prefix: &str,
@@ -230,17 +250,33 @@ impl FeatherKeyCore {
         if prefix.is_empty() {
             return dedup_cap(ranked, MAX_SUGGESTIONS);
         }
-        let shown: HashSet<String> = ranked.iter().map(|r| r.word.to_lowercase()).collect();
-        let variant = self
-            .accent_variants(prefix)
-            .into_iter()
-            .find(|v| !shown.contains(&v.word.to_lowercase()));
-        let Some(variant) = variant else {
+        let variants = self.accent_variants(prefix);
+        let visible: HashSet<String> = ranked
+            .iter()
+            .take(GUARANTEED_SLOT + 1)
+            .map(|r| r.word.to_lowercase())
+            .collect();
+        // Some variant already holds a visible slot: the guarantee is met, and
+        // promoting a second one would spend another slot on the same job.
+        if variants
+            .iter()
+            .any(|v| visible.contains(&v.word.to_lowercase()))
+        {
+            return dedup_cap(ranked, MAX_SUGGESTIONS);
+        }
+        let Some(variant) = variants.into_iter().next() else {
             return dedup_cap(ranked, MAX_SUGGESTIONS);
         };
+        let key = variant.word.to_lowercase();
         let mut out = ranked;
-        let at = std::cmp::min(1, out.len());
-        out.insert(at, variant);
+        // Move it if it is already down the list — taking the ranked entry keeps
+        // its computed score — otherwise insert the variant itself.
+        let promoted = match out.iter().position(|r| r.word.to_lowercase() == key) {
+            Some(i) => out.remove(i),
+            None => variant,
+        };
+        let slot = std::cmp::min(GUARANTEED_SLOT, out.len());
+        out.insert(slot, promoted);
         dedup_cap(out, MAX_SUGGESTIONS)
     }
 
