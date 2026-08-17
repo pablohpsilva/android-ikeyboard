@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use featherkey_fold::fold_char;
+use featherkey_word_standing::Standing;
 
 use crate::GestureIndex;
 
@@ -19,10 +20,38 @@ pub struct Point {
 // Constants copied verbatim from GestureDecoder.kt.
 const SAMPLES: usize = 24;
 const SHAPE_WEIGHT: f32 = 0.3;
-const LEARNED_BOOST: f32 = 0.55;
 const FREQ_MIN: f32 = 0.70;
 const FREQ_SPAN: f32 = 8000.0;
 const MAX_KEYS: usize = 48;
+
+/// Discounts for words the user has an opinion about (BR-78).
+///
+/// **Guesses, exactly as `EARN` is** — chosen to sit below `FREQ_MIN` so any
+/// evidence outranks any unlearned word, with `Mine` clearly ahead of `Seen`.
+/// The tests pin the *ordering*; none may pin these numbers, or tuning them
+/// becomes an exercise in editing tests. They move on a device observation
+/// showing them wrong, and the observation is recorded with the change.
+const MINE_DISCOUNT: f32 = 0.45;
+const SEEN_DISCOUNT: f32 = 0.62;
+
+/// The multiplicative discount a word of this `standing` has earned (lower =
+/// likelier), or `None` when the user has expressed no opinion and the
+/// bundled-frequency curve should decide.
+///
+/// `None` rather than a default is what lets a caller build an *override map*
+/// instead of a full discount table: a word absent from the map and a word the
+/// user has no opinion about are then the same fact, and cannot drift apart.
+/// Building the full table would need an entry per vocabulary word — around
+/// 240 000 across five languages, rebuilt per gesture — and any word it omitted
+/// would silently lose its frequency ordering.
+#[must_use]
+pub fn standing_discount(standing: Standing) -> Option<f32> {
+    match standing {
+        Standing::Mine => Some(MINE_DISCOUNT),
+        Standing::Seen => Some(SEEN_DISCOUNT),
+        Standing::Unknown => None,
+    }
+}
 
 /// The frequency discount for a word at 0-based `rank` (lower discount = better).
 /// `u32::MAX` marks an unranked word (no discount). Mirrors the Kotlin `when` arm.
@@ -165,14 +194,19 @@ fn geometric_base(
 
 /// Best-matching words for `path`, most likely first (empty if not a gesture).
 /// `path` and `centers` must be in the same coordinate space. `rank_of` returns a
-/// word's 0-based frequency rank (`u32::MAX` = unranked); `learned` maps a word to
-/// its learned frequency (presence alone applies `LEARNED_BOOST`).
+/// word's 0-based frequency rank (`u32::MAX` = unranked).
+///
+/// `bias` is an **override map**, not a discount table: it carries only the words
+/// the user has evidence about (see [`standing_discount`]), and a word absent
+/// from it falls through to the bundled-frequency curve. That fallback is what
+/// keeps a profile with no learned data decoding exactly as bundled frequency
+/// dictates (BR-78, invariant I-3).
 pub fn decode(
     path: &[Point],
     centers: &HashMap<char, Point>,
     index: &GestureIndex,
     rank_of: impl Fn(&str) -> u32,
-    learned: &HashMap<String, u32>,
+    bias: &HashMap<String, f32>,
     limit: usize,
 ) -> Vec<String> {
     if path.len() < 3 || centers.is_empty() {
@@ -210,11 +244,10 @@ pub fn decode(
                 Some(b) => b,
                 None => continue,
             };
-            let discount = if learned.contains_key(&entry.word) {
-                LEARNED_BOOST
-            } else {
-                freq_discount(rank_of(&entry.word))
-            };
+            let discount = bias
+                .get(entry.bias_key())
+                .copied()
+                .unwrap_or_else(|| freq_discount(rank_of(&entry.word)));
             scored.push((entry.word.clone(), base * discount));
         }
     }
@@ -242,151 +275,4 @@ fn top_unique(mut scored: Vec<(String, f32)>, limit: usize) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod tests {
-    use super::*;
-    use crate::key_path;
-
-    /// A QWERTY a–z grid (unit spacing, rows staggered) — enough for path fixtures.
-    fn qwerty() -> HashMap<char, Point> {
-        let rows = [
-            ("qwertyuiop", 0.0f32, 0.0f32),
-            ("asdfghjkl", 0.5, 1.0),
-            ("zxcvbnm", 1.5, 2.0),
-        ];
-        let mut m = HashMap::new();
-        for (letters, x0, y) in rows {
-            for (i, ch) in letters.chars().enumerate() {
-                m.insert(
-                    ch,
-                    Point {
-                        x: x0 + i as f32,
-                        y,
-                    },
-                );
-            }
-        }
-        m
-    }
-
-    /// The polyline through a word's key centres (the ideal path of a perfect swipe).
-    fn trace(centers: &HashMap<char, Point>, word: &str) -> Vec<Point> {
-        key_path(word, |c| centers.contains_key(&c))
-            .into_iter()
-            .filter_map(|c| centers.get(&c).copied())
-            .collect()
-    }
-
-    /// A symmetric b/(a,e) layout: a and e mirror across x=0, so a gesture straight
-    /// down from b is geometrically equidistant to "ba" and "be" — a clean tie.
-    fn symmetric() -> HashMap<char, Point> {
-        HashMap::from([
-            ('b', Point { x: 0.0, y: 0.0 }),
-            ('a', Point { x: -1.0, y: 1.0 }),
-            ('e', Point { x: 1.0, y: 1.0 }),
-        ])
-    }
-
-    fn straight_down() -> Vec<Point> {
-        vec![
-            Point { x: 0.0, y: 0.0 },
-            Point { x: 0.0, y: 0.5 },
-            Point { x: 0.0, y: 1.0 },
-        ]
-    }
-
-    #[test]
-    fn a_swipe_over_the_letters_decodes_to_that_word() {
-        let centers = qwerty();
-        let idx = GestureIndex::build(&["hello", "help", "hero", "world"]);
-        let path = trace(&centers, "hello");
-        let out = decode(&path, &centers, &idx, |_| u32::MAX, &HashMap::new(), 4);
-        assert_eq!(out.first().map(String::as_str), Some("hello"));
-    }
-
-    #[test]
-    fn too_few_points_is_not_a_gesture() {
-        let centers = qwerty();
-        let idx = GestureIndex::build(&["hello"]);
-        let two = vec![Point { x: 0.0, y: 0.0 }, Point { x: 1.0, y: 0.0 }];
-        assert!(decode(&two, &centers, &idx, |_| u32::MAX, &HashMap::new(), 4).is_empty());
-    }
-
-    #[test]
-    fn no_centers_is_not_a_gesture() {
-        let idx = GestureIndex::build(&["hello"]);
-        let path = vec![
-            Point { x: 0.0, y: 0.0 },
-            Point { x: 1.0, y: 0.0 },
-            Point { x: 2.0, y: 0.0 },
-        ];
-        assert!(decode(
-            &path,
-            &HashMap::new(),
-            &idx,
-            |_| u32::MAX,
-            &HashMap::new(),
-            4
-        )
-        .is_empty());
-    }
-
-    #[test]
-    fn results_are_deduped_and_capped_at_the_limit() {
-        let centers = qwerty();
-        let idx = GestureIndex::build(&["hello", "hello", "help", "hero"]);
-        let path = trace(&centers, "hello");
-        let out = decode(&path, &centers, &idx, |_| u32::MAX, &HashMap::new(), 2);
-        assert_eq!(out.len(), 2);
-        assert_eq!(out.first().map(String::as_str), Some("hello"));
-        assert_eq!(out.iter().filter(|w| *w == "hello").count(), 1); // deduped
-    }
-
-    #[test]
-    fn a_learned_word_wins_a_geometric_tie() {
-        let centers = symmetric();
-        let idx = GestureIndex::build(&["ba", "be"]);
-        let path = straight_down();
-        let none = HashMap::new();
-        // No signal → deterministic word order breaks the tie ("ba" < "be").
-        assert_eq!(
-            decode(&path, &centers, &idx, |_| u32::MAX, &none, 2),
-            vec!["ba".to_string(), "be".to_string()]
-        );
-        // "be" learned → it wins the tie.
-        let be_learned = HashMap::from([("be".to_string(), 1u32)]);
-        assert_eq!(
-            decode(&path, &centers, &idx, |_| u32::MAX, &be_learned, 1),
-            vec!["be".to_string()]
-        );
-        // "ba" learned → it wins instead.
-        let ba_learned = HashMap::from([("ba".to_string(), 1u32)]);
-        assert_eq!(
-            decode(&path, &centers, &idx, |_| u32::MAX, &ba_learned, 1),
-            vec!["ba".to_string()]
-        );
-    }
-
-    #[test]
-    fn a_more_frequent_word_wins_a_geometric_tie() {
-        let centers = symmetric();
-        let idx = GestureIndex::build(&["ba", "be"]);
-        let path = straight_down();
-        let none = HashMap::new();
-        // "be" ranks best (0 → 0.70 discount), "ba" unranked (1.0) → "be" wins.
-        let rank = |w: &str| if w == "be" { 0 } else { u32::MAX };
-        assert_eq!(
-            decode(&path, &centers, &idx, rank, &none, 1),
-            vec!["be".to_string()]
-        );
-    }
-
-    #[test]
-    fn freq_discount_matches_the_kotlin_curve() {
-        assert!((freq_discount(0) - 0.70).abs() < 1e-6); // most common
-        assert!((freq_discount(4000) - 0.85).abs() < 1e-6); // FREQ_MIN + 0.30*0.5
-        assert!((freq_discount(8000) - 1.0).abs() < 1e-6); // clamped at the span
-        assert!((freq_discount(20000) - 1.0).abs() < 1e-6); // clamp holds past span
-        assert!((freq_discount(u32::MAX) - 1.0).abs() < 1e-6); // unranked
-    }
-}
+mod tests;

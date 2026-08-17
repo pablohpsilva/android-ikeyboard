@@ -162,3 +162,21 @@ fn correction_hooks_record_when_field_is_ordinary() {
     assert_eq!(core.correction_pref_count("teh", "teh"), 1);
     assert_eq!(core.correction_unwanted_count("ducking"), 1);
 }
+
+#[test]
+fn a_swipe_replacement_promotes_exactly_once() {
+    // The double-count guard. `observe_swipe_replaced` delegates the promotion
+    // to `observe_strip_pick` so the rule has one implementation; if a caller
+    // ever fires both, a single user action becomes two defences and a word
+    // reaches Standing::Mine on evidence that happened once.
+    struct Ordinary;
+    impl featherkey_contracts::SensitiveContextSource for Ordinary {
+        fn is_sensitive(&self) -> bool {
+            false
+        }
+    }
+    let mut core = FeatherKeyCore::new(vec![("en".into(), vec!["cat".into()])]).expect("core");
+    core.observe_swipe_replaced("gett", "geet", &Ordinary);
+    assert_eq!(core.personalization.kept("geet"), 1);
+    assert_eq!(core.personalization.rejected("gett"), 1);
+}

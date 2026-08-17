@@ -24,6 +24,7 @@ import com.featherkey.ffi.generated.FfiRankCandidate
 import com.featherkey.ffi.generated.FfiRanked
 import com.featherkey.ffi.generated.FfiSource
 import com.featherkey.ffi.generated.FfiSuggestion
+import com.featherkey.ffi.generated.FfiSwipeBias
 import com.featherkey.ffi.generated.FfiTapOffset
 import com.featherkey.ffi.generated.FfiTransition
 import com.featherkey.ffi.generated.FfiWordFreq
@@ -152,8 +153,21 @@ class FeatherKeyBridge private constructor(private val core: KeyboardCore) : Aut
     fun rankSuggestions(preceding: String, prefix: String, device: List<FfiRankCandidate>): List<FfiRanked> =
         core.rankSuggestions(preceding, prefix, device)
 
-    /** The user's learned word frequencies, for biasing swipe decoding. */
+    /** The user's learned word frequencies (read-back of what learning recorded). */
     fun learnedFrequencies(): List<FfiWordFreq> = core.learnedFrequencies()
+
+    /**
+     * The swipe decoder's bias: every word the user has an opinion about, with
+     * the discount that opinion earned it (BR-78). An **override map** — a word
+     * absent here has no opinion and must fall through to the frequency curve.
+     */
+    fun swipeBias(): List<FfiSwipeBias> = core.swipeBias()
+
+    /** The user replaced [rejected] — a word committed from a gesture — with
+     *  [picked]. Records against the displaced word and promotes the chosen one.
+     *  Call this **or** [observeStripPick] for a pick, never both. */
+    fun observeSwipeReplaced(rejected: String, picked: String, field: FieldSensitivity) =
+        core.observeSwipeReplaced(rejected, picked, field.asForeign())
 
     /** The learned per-key tap offsets, to re-centre gesture key positions. */
     fun tapOffsets(): List<FfiTapOffset> = core.tapOffsets()

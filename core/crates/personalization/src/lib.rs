@@ -26,6 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use featherkey_contracts::{Namespace, SecureStore, StoreError};
+use featherkey_word_standing::WordEvidence;
 
 mod codec;
 
@@ -218,6 +219,44 @@ impl Personalization {
     #[must_use]
     pub fn rejected(&self, word: &str) -> u32 {
         self.disputes.get(word).map_or(0, |d| d.rejected)
+    }
+
+    /// Every word this model holds *any* opinion about — typed, disputed, or
+    /// explicitly added. Deduplicated and ordered (`BTreeSet`), so a derived
+    /// iteration is deterministic.
+    ///
+    /// The three sources must be unioned rather than read from `frequencies`
+    /// alone: `kept`/`rejected` live in their own blob (BR-77), so a word can
+    /// carry a dispute with no frequency, and a whitelisted word may never have
+    /// been typed. Enumerating only the frequency map would silently miss both.
+    #[must_use]
+    pub fn opinionated_words(&self) -> BTreeSet<&str> {
+        self.frequencies
+            .keys()
+            .chain(self.disputes.keys())
+            .chain(self.whitelist.iter())
+            .map(String::as_str)
+            .collect()
+    }
+
+    /// Everything the user's own behaviour says about `word`, gathered into the
+    /// shape the standing policy consumes.
+    ///
+    /// The join lives here, beside the four counters it reads, so it has one
+    /// definition: both the autocorrect veto (BR-12/BR-77) and the swipe bias
+    /// (BR-78) need it, and a second copy would be two places to update when
+    /// the evidence gains a term. Only the *gathering* is here — the policy
+    /// over it (`standing`, `EARN`, the tiers) stays in
+    /// `featherkey-word-standing`, so tuning still never touches the crate that
+    /// owns the encrypted blob.
+    #[must_use]
+    pub fn evidence(&self, word: &str) -> WordEvidence {
+        WordEvidence {
+            typed: self.frequency(word),
+            kept: self.kept(word),
+            rejected: self.rejected(word),
+            whitelisted: self.is_whitelisted(word),
+        }
     }
 
     /// Record that the user defended `word` — reverted an autocorrect of it, or

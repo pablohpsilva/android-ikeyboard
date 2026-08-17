@@ -12,17 +12,21 @@
 //! not passive learning, so they are intentionally *not* gated — the user asked
 //! for that word to be remembered.
 
+use std::collections::BTreeMap;
+
 use featherkey_autocorrect_gate::{AutocorrectGate, GATE_LR};
 use featherkey_context::Context;
 use featherkey_contracts::{SecureStore, SensitiveContextSource};
 use featherkey_corrections::Corrections;
 use featherkey_diagnostics::DiagnosticCode;
+use featherkey_gesture::standing_discount;
 use featherkey_kernel::KeyId;
 use featherkey_neural_lm::NextWordLm;
 use featherkey_neural_ranker::{NeuralRanker, RankFeatures};
 use featherkey_neural_tap::{TapWarp, WARP_LR};
 use featherkey_personalization::Personalization;
 use featherkey_touch_model::TouchModel;
+use featherkey_word_standing::standing;
 
 use crate::correct::{AutocorrectOutcome, KEPT_TARGET, REACHED_TARGET, REVERT_TARGET};
 use crate::error::FeatherKeyError;
@@ -91,6 +95,36 @@ impl FeatherKeyCore {
         // sensitive field (this line is never reached there). Reinforce the net
         // toward the picked word against the shown-set snapshot it was chosen from.
         self.reinforce_from_pick(prefix, picked);
+    }
+
+    /// Record that the user replaced `rejected` — a word this keyboard chose and
+    /// committed from a gesture — with `picked` (BR-78).
+    ///
+    /// The swipe path commits before the user has expressed any opinion, and
+    /// `learn_word` then counts that commit as if the user had typed it. Without
+    /// a matching signal the other way, every wrong guess is evidence *for*
+    /// itself and nothing is ever evidence against it — so after `EARN` repeats
+    /// the keyboard promotes its own guess to `Standing::Mine` and the user can
+    /// never outvote it. This is that missing signal.
+    ///
+    /// The promotion of `picked` delegates to [`Self::observe_strip_pick`] so it
+    /// keeps exactly one implementation; callers must therefore invoke **one**
+    /// of the two per pick, never both, or a single user action would count as
+    /// two defences.
+    pub fn observe_swipe_replaced(
+        &mut self,
+        rejected: &str,
+        picked: &str,
+        field: &dyn SensitiveContextSource,
+    ) {
+        if self.sensitivity.should_suppress(field) {
+            return;
+        }
+        // The word the keyboard chose was rejected by the user having seen it —
+        // the swipe equivalent of a delete-retype, and what stops `typed` from
+        // outgrowing `rejected` while the user keeps fixing it.
+        self.personalization.note_rejected(rejected);
+        self.observe_strip_pick(rejected, picked, field);
     }
 
     /// Reinforce the neural re-ranker toward `chosen` using the cached shown-set
@@ -182,8 +216,50 @@ impl FeatherKeyCore {
         self.personalization.import(frequencies);
     }
 
-    /// Every learned word paired with its observed frequency, for the shell's
-    /// swipe/gesture decoder (which ranks gesture paths by learned usage).
+    /// The swipe decoder's bias: every word the user has an opinion about,
+    /// paired with the discount that opinion has earned it (BR-78).
+    ///
+    /// An **override map, not a discount table** — a word appears only when
+    /// [`standing_discount`] has a verdict, and the decoder falls back to the
+    /// bundled-frequency curve for everything absent. A word graded `Unknown`
+    /// (possible: rejected but never typed) is therefore omitted rather than
+    /// handed a discount that would outrank the curve.
+    ///
+    /// This is what `learned_frequencies` used to do for the gesture path, and
+    /// does it correctly: presence in the frequency map cannot express *degree*,
+    /// so two learned words tied exactly and the user could never break the tie.
+    /// Keys are **lowercased**, because that is how the decoder looks a word up.
+    ///
+    /// The user's evidence is recorded under whatever casing they committed, and
+    /// auto-caps capitalises a sentence-initial word — so a swipe corrected at
+    /// the start of a sentence filed its evidence under `"Geet"` while the
+    /// vocabulary word is `"geet"`. The lookup missed every time and the
+    /// correction could never take effect, with nothing failing anywhere: the
+    /// signal fired, the call succeeded, the map grew. Only the key was wrong.
+    ///
+    /// Casing is not evidence — defending a word at a sentence start is the same
+    /// statement as defending it mid-sentence — so case variants collapse to one
+    /// entry taking the strongest (lowest) discount any of them earned.
+    #[must_use]
+    pub fn swipe_bias(&self) -> Vec<(String, f32)> {
+        let mut best: BTreeMap<String, f32> = BTreeMap::new();
+        for word in self.personalization.opinionated_words() {
+            let evidence = self.personalization.evidence(word);
+            let Some(discount) = standing_discount(standing(&evidence)) else {
+                continue;
+            };
+            best.entry(word.to_lowercase())
+                .and_modify(|d| *d = d.min(discount))
+                .or_insert(discount);
+        }
+        best.into_iter().collect()
+    }
+
+    /// Every learned word paired with its observed frequency.
+    ///
+    /// No longer the swipe decoder's input — see [`Self::swipe_bias`] — but kept
+    /// as the FFI-observable read-back of what learning has actually recorded,
+    /// which is how the BR-22 consent and BR-26 sensitivity gates are asserted.
     #[must_use]
     pub fn learned_frequencies(&self) -> Vec<(String, u32)> {
         self.personalization

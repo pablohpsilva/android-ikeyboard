@@ -264,3 +264,105 @@ fn observe_language_folds_into_momentum() {
     c.observe_language(vec!["en".into()]);
     assert!(c.active_languages().contains(&"en".to_owned()));
 }
+
+// ---- The swipe bias and the replacement signal (BR-78) ---------------------
+
+fn bias_of(c: &KeyboardCore) -> std::collections::HashMap<String, f32> {
+    c.swipe_bias()
+        .into_iter()
+        .map(|b| (b.word, b.discount))
+        .collect()
+}
+
+#[test]
+fn swipe_bias_carries_only_words_the_user_has_an_opinion_about() {
+    let c = core();
+    c.learn_word("the".into(), "zorblat".into(), ordinary());
+    let bias = bias_of(&c);
+    assert!(bias.contains_key("zorblat"), "a typed word has an opinion");
+    assert!(
+        !bias.contains_key("cat"),
+        "an untouched lexicon word must be absent, so the frequency curve decides"
+    );
+}
+
+#[test]
+fn a_defended_word_outranks_a_merely_typed_one_in_the_bias_map() {
+    let c = core();
+    c.learn_word("".into(), "seenword".into(), ordinary());
+    c.observe_strip_pick("mi".into(), "mineword".into(), ordinary());
+    let bias = bias_of(&c);
+    assert!(
+        bias["mineword"] < bias["seenword"],
+        "lower discount = likelier; a defence must outrank mere use"
+    );
+}
+
+#[test]
+fn one_replacement_is_enough_to_beat_the_keyboards_own_guess() {
+    // The reported bug: swiping commits "gett", the user replaces it with
+    // "geet". After ONE correction the user's word must lead.
+    let c = core();
+    c.learn_word("".into(), "gett".into(), ordinary());
+    c.observe_swipe_replaced("gett".into(), "geet".into(), ordinary());
+    let bias = bias_of(&c);
+    assert!(
+        bias["geet"] < bias["gett"],
+        "correcting once must be enough: {bias:?}"
+    );
+}
+
+#[test]
+fn the_keyboards_own_guess_never_becomes_the_users_word_while_it_is_replaced() {
+    // I-2. Every wrong swipe votes for itself via learn_word; only the matching
+    // rejection keeps that vote from graduating it to Standing::Mine.
+    let c = core();
+    for _ in 0..9 {
+        c.learn_word("".into(), "gett".into(), ordinary());
+        c.observe_swipe_replaced("gett".into(), "geet".into(), ordinary());
+    }
+    let bias = bias_of(&c);
+    assert!(
+        bias["geet"] < bias["gett"],
+        "no number of self-votes may promote it past the user's choice: {bias:?}"
+    );
+}
+
+#[test]
+fn a_swipe_replacement_records_nothing_in_a_sensitive_field() {
+    // BR-26.
+    let c = core();
+    c.observe_swipe_replaced("gett".into(), "geet".into(), sensitive());
+    assert!(bias_of(&c).is_empty());
+}
+
+#[test]
+fn swipe_bias_is_keyed_the_way_the_decoder_looks_words_up() {
+    // THE DEVICE DEFECT (BR-78, found 2026-08-17). Auto-caps capitalises a
+    // sentence-initial swipe, so the shell recorded note_rejected("Gëtt") and
+    // note_kept("Geet") — while the decoder's vocabulary words are lowercase.
+    // The evidence was filed under a key nothing ever looks up, so the
+    // correction could never take effect. Every core test passed because they
+    // all fed lowercase words in and read lowercase keys back out; only the
+    // seam was wrong.
+    let c = core();
+    // The device sequence exactly: the swipe commits and is learned under the
+    // auto-capitalised form (GestureHandler `learnWord(out)`), then the user
+    // picks the alternative, which is also case-matched to the sentence start.
+    c.learn_word("".into(), "Gëtt".into(), ordinary());
+    c.observe_swipe_replaced("Gëtt".into(), "Geet".into(), ordinary());
+    let bias = bias_of(&c);
+    assert!(
+        bias.contains_key("geet"),
+        "evidence recorded for a capitalised word must be findable by the \
+         lowercase vocabulary spelling: {bias:?}"
+    );
+    assert!(
+        bias.contains_key("gëtt"),
+        "and so must the rejected word: {bias:?}"
+    );
+    assert!(
+        bias["geet"] < bias["gëtt"],
+        "and the ordering must survive the normalisation"
+    );
+}

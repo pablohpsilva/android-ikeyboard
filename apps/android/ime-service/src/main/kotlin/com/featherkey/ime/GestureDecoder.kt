@@ -48,11 +48,36 @@ object GestureDecoder {
         return out
     }
 
-    // Frequency/learning discounts applied to the shape score, so a common or
-    // user-used word wins over an obscure one of a similar shape.
-    private const val LEARNED_BOOST = 0.55f   // words the user has typed/swiped
+    // Frequency discount applied to the shape score, so a common word wins over
+    // an obscure one of a similar shape. The *learned* half of this decision is
+    // no longer here: the core grades a word by the user's own evidence (BR-77
+    // standing) and hands down the number, because a presence test could not
+    // express degree and two learned words therefore tied exactly.
     private const val FREQ_MIN = 0.70f        // most-common dictionary words
     private const val FREQ_SPAN = 8000f       // rank where the frequency boost fades out
+
+    /**
+     * The discount multiplying [word]'s shape score — lower means likelier.
+     *
+     * [bias] is an **override map from the core**, not a discount table: it
+     * carries only words the user has an opinion about, so an absent word must
+     * fall through to the bundled-frequency curve. Defaulting absence to a flat
+     * value instead would give every word the user has never touched the same
+     * discount, destroying the frequency ordering for the whole vocabulary.
+     *
+     * Kept `internal` and pure so it is host-testable: [decode] itself needs
+     * `android.graphics.PointF` geometry, which does not run under plain JUnit.
+     */
+    internal fun discountFor(
+        word: String,
+        biasKey: String,
+        bias: Map<String, Float>,
+        rankOf: (String) -> Int,
+    ): Float {
+        bias[biasKey]?.let { return it }
+        val r = rankOf(word)
+        return if (r >= Int.MAX_VALUE) 1f else FREQ_MIN + (1f - FREQ_MIN) * minOf(1f, r / FREQ_SPAN)
+    }
 
     /**
      * The swipe candidate set, precomputed once per vocabulary load and reused by
@@ -72,7 +97,21 @@ object GestureDecoder {
     ) {
         /** One swipeable word: its first key is the bucket it lives in; [last] is
          *  its final typeable key (for the end-of-gesture prune). */
-        internal class Entry(val word: String, val last: Char)
+        /**
+         * One swipeable word. [biasKey] is the key its swipe bias is filed
+         * under — the lowercase form, computed once per vocabulary and only
+         * when it differs from [word].
+         *
+         * The bias map is keyed lowercase because casing is not evidence: a
+         * word defended at a sentence start is the same word. But a few
+         * vocabulary entries are genuinely capitalised ("I'm", "I've", "I'll",
+         * "I'd" — 4 of 244,666 in the shipped lists), and lowercasing inside
+         * the scoring loop would allocate for every candidate on a hot path
+         * that scans thousands per gesture.
+         */
+        internal class Entry(val word: String, val last: Char) {
+            val biasKey: String = word.lowercase().let { if (it == word) word else it }
+        }
 
         internal fun bucket(firstKey: Char): List<Entry> = byFirstKey[firstKey] ?: emptyList()
 
@@ -125,13 +164,13 @@ object GestureDecoder {
         centers: Map<Char, PointF>,
         index: Index,
         rankOf: (String) -> Int,
-        learned: Map<String, Int>,
+        bias: Map<String, Float>,
         limit: Int = 4,
     ): List<String> {
         if (path.size < 3 || centers.isEmpty()) return emptyList()
         val g = prepareGesture(path, avgKeyStep(centers)) ?: return emptyList()
 
-        val scored = scoreCandidates(g, centers, index, rankOf, learned)
+        val scored = scoreCandidates(g, centers, index, rankOf, bias)
         scored.sortBy { it.second }
         val out = ArrayList<String>(limit)
         for ((w, _) in scored) {
@@ -180,7 +219,7 @@ object GestureDecoder {
         centers: Map<Char, PointF>,
         index: Index,
         rankOf: (String) -> Int,
-        learned: Map<String, Int>,
+        bias: Map<String, Float>,
     ): ArrayList<Pair<String, Float>> {
         // Per-candidate scratch, reused across every word.
         val polyX = FloatArray(MAX_KEYS)
@@ -216,14 +255,7 @@ object GestureDecoder {
                 loc /= SAMPLES
                 shape /= SAMPLES
                 var score = loc + SHAPE_WEIGHT * g.step * shape
-                score *= when {
-                    learned.containsKey(e.word) -> LEARNED_BOOST
-                    else -> {
-                        val r = rankOf(e.word)
-                        if (r >= Int.MAX_VALUE) 1f
-                        else FREQ_MIN + (1f - FREQ_MIN) * minOf(1f, r / FREQ_SPAN)
-                    }
-                }
+                score *= discountFor(e.word, e.biasKey, bias, rankOf)
                 scored.add(e.word to score)
             }
         }

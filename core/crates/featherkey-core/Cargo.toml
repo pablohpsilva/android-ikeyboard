@@ -35,6 +35,7 @@ featherkey-correction-events = { path = "../correction-events" }
 featherkey-corrections = { path = "../corrections" }
 featherkey-fold = { path = "../fold" }
 featherkey-gesture = { path = "../gesture" }
+featherkey-word-standing = { path = "../word-standing" }
 featherkey-propercase = { path = "../propercase" }
 featherkey-sensitive-context = { path = "../sensitive-context" }
 featherkey-secure-store = { path = "../secure-store" }

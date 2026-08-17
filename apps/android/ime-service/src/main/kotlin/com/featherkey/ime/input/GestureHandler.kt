@@ -37,23 +37,8 @@ internal fun FeatherKeyImeService.handleGesture(pathPts: List<PointF>, centers: 
     clearCorrectionLookback(boundWithheld = true)
     ensureBridgeReady() // cold start: the first swipe waits for the core to open
     ensureVocabReady() // cold start: don't decode the first swipe against an empty list
-    // Re-centre the keys by the core's learned per-key tap offsets and bias the
-    // decode by the user's own learned word frequencies (both owned by the core).
-    val shifted = shiftedCenters(centers)
-    val learned = runCatching { bridge?.learnedFrequencies() }.getOrNull()
-        ?.associate { it.word to it.freq } ?: emptyMap()
-    val words = GestureDecoder.decode(pathPts, shifted, gestureIndex, vocab::rankOf, learned, limit = 4)
+    val (words, ranked) = decodeAndRank(pathPts, centers)
     if (words.isEmpty()) return
-    // Tag each decoded word by the languages that recognise it (fallback: the
-    // primary language) and let the core ranker blend in language momentum.
-    val fallback = currentTags.firstOrNull() ?: "en"
-    val cands = ArrayList<FfiRankCandidate>()
-    words.forEachIndexed { i, w ->
-        val langs = vocab.languagesOf(w).ifEmpty { setOf(fallback) }
-        for (lang in langs) cands.add(FfiRankCandidate(w, lang, FfiSource.LEXICON, i))
-    }
-    val ranked = runCatching { bridge?.rank(cands, SUGGESTIONS)?.map { it.word } ?: emptyList() }
-        .getOrDefault(emptyList())
     val best = ranked.firstOrNull() ?: words.firstOrNull() ?: return
     if (pending.isNotEmpty()) { // finalise the previous word
         if (prevWasSpacedSwipe) {
@@ -80,10 +65,50 @@ internal fun FeatherKeyImeService.handleGesture(pathPts: List<PointF>, centers: 
     pending.clear(); pending.append(out) // keep as current word so alts can swap it
     atomicSpan = out.length + 1 // word + its auto-space clears whole on backspace
     lastAtomicWord = out
-    val alts = ranked.take(3).ifEmpty { words.take(3) }
+    // The best candidate is already in the field, so a slot spent on it is a
+    // slot wasted (BR-79) — offer what the user might have meant *instead*.
+    // This matters most where it hurts: a gesture cannot distinguish a repeated
+    // letter, so the word the user wanted is often exactly the runner-up.
+    val alts = ranked.drop(1).take(3).ifEmpty { words.drop(1).take(3) }
     // Match the strip to what a pick would commit (see updateSuggestions).
     keyboard?.suggestions = if (kb?.capsLocked == true) alts.map { it.uppercase() } else alts
     schedulePersist()
+}
+
+/**
+ * Decode [pathPts] into candidate words and re-rank them through the core, as
+ * `(decoded, ranked)`. Split out of [handleGesture] purely so that function
+ * stays inside the 60-line fitness limit; it holds no state of its own.
+ *
+ * The decode is biased by the core's own verdict on each word — the discount
+ * BR-77 standing has earned it — and the ranker then blends in language
+ * momentum. `ranked` may be empty if the bridge throws; the caller falls back
+ * to the raw decode order.
+ */
+private fun FeatherKeyImeService.decodeAndRank(
+    pathPts: List<PointF>,
+    centers: Map<Char, PointF>,
+): Pair<List<String>, List<String>> {
+    // Re-centre the keys by the core's learned per-key tap offsets (BR-7).
+    val shifted = shiftedCenters(centers)
+    // The core grades each word by the user's own evidence (BR-77 standing) and
+    // hands down the discount. An override map: a word absent from it has no
+    // opinion attached and falls through to the bundled-frequency curve.
+    val bias = runCatching { bridge?.swipeBias() }.getOrNull()
+        ?.associate { it.word to it.discount } ?: emptyMap()
+    val words = GestureDecoder.decode(pathPts, shifted, gestureIndex, vocab::rankOf, bias, limit = 4)
+    if (words.isEmpty()) return emptyList<String>() to emptyList()
+    // Tag each decoded word by the languages that recognise it (fallback: the
+    // primary language) and let the core ranker blend in language momentum.
+    val fallback = currentTags.firstOrNull() ?: "en"
+    val cands = ArrayList<FfiRankCandidate>()
+    words.forEachIndexed { i, w ->
+        val langs = vocab.languagesOf(w).ifEmpty { setOf(fallback) }
+        for (lang in langs) cands.add(FfiRankCandidate(w, lang, FfiSource.LEXICON, i))
+    }
+    val ranked = runCatching { bridge?.rank(cands, SUGGESTIONS)?.map { it.word } ?: emptyList() }
+        .getOrDefault(emptyList())
+    return words to ranked
 }
 
 /**
