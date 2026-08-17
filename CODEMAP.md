@@ -584,7 +584,7 @@ Behaviour specs in `core/features/`, tagged to requirement IDs and gated by
 | `crash-guard.feature` | Panic isolation and safe-mode fallback | 3 | BR-29, BR-30, BR-31 |
 | `diagnostics.feature` | Content-free diagnostics ring buffer | 4 | BR-21, BR-22, BR-60, BR-61 |
 | `dictation-disclosure.feature` | Dictation discloses that it leaves the device | 5 | BR-21, BR-22, BR-43 |
-| `dictionary.feature` | Per-language lexicon lookup | 4 | BR-10, BR-12 |
+| `dictionary.feature` | Per-language lexicon lookup | 6 | BR-10, BR-12, BR-80 |
 | `easter-egg.feature` | A hidden reveal on the Voice typing card | 4 | BR-75 |
 | `editing.feature` | Cursor movement and text selection | 7 | BR-49 |
 | `emoji.feature` | Emoji catalog and recently-used emoji | 6 | BR-44 |
