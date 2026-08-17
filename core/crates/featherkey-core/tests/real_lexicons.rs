@@ -104,12 +104,52 @@ fn an_unobserved_language_withholds_rather_than_applies() {
 /// so unlike the Luxembourgish elisions they cannot be derived from a stem —
 /// only 30 of these 46 satisfy any stem rule, and those by coincidence.
 const EXPECTED_EN_CONTRACTIONS: [&str; 46] = [
-    "we're", "it's", "we'll", "I'm", "I've", "don't", "can't", "won't", "isn't", "aren't",
-    "wasn't", "weren't", "doesn't", "didn't", "hasn't", "haven't", "hadn't", "wouldn't",
-    "couldn't", "shouldn't", "mustn't", "you're", "they're", "you've", "we've", "they've",
-    "that's", "what's", "he's", "she's", "there's", "here's", "who's", "where's", "how's",
-    "you'll", "they'll", "you'd", "he'd", "they'd", "he'll", "I'll", "I'd", "let's",
-    "she'll", "she'd",
+    "we're",
+    "it's",
+    "we'll",
+    "I'm",
+    "I've",
+    "don't",
+    "can't",
+    "won't",
+    "isn't",
+    "aren't",
+    "wasn't",
+    "weren't",
+    "doesn't",
+    "didn't",
+    "hasn't",
+    "haven't",
+    "hadn't",
+    "wouldn't",
+    "couldn't",
+    "shouldn't",
+    "mustn't",
+    "you're",
+    "they're",
+    "you've",
+    "we've",
+    "they've",
+    "that's",
+    "what's",
+    "he's",
+    "she's",
+    "there's",
+    "here's",
+    "who's",
+    "where's",
+    "how's",
+    "you'll",
+    "they'll",
+    "you'd",
+    "he'd",
+    "they'd",
+    "he'll",
+    "I'll",
+    "I'd",
+    "let's",
+    "she'll",
+    "she'd",
 ];
 
 /// The apostrophe half of `accent_variants`' documented contract
@@ -151,7 +191,10 @@ fn the_bundled_lexicon_offers_luxembourgish_elisions() {
 fn luxembourgish_does_not_duplicate_words_its_companions_carry() {
     let (_, lb) = lexicon("lb");
     for w in ["net", "och", "mat", "dat", "eng", "ass", "sinn", "kann"] {
-        assert!(!lb.iter().any(|x| x == w), "{w} must stay out of lb (rule 1)");
+        assert!(
+            !lb.iter().any(|x| x == w),
+            "{w} must stay out of lb (rule 1)"
+        );
     }
 }
 
@@ -161,7 +204,9 @@ fn luxembourgish_does_not_duplicate_words_its_companions_carry() {
 #[test]
 fn luxembourgish_admits_no_corpus_misspellings() {
     let (_, lb) = lexicon("lb");
-    for w in ["gët", "nët", "waat", "emmer", "nemmen", "gudd", "haat", "wees"] {
+    for w in [
+        "gët", "nët", "waat", "emmer", "nemmen", "gudd", "haat", "wees",
+    ] {
         assert!(!lb.iter().any(|x| x == w), "{w} is corpus noise (rule 2)");
     }
 }
