@@ -285,6 +285,18 @@ that is the assertion that proves the fix landed in the core and not the OS).
    re-applies. A user who removes German after adding lb permanently loses the
    3,863 lb words German was carrying, with no warning. Real, narrow, unmeasured
    — and invisible to every existing test.
+6. **Device candidates arrive duplicated per language** (§8, part 1) — `font/en`
+   and `font/pt` are the same string ranked twice, so one spell-checker word can
+   consume two candidate slots before dedup at cap. Harmless now that §8's fix
+   protects the variant, but it wastes ranking depth and makes the warm language
+   doubly advantaged. Fix would be to dedupe by surface form in the shell,
+   keeping the best-momentum language tag. Unmeasured.
+7. **English lexicon words rank far below device candidates** on a device whose
+   user writes another language, because `ln(momentum)` for a cold language is
+   ≈ −3.0. §8's fix rescues the *variant*, not the general case: typing `hel`
+   still shows device candidates ahead of `hello`/`held`. Whether that is
+   correct behaviour or a floor that is too punishing is a real open question,
+   and it is BR-10's, not this design's.
 5. **Vocabulary size.** Measured while investigating: FST lookup is **flat** across
    N = 12k…48k (2.06–2.11 µs) because cost is O(prefix), not O(vocabulary); only
    startup and memory scale (8.2 MB/25.7 ms at 12k → 28.6 MB/86.1 ms at 48k, all
@@ -292,6 +304,53 @@ that is the assertion that proves the fix landed in the core and not the OS).
    vocabulary exists. `freq/` is not one.
 
 ---
+
+## 8. Found during device verification: the guarantee that guaranteed nothing
+
+Shipping §4.2 exposed a second, **pre-existing** defect that had been invisible
+because its subject never existed: `guarantee_fold_variant` (and its Kotlin twin
+`SuggestionStrip.withGuaranteedVariant`) could not put a variant where the user
+could see it. Closes BR-10, not BR-80.
+
+**Symptom.** On a Pixel 8 Pro with `en, pt, lb` active, typing `dont` offered
+`font | Sony | dono` — never `don't`. Typing `ive` offered `vive | IgE | ice`.
+
+**Evidence** (temporary `FKStrip` logging at the shell↔core boundary, reverted
+after one run — the two consecutive keystrokes that flip the behaviour):
+
+```
+dev=[don't/en, font/en, song/en, Sony/en, done/en]
+core=[don't, font, dont, song, Sony, done]                       don't #1  ✅
+
+dev=[don't/en, font/en, …, font/pt, Sony/pt, dono/pt, Rony/pt, fonte/pt]
+core=[font, Sony, dono, Rony, fonte, don't, dont, song, done]    don't #6  ❌
+```
+
+**Root cause, two parts.**
+
+1. The OS spell checker returns the *same surface words tagged for more than one
+   language* (`font/en` **and** `font/pt`). This user writes Portuguese, so the
+   `pt` copies carry warm momentum while `en` sits near its floor; the duplicates
+   sweep the top of the ranking.
+2. `guarantee_fold_variant` built its `shown` set from **all** of `ranked` — and
+   `ranked` is `MAX_SUGGESTIONS` (16) deep while the strip shows three. A variant
+   crowded down to index 6 therefore counted as "already shown" and the guarantee
+   returned untouched. It no-opped in exactly the crowded case it exists for.
+
+**Fix.** A *slot*, not a mention: a variant ranked below `GUARANTEED_SLOT` (1) is
+**promoted** to it — moved, not copied, so the ranked entry keeps its score — and
+one already inside the visible window is left alone so a promotion never spends a
+second slot on the same job. Applied identically to both twins, which are
+documented as mirrors and must stay in step.
+
+Part 1 is left alone deliberately: ranking the same word under two languages is
+how momentum is *supposed* to arbitrate, and the harm came entirely from part 2.
+Deduplicating device candidates by surface form is recorded in §7.6 instead.
+
+**Why this was invisible until now.** Before §4.2, no bundled lexicon contained
+an apostrophe form, so `accent_variants` always returned empty and the guarantee
+never had anything to place. The data fix gave it a subject, and the subject
+immediately exposed the bug.
 
 ## Audit log
 

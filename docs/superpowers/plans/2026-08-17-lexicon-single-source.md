@@ -554,3 +554,66 @@ suppresses the device-dictionary post-step there so only the bundled path can
 supply `don't` — is outstanding. **No claim is made that this works on a phone.**
 
 **Verdict:** ⚠️ Done, host-verified, **unverified on device**.
+
+### Pass 4 — ✅ Complete and verified, on device
+
+Task 6 ran. It failed first, found a second defect, and passed after fixing it.
+
+**Task 6 as written was wrong.** Its discriminating check — type `dont` in a
+password field, where BR-26 suppresses the device post-step — cannot work:
+BR-26 suppresses the **entire strip** in a sensitive field
+(`rankForStrip` returns empty), so nothing is offered either way. Replaced with a
+better discriminator that needs no password field: **Luxembourgish**. Android
+ships no lb spell checker, so `d'éischt` can only come from the bundled lexicon.
+
+**Round 1 — the data fix, verified; a second defect found.**
+
+| Check | Result |
+|---|---|
+| `verify-on-device.sh` | PASSED (IME identity + live input path) |
+| type `deischt` → `d'éischt` | ✅ `discutir \| discute \| d'éischt` — proves new data reached the core |
+| type `dont` → `don't` | ❌ `font \| Sony \| dono` |
+| type `ive` → `I've` | ❌ `vive \| IgE \| ice` |
+| **control:** type `hel` | ❌ `gel \| bel \| Helena` — no `hello`/`help`, which predate this change |
+
+The control is what made the finding safe: English lexicon words were suppressed
+generally, so the failure was **not** caused by this task. Two wrong hypotheses
+were tested and discarded before instrumenting — case (`Dont` vs `dont`; the core
+handles both, now pinned by a test) and en not being active (`thr` → `through`
+proved it is). Root cause then came from one instrumented run, not from more
+guessing. Full analysis in design §8.
+
+**Round 2 — after the ranking fix** (`99f9498`), same build, no instrumentation
+(`grep -c FKStrip` = 0):
+
+| Typed | Strip | |
+|---|---|---|
+| `dont` | `font \| **don't** \| Sony` | ✅ |
+| `ive` | `vive \| **I've** \| IgE` | ✅ |
+| `hell` | `gelo \| **he'll** \| help` | ✅ — and `help`, a lexicon word, surfaces too |
+| `deischt` | `discutir \| **d'éischt** \| discute` | ✅ promoted from slot 3 to 2 |
+| `verify-on-device.sh` | PASSED | ✅ |
+
+**Host evidence for the fix.** Reproduced before fixing: the test asserted
+`don't` at index ≤ 1 and failed with
+`was Some(5) in ["font","Sony","dono","Rony","fonte","don't",…]` — byte-identical
+to the device log. It only reproduces with pt momentum warmed; on a cold core the
+bug is invisible, which is why every existing test missed it. Kotlin twin: 2 new
+tests seen red (`24 tests completed, 2 failed`), then `tests="25" skipped="0"
+failures="0"` read from the JUnit XML rather than trusting `BUILD SUCCESSFUL`.
+
+`bash core/tools/ci-local.sh` → `ALL GATES PASSED`; coverage 99.16% line.
+
+**A test of mine was wrong, not the code.** `a_promoted_variant_is_moved_rather_
+than_duplicated` first asserted promotion for a variant at index 3 with `cap = 4`
+— which is *visible*, so leaving it alone was correct. Fixed the expectation, and
+added `a_variant_inside_the_visible_window_is_left_where_it_is` to pin that
+direction explicitly.
+
+**Not verified.** The swipe regression check (swipe `geet`, expect `geet`). Blind
+adb swipes are unreliable in this repo, so it needs a real finger. `gët` remains
+absent from the lexicon — asserted by
+`luxembourgish_admits_no_corpus_misspellings` — so the BR-78 pair is unchanged by
+this work, but the end-to-end gesture path is unconfirmed.
+
+**Verdict:** ✅ Complete and verified on device, with one named exception above.
