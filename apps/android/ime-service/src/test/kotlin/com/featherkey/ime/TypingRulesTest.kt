@@ -109,6 +109,44 @@ class TypingRulesTest {
         assertEquals(listOf("its", "it's"), strip)
     }
 
+    @Test fun guaranteed_variant_below_the_visible_slots_is_promoted_not_treated_as_shown() {
+        // `ranked` is ranking depth (the core returns 16); `cap` is what the user
+        // sees. Treating "present anywhere in ranked" as "already shown" made the
+        // guarantee no-op precisely when the list was crowded — the only time it
+        // is needed. Observed on device: the spell checker returned the same
+        // words tagged en AND pt, the warmer language's copies swept the top, and
+        // "don't" sat at index 5 while the strip showed font | Sony | dono.
+        val strip = SuggestionStrip.withGuaranteedVariant(
+            ranked = listOf("font", "Sony", "dono", "Rony", "fonte", "don't", "dont"),
+            variants = listOf("don't"),
+            cap = 3,
+        )
+        assertEquals(listOf("font", "don't", "Sony"), strip)
+    }
+
+    @Test fun a_promoted_variant_is_moved_rather_than_duplicated() {
+        // "he'll" sits at index 4 with only four slots visible, so it is promoted
+        // — and must leave its old position rather than appear twice.
+        val strip = SuggestionStrip.withGuaranteedVariant(
+            ranked = listOf("a", "b", "c", "d", "he'll"),
+            variants = listOf("he'll"),
+            cap = 4,
+        )
+        assertEquals(listOf("a", "he'll", "b", "c"), strip)
+        assertEquals(1, strip.count { it == "he'll" })
+    }
+
+    @Test fun a_variant_inside_the_visible_window_is_left_where_it_is() {
+        // The counterpart: already reachable, so spending a promotion on it
+        // would only push a genuine alternative out of the strip.
+        val strip = SuggestionStrip.withGuaranteedVariant(
+            ranked = listOf("a", "b", "he'll", "d"),
+            variants = listOf("he'll"),
+            cap = 3,
+        )
+        assertEquals(listOf("a", "b", "he'll"), strip)
+    }
+
     @Test fun guaranteed_variant_handles_empty_and_short_strips() {
         assertEquals(
             listOf("você"),

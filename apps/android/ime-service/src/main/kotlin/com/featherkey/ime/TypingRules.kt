@@ -131,12 +131,31 @@ object SuggestionStrip {
      * Existing order is otherwise preserved and entries are de-duped
      * case-insensitively. No-op when [variants] is empty or all already shown.
      */
+    /** The index the guaranteed variant is promoted to — after the top
+     *  prediction, which is usually what the user is actually typing. */
+    private const val GUARANTEED_SLOT = 1
+
+    /**
+     * Give the best of [variants] a slot the user can actually see.
+     *
+     * [ranked] is ranking *depth* — the core returns sixteen — while [cap] is
+     * how many the strip shows. Treating "present anywhere in [ranked]" as
+     * "already shown" made this no-op in exactly the crowded case it exists for:
+     * a variant at index 5 with `cap = 3` counted as satisfied while being
+     * invisible. So a variant below the visible window is **moved** into
+     * [GUARANTEED_SLOT] rather than skipped, and one already visible is left be.
+     * Mirrors the core's `guarantee_fold_variant`; the two must stay in step.
+     */
     fun withGuaranteedVariant(ranked: List<String>, variants: List<String>, cap: Int): List<String> {
-        val shown = ranked.mapTo(HashSet()) { it.lowercase() }
-        val variant = variants.firstOrNull { it.lowercase() !in shown }
-            ?: return dedupCap(ranked, cap)
+        val visible = ranked.take(cap).mapTo(HashSet()) { it.lowercase() }
+        if (variants.any { it.lowercase() in visible }) return dedupCap(ranked, cap)
+        val variant = variants.firstOrNull() ?: return dedupCap(ranked, cap)
         val out = ArrayList(ranked)
-        out.add(minOf(1, out.size), variant)
+        // Present but crowded out: take it from where it is, so promoting cannot
+        // leave a second copy behind for dedupCap to resolve.
+        val at = out.indexOfFirst { it.lowercase() == variant.lowercase() }
+        if (at >= 0) out.removeAt(at)
+        out.add(minOf(GUARANTEED_SLOT, out.size), variant)
         return dedupCap(out, cap)
     }
 

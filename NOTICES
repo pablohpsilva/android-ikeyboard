@@ -1,8 +1,15 @@
 Third-party data notices
 =========================
 
-Luxembourgish word list (android/ime-service/src/main/assets/lexicons/lb.txt
-and .../freq/lb.txt)
+Luxembourgish word lists — two files, two sources, two jobs (BR-80):
+
+  * apps/android/ime-service/src/main/assets/lexicons/lb.txt
+      the SPELLING AUTHORITY — "is this a word?" — from the Hunspell entry below.
+  * apps/android/ime-service/src/main/assets/freq/lb.txt
+      the FREQUENCY RANKING — "how common is it?" — from the Leipzig entry below.
+      A corpus ranking, so it contains whatever the corpus did, misspellings
+      included. It is NOT a source of vocabulary; never regenerate the lexicon
+      from it.
 
 - Vocabulary derived from the Spellchecker.lu Luxembourgish Hunspell dictionary
   (unmunched surface forms): https://github.com/spellchecker-lu/dictionary-lb-lu

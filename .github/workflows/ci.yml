@@ -127,6 +127,14 @@ jobs:
         # This is that check. Same path-resolution note as CODEMAP above.
         run: python3 tools/order_lexicons.py --check
 
+      - name: Lexicon apostrophe admission rule
+        # A lexicon is a spelling authority, so a word may only enter it with a
+        # stem the same lexicon already vouches for. freq/ is a web-corpus
+        # ranking and holds misspellings (gët, nët, waat) — deriving vocabulary
+        # from it would put a misspelling one edit from a real word (BR-12,
+        # BR-78). This gate asserts that invariant over the shipped assets.
+        run: python3 tools/apostrophe_forms.py --check
+
       - name: UniFFI bindings freshness
         # The committed Kotlin bindings (ffi-bridge/.../generated/featherkey_core.kt)
         # encode a per-method API checksum that must match the core's. If the core's

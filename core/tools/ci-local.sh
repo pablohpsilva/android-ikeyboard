@@ -112,6 +112,9 @@ run python3 tools/codemap.py --check
 step "lexicon frequency order (bundled assets carry rank in their line order)"
 run python3 tools/order_lexicons.py --check
 
+step "lexicon apostrophe admission rule (a stem the lexicon itself vouches for)"
+run python3 tools/apostrophe_forms.py --check
+
 step "UniFFI bindings freshness (committed Kotlin bindings vs. the core's FFI surface)"
 run python3 tools/bindings_check.py --check
 

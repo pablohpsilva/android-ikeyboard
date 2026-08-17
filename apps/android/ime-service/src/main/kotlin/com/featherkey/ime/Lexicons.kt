@@ -16,6 +16,24 @@ import com.featherkey.ffi.Language
  * its word's position in `assets/freq/<tag>.txt`, and `--check` fails CI if one
  * drifts. It had drifted — the files shipped alphabetically for several waves, so
  * every consumer read alphabetical position as if it were commonness.
+ *
+ * ## `lexicons/` is NOT a stale copy of `freq/` (BR-80)
+ *
+ * `freq/` is a frequency RANKING from a web corpus — it contains whatever the
+ * corpus did, misspellings included. `lexicons/` is a SPELLING AUTHORITY derived
+ * from Hunspell dictionaries (see `NOTICES`). Every difference between them is
+ * one of two deliberate filters:
+ *
+ *  1. a word a bundled companion language carries is not duplicated — adding
+ *     `lb` activates `de, fr, en` ([LanguageBundle]) and the core code-switches,
+ *     so `net`/`och`/`mat`/`dat`/`eng`/`ass` are absent from `lexicons/lb.txt`
+ *     on purpose, because German carries them;
+ *  2. corpus artefacts are excluded — `freq/lb.txt` holds `gët`, `nët`, `waat`,
+ *     `emmer`, `gudd`, which are misspellings.
+ *
+ * **Never regenerate a lexicon from `freq/`.** It would load misspellings into
+ * the autocorrect dictionary, and `gët` is one edit from `gëtt` (BR-12, BR-78).
+ * Analysis: `docs/superpowers/specs/2026-08-17-lexicon-single-source-design.md`.
  */
 object Lexicons {
     fun load(context: Context, tags: List<String>): List<Language> =
