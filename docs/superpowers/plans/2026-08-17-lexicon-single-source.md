@@ -509,3 +509,48 @@ and expected result.
 Step 2 rather than trusted.
 
 **Verdict:** ✅ plan complete and verified. Proceed to build.
+
+### Pass 3 — ⚠️ Build complete and host-verified; UNVERIFIED ON DEVICE
+
+**Evidence, per task.**
+
+| Task | Commit | Evidence |
+|---|---|---|
+| 1 docs + BR-80 | `408f5d0` | `bdd_check.py`: *33 feature files traceable — all scenarios @BR-tagged* |
+| 2 red tests | `7b53b68` | **seen red**: `8 passed; 4 failed` — `typing "ive" must offer "I've"; got ["ive","ivete"]`, `typing "deischt" … got []`, contraction set `left: []`, `a well-formed elision is admitted` |
+| 3 the tool | `1a72653` | 19 new unit tests pass; red first on `ModuleNotFoundError`; fitness OK; 253 lines |
+| 4 assets | `524dda8` | en 11,818→11,864 (+46, −0); lb 12,000→12,338 (+338, −0); `real_lexicons` **12 passed, 0 failed**; workspace **875 passed, 0 failed** |
+| 5 CI gate | `6096ba7` | `workflow_check`: 2 files valid; new gate green; `codemap --check` unchanged |
+| 6 device | — | **not run — no device connected** |
+
+**Full gate:** `bash core/tools/ci-local.sh` → `ALL GATES PASSED`, on a quiescent
+tree, nothing following it on the command line. Coverage **99.16% line** (gate
+≥ 99%). Tree postcondition OK.
+
+**Deviations from the plan, recorded rather than silent.**
+
+1. **lb gained 338, not the planned 339.** `d'mannst` was already shipped, so the
+   design's count double-counted it. The plan's Step 2 assertion caught this by
+   failing, which is what it was for; the expected value was corrected to the
+   measured one only after confirming the cause.
+2. **The grandfather list is two words, not three.** Task 2 was written assuming
+   all three pre-existing `d'` forms were unauthorised. Running it showed
+   `d'mannst`'s stem *is* in the lexicon; only `d'or` and `d'union` (French
+   stems) need the exemption. Narrowing it made the exemption smaller, and
+   `the_grandfathered_elisions_are_exactly_these_two` now closes the list so it
+   cannot grow quietly.
+3. **An unplanned rustfmt commit** (`577a2a6`). `ci-local` failed its first run on
+   formatting alone; no logic changed.
+4. **The `.so` was not rebuilt.** `git diff --name-only master...HEAD -- core/crates/*/src/`
+   is empty — no Rust library code changed, only tests and tools — so the master
+   libs remain correct. Verified the built APK carries the new data instead:
+   46 apostrophe words in `assets/lexicons/en.txt`, 341 in `lb.txt`, with
+   `I've`, `don't`, `he'll` present.
+
+**What is NOT verified.** Task 6 in full. `adb devices` reports none attached, so
+`verify-on-device.sh` did not run, no IME identity was asserted, and nothing was
+typed. The password-field check — the discriminating one, because BR-26
+suppresses the device-dictionary post-step there so only the bundled path can
+supply `don't` — is outstanding. **No claim is made that this works on a phone.**
+
+**Verdict:** ⚠️ Done, host-verified, **unverified on device**.
