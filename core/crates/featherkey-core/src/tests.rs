@@ -58,6 +58,7 @@ fn sample_feat() -> RankFeatures {
         spatial: 0.4,
         // stopgap; production never produces anything but 0.0 (Task 5 fills it in)
         lm_logprob: 0.0,
+        continues_prefix: 0.0,
     }
 }
 
