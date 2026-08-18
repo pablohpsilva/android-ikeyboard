@@ -194,6 +194,7 @@ fn prior_coeffs_match_the_source_constants() {
             -1.0,
             SPATIAL_WEIGHT as f32,
             LM_LOGPROB_COEFF,
+            CONTINUES_PREFIX_COEFF,
             0.0,
         ]
     );
@@ -201,7 +202,7 @@ fn prior_coeffs_match_the_source_constants() {
     // even if the assembly expression above were edited in lockstep with it.
     assert_eq!(
         PRIOR_COEFFS,
-        [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 1.0, 0.0]
+        [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 1.0, 1.5, 0.0]
     );
 }
 

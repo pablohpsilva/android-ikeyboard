@@ -47,6 +47,36 @@ const LM_LOGPROB_COEFF: f32 = 1.0;
 /// the user nothing.
 const GUARANTEED_SLOT: usize = 1;
 
+/// Bound on the strip's `ln_momentum` feature.
+///
+/// `Momentum` accumulates a raw weight per language, so `ln` of it is the only
+/// **unbounded** slot in an otherwise bounded feature vector, and it grows with
+/// every word typed — a measured gap of 4.23 against a lexicon prior of 0.2.
+/// Left unbounded, no fixed counterweight stays correct for the life of the
+/// install.
+///
+/// **The clamp must bite for the design to work at all.** Measured: with the
+/// bound effectively removed (1000.0), the acceptance table's row 1 fails for
+/// every continuation reward up to 3.0 — momentum simply outgrows any of them.
+/// The full grid is in the Task 4 audit log of
+/// `docs/superpowers/plans/2026-08-18-strip-ranking-rebalance.md`.
+///
+/// 1.0 is the **largest** bound (so the least disturbance to language ordering)
+/// that still admits a reward below the level at which continuation would
+/// outrank being sixteen places down the list. Do not raise it without re-running
+/// that grid: at 1.5 the table needs a reward of 3.0, which crosses that line.
+pub(crate) const MOMENTUM_BOUND: f32 = 1.0;
+
+/// Reward for a candidate that continues the typed prefix rather than
+/// correcting it.
+///
+/// Paired with [`MOMENTUM_BOUND`] and meaningless alone — the two satisfy
+/// `K > 2B - SOURCE_PRIOR_LEXICON`, so neither can be tuned independently. 1.5
+/// is the smallest reward that passes the acceptance table at `B = 1.0`, and it
+/// sits below `ln(MAX_SUGGESTIONS) = 2.77`, the point at which a continuation
+/// would outrank a non-continuation sixteen places better placed.
+pub(crate) const CONTINUES_PREFIX_COEFF: f32 = 1.5;
+
 /// Cold-start coefficients for the neural re-ranker, one per feature slot in
 /// `RankFeatures::to_array` order: `[positional, ln_momentum, is_lexicon,
 /// is_device, correction_promote, correction_demote, spatial, lm_logprob,
@@ -65,6 +95,7 @@ pub(crate) const PRIOR_COEFFS: [f32; featherkey_neural_ranker::INPUTS] = [
     -1.0,
     SPATIAL_WEIGHT as f32,
     LM_LOGPROB_COEFF,
+    CONTINUES_PREFIX_COEFF,
     0.0,
 ];
 

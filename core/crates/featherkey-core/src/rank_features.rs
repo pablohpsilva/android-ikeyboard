@@ -7,6 +7,7 @@
 //! the [`RankSnapshot`] the core caches after each ranked query so a subsequent
 //! strip pick can train the ranker against exactly what the user saw (Task 12).
 
+use crate::rank::MOMENTUM_BOUND;
 use featherkey_candidate_ranker::positional_score;
 use featherkey_contracts::{Candidate, RankedCandidate, Source};
 use featherkey_neural_lm::LmScores;
@@ -66,7 +67,8 @@ impl FeatherKeyCore {
         let (promote, demote) = self.correction_parts(prefix, &cand.word);
         RankFeatures {
             positional: positional_score(cand.source_rank) as f32,
-            ln_momentum: self.momentum.weight_of(&cand.lang).ln() as f32,
+            ln_momentum: (self.momentum.weight_of(&cand.lang).ln() as f32)
+                .clamp(-MOMENTUM_BOUND, MOMENTUM_BOUND),
             is_lexicon: if matches!(cand.source, Source::Lexicon) {
                 1.0
             } else {
@@ -83,6 +85,18 @@ impl FeatherKeyCore {
                 .iter()
                 .find(|(w, _)| *w == cand.word)
                 .map_or(0.0, |(_, s)| *s),
+            continues_prefix: {
+                // Fold-based, so it is accent-, apostrophe- and case-insensitive:
+                // `d'éischt` continues `deischt`, `I've` continues `ive`. Always
+                // 0.0 on an empty prefix (next-word prediction), where every
+                // candidate would trivially "continue" nothing.
+                let folded = featherkey_fold::fold(prefix);
+                if !folded.is_empty() && featherkey_fold::fold(&cand.word).starts_with(&folded) {
+                    1.0
+                } else {
+                    0.0
+                }
+            },
             lm_logprob: match lm_scores {
                 None => 0.0,
                 Some(scores) => {
