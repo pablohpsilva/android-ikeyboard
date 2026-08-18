@@ -264,3 +264,80 @@ stated rather than hidden.
 algebra says the window is narrow (`K > 2B − 0.2`, `K` below ≈2.77).
 
 **Verdict:** ✅ plan complete and verified. Proceed to build.
+
+### Pass 2 — ✅ Complete and verified on device
+
+**Task 4's grid — the measurement the constants come from.** Rows passing (of 7):
+
+| `B` \ `K` | 0.0 | 0.5 | 1.0 | 1.5 | 2.0 | 3.0 |
+|---|---|---|---|---|---|---|
+| **0.5** | 6 | **7** | 7 | 7 | 7 | 7 |
+| **0.75** | 6 | 6 | **7** | 7 | 7 | 7 |
+| **1.0** | 6 | 6 | 6 | **7** | 7 | 7 |
+| **1.5** | 6 | 6 | 6 | 6 | 6 | **7** |
+| **2.0** | 6 | 6 | 6 | 6 | 6 | 6 |
+| **1000.0** (unclamped) | 6 | 6 | 6 | 6 | 6 | 6 |
+
+The bottom row is the design's central claim, confirmed: **with momentum
+unbounded, no continuation reward up to 3.0 fixes row 1.** The clamp is a
+prerequisite, not a nicety.
+
+**Chosen: `B = 1.0`, `K = 1.5` — a deviation from the plan's stated criterion,
+recorded rather than silent.** The plan said "smallest `K`", which selects
+`(0.5, 0.5)`. The grid showed that criterion is one-sided: it counts the harm of
+a large `K` (continuation hard-partitions) but ignores the harm of a small `B`
+(language ordering is neutered — `B = 0.5` compresses every language difference
+into a ±0.5 band). The criterion actually applied is **the largest `B`, hence the
+least disturbance to existing behaviour, whose required `K` stays below
+`ln(MAX_SUGGESTIONS) = 2.77`** — the point at which a continuation would outrank
+a non-continuation sixteen places better placed. `B = 1.5` needs `K = 3.0`, which
+crosses that line; `B = 1.0` needs `K = 1.5`, which does not.
+
+Honest note: `(1.0, 1.5)` were also the provisional values written in Task 2,
+before the sweep. The grid confirms they are valid and justifies them under the
+stated principle — it did not pick them.
+
+**Row 3 was a bad row, and neutralising the constants proved it.** The design
+asserted `teh` → `the` in the strip. It fails with `["teheran"]` **both** with the
+tuned constants and with `MOMENTUM_BOUND = INFINITY, CONTINUES_PREFIX_COEFF = 0`
+— i.e. with today's exact ranking restored. `the` is produced by
+`choose_correction`, which has its own passing test; `rank_suggestions` does
+completions plus device candidates and never offered it. The row was testing a
+path the strip does not have. Replaced with "a non-continuing candidate stays
+reachable when continuations do not fill the strip" (`hte` → `the` via a device
+candidate), which is what it was meant to protect.
+
+**Evidence, per task.**
+
+| Task | Evidence |
+|---|---|
+| 1 slot | red = compile failure (`INPUTS` 9, no field); green 18/18, incl. `load_falls_back_to_prior_on_wrong_shape_blob` |
+| 2 feature + clamp | 9 core suites green with provisional constants |
+| 3 table | **seen red**: row 1 failed, `expected help in ["gel","bel","Helena"]` |
+| 4 tune | grid above; sweep harness run from the scratchpad and **not** committed (`grep -c sweep` in the suites = 0 code hits) |
+| 5 gates | `ALL GATES PASSED`; coverage **99.17%** line |
+| 6 device | below |
+
+**Device (A16, SM-A166B, lb-primary).** `.so` rebuilt first —
+1,972,856 → **1,973,256** bytes; APK's embedded `.so` byte-identical to it.
+
+```
+verify-on-device: PASSED
+hel      -> hëllef | help | hëllefen      <- an EN lexicon word on an LB-primary phone
+dont     -> dont | don't                  <- BR-80 holds
+deischt  -> d'éischt | d'éischte          <- BR-80 holds
+uniffi / checksum / UnsatisfiedLink / FATAL : 0
+instrumentation lines                       : 0
+```
+
+**Limit of the device evidence, stated plainly.** The failing case was captured on
+the *Pixel* (`hel` → `gel | bel | Helena`); the Pixel is not connected now, so the
+A16 shows the fixed end state without a same-device before/after for `hel`. The
+controlled before/after is the host acceptance table, where row 1 was seen red and
+is now green.
+
+**A near-miss worth recording.** The `.so` freshness check compared *times only*
+and read `10:55 core commit` vs `11:55 .so` as fresh — across a date boundary the
+`.so` was a **day** stale. Compare full dates, not clock times.
+
+**Verdict:** ✅ Complete and verified on device.
