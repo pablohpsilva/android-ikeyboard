@@ -9,7 +9,7 @@ mod persist;
 
 /// Number of feature slots the ranker consumes: eight signals plus a constant
 /// bias slot (slot 8 == 1.0).
-pub const INPUTS: usize = 9;
+pub const INPUTS: usize = 10;
 
 /// The linear-region half-width the prior is built to cover. Every feature this
 /// crate produces stays well inside `[-BOUND, BOUND]`; `PRIOR_OFFSET_C` is set
@@ -27,10 +27,11 @@ pub const FEATURE_BOUND: f32 = 20.0;
 /// prior unit stays in its linear region) while keeping parity error ~1e-5.
 const PRIOR_OFFSET_C: f32 = 64.0;
 
-/// The eight named ranking features for a single candidate, in slot order.
+/// The nine named ranking features for a single candidate, in slot order.
 /// `to_array` appends the constant bias slot, so the array a [`NeuralRanker`]
 /// scores is `[positional, ln_momentum, is_lexicon, is_device,
-/// correction_promote, correction_demote, spatial, lm_logprob, 1.0]`.
+/// correction_promote, correction_demote, spatial, lm_logprob,
+/// continues_prefix, 1.0]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RankFeatures {
     /// Monotone transform of within-source rank (0 = best); typically negative.
@@ -49,10 +50,16 @@ pub struct RankFeatures {
     pub spatial: f32,
     /// Language-model log-probability signal (0.0 when unused).
     pub lm_logprob: f32,
+    /// 1.0 when the candidate continues the typed prefix (fold-insensitively),
+    /// else 0.0. Distinguishes a *continuation* of what the user typed from a
+    /// *correction* of it — every character typed is evidence for the former,
+    /// while the latter hypothesises a mistake the user has not finished making.
+    /// Always 0.0 on an empty prefix, where the distinction is meaningless.
+    pub continues_prefix: f32,
 }
 
 impl RankFeatures {
-    /// Slot-ordered array fed to the net; slot 8 is the constant bias `1.0`.
+    /// Slot-ordered array fed to the net; slot 9 is the constant bias `1.0`.
     #[must_use]
     pub fn to_array(&self) -> [f32; INPUTS] {
         [
@@ -64,6 +71,7 @@ impl RankFeatures {
             self.correction_demote,
             self.spatial,
             self.lm_logprob,
+            self.continues_prefix,
             1.0,
         ]
     }
@@ -152,7 +160,7 @@ mod tests {
     use featherkey_language_momentum::Momentum;
 
     /// The prior coefficients the reinforce tests share.
-    const COEFFS: [f32; INPUTS] = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 0.0, 0.0];
+    const COEFFS: [f32; INPUTS] = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 0.0, 0.0, 0.0];
 
     /// An all-zero feature vector, so tests can vary one slot with `..zero()`.
     fn zero() -> RankFeatures {
@@ -165,6 +173,7 @@ mod tests {
             correction_demote: 0.0,
             spatial: 0.0,
             lm_logprob: 0.0,
+            continues_prefix: 0.0,
         }
     }
 
@@ -235,7 +244,7 @@ mod tests {
     }
 
     #[test]
-    fn to_array_has_nine_slots_lm_logprob_before_bias() {
+    fn to_array_has_ten_slots_continuation_then_bias() {
         let f = RankFeatures {
             positional: 1.0,
             ln_momentum: 0.2,
@@ -245,11 +254,13 @@ mod tests {
             correction_demote: 0.0,
             spatial: 0.3,
             lm_logprob: -0.7,
+            continues_prefix: 1.0,
         };
         let a = f.to_array();
-        assert_eq!(a.len(), 9);
+        assert_eq!(a.len(), 10);
         assert_eq!(a[7], -0.7); // lm_logprob
-        assert_eq!(a[8], 1.0); // bias last
+        assert_eq!(a[8], 1.0); // continues_prefix
+        assert_eq!(a[9], 1.0); // bias last
     }
 
     #[test]
@@ -258,10 +269,11 @@ mod tests {
         // 9-wide prior scores a candidate identically (±1e-4) to the 8-wide
         // prior — the parity that makes enabling the feature a no-op until warm.
         let c8 = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35];
-        let mut c9 = [0.0f32; 9];
+        let mut c9 = [0.0f32; INPUTS];
         c9[..7].copy_from_slice(&c8[..7]);
         c9[7] = 1.0; // slot 7 = LM coeff
-        c9[8] = 0.0; // bias slot stays 0.0
+        c9[8] = 0.0; // slot 8 = continuation coeff
+        c9[9] = 0.0; // bias slot stays 0.0
         let r9 = NeuralRanker::from_prior(&c9);
         let f = RankFeatures {
             positional: 0.5,
@@ -272,6 +284,7 @@ mod tests {
             correction_demote: 0.0,
             spatial: 0.0,
             lm_logprob: 0.0,
+            continues_prefix: 0.0,
         };
         // Reference 8-wide linear score of the same 8 signals:
         let lin8: f32 = 0.5 * 1.0 + 0.1 * 1.0 + 1.0 * 0.2 + 0.0 + 0.0 + 0.0 + 0.0 * 0.35;
@@ -280,7 +293,7 @@ mod tests {
 
     #[test]
     fn from_prior_reproduces_the_linear_score() {
-        let coeffs = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 0.0, 0.0];
+        let coeffs = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 0.0, 0.0, 0.0];
         let r = NeuralRanker::from_prior(&coeffs);
         let f = RankFeatures {
             positional: -1.1,
@@ -291,6 +304,7 @@ mod tests {
             correction_demote: 0.0,
             spatial: 0.0,
             lm_logprob: 0.0,
+            continues_prefix: 0.0,
         };
         let want = coeffs[0] * f.positional + coeffs[1] * f.ln_momentum + coeffs[2] * 1.0;
         assert!((r.score(&f) - f64::from(want)).abs() < 1e-3);
@@ -307,10 +321,11 @@ mod tests {
             correction_demote: -0.4,
             spatial: 0.5,
             lm_logprob: 0.6,
+            continues_prefix: 0.0,
         };
         assert_eq!(
             f.to_array(),
-            [-0.7, 0.2, 1.0, 0.0, 0.3, -0.4, 0.5, 0.6, 1.0]
+            [-0.7, 0.2, 1.0, 0.0, 0.3, -0.4, 0.5, 0.6, 0.0, 1.0]
         );
     }
 
@@ -327,6 +342,7 @@ mod tests {
             correction_demote: 0.0,
             spatial: 0.0,
             lm_logprob: 0.0,
+            continues_prefix: 0.0,
         }
     }
 
@@ -347,6 +363,7 @@ mod tests {
             -1.0,
             0.35,
             0.0,
+            0.0, // slot 8: continuation — 0 here, so this stays classic parity
             0.0,
         ]
     }

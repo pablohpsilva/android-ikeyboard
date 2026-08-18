@@ -64,7 +64,7 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    const PRIOR: [f32; INPUTS] = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 0.0, 0.0];
+    const PRIOR: [f32; INPUTS] = [1.0, 1.0, 0.2, 0.0, 1.0, -1.0, 0.35, 0.0, 0.0, 0.0];
 
     /// `(namespace, key) -> value` backing map for the test store.
     type StoreData = HashMap<(String, Vec<u8>), Vec<u8>>;
@@ -101,6 +101,7 @@ mod tests {
             correction_demote: -0.1,
             spatial: 0.4,
             lm_logprob: 0.0,
+            continues_prefix: 0.0,
         }
     }
 
